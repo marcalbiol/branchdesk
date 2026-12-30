@@ -8,6 +8,96 @@ use std::{
 };
 
 const MAX_ENTRIES: usize = 2000;
+const SEARCH_VISIT_LIMIT: usize = 30_000;
+const SEARCH_RESULT_LIMIT: usize = 100;
+
+// Search names on demand. Never read file contents or follow links.
+pub fn search(repo: &Path, query: &str, show_hidden: bool) -> Result<Value, String> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() || query.len() > 200 {
+        return Ok(json!({"entries":[],"limited":false}));
+    }
+    let root = checked_path(repo, "")?;
+    let mut directories = vec![String::new()];
+    let mut matches = Vec::new();
+    let mut visited = 0;
+    let mut limited = false;
+    while let Some(relative) = directories.pop() {
+        let directory = if relative.is_empty() {
+            root.clone()
+        } else {
+            match checked_path(repo, &relative) {
+                Ok(path) => path,
+                Err(_) => continue,
+            }
+        };
+        let entries = match fs::read_dir(directory) {
+            Ok(entries) => entries,
+            Err(_) if !relative.is_empty() => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        for entry in entries {
+            if visited >= SEARCH_VISIT_LIMIT {
+                limited = true;
+                break;
+            }
+            visited += 1;
+            let Ok(entry) = entry else { continue };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.eq_ignore_ascii_case(".git") {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_symlink() {
+                continue;
+            }
+            let path = if relative.is_empty() {
+                name.clone()
+            } else {
+                format!("{relative}/{name}")
+            };
+            if kind.is_dir() {
+                if (show_hidden || !hidden_path(&path)) && path.split('/').count() < 32 {
+                    directories.push(path);
+                }
+            } else if kind.is_file() {
+                let lower = path.to_lowercase();
+                if lower.contains(&query) {
+                    let lower_name = name.to_lowercase();
+                    let score = if lower_name == query {
+                        0
+                    } else if lower_name.starts_with(&query) {
+                        1
+                    } else if lower_name.contains(&query) {
+                        2
+                    } else {
+                        3
+                    };
+                    matches.push((score, path.clone(), name, sensitive_path(&path)));
+                }
+            }
+        }
+        if limited {
+            break;
+        }
+    }
+    matches.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+            .then_with(|| a.1.cmp(&b.1))
+    });
+    if matches.len() > SEARCH_RESULT_LIMIT {
+        limited = true;
+    }
+    let entries: Vec<_> = matches
+        .into_iter()
+        .take(SEARCH_RESULT_LIMIT)
+        .map(|(_, path, name, sensitive)| json!({"path":path,"name":name,"sensitive":sensitive}))
+        .collect();
+    Ok(json!({"entries":entries,"limited":limited}))
+}
 
 fn hidden_path(relative: &str) -> bool {
     relative.split(['/', '\\']).any(|part| {
@@ -271,6 +361,27 @@ mod tests {
         assert!(sensitive_path(".ssh/config"));
         assert!(sensitive_path("keys/PRIVATE.PEM"));
         assert!(!sensitive_path("docs/key.pem.example"));
+        let env_results = search(&root, ".env", false).unwrap();
+        let entries = env_results["entries"].as_array().unwrap();
+        assert!(entries
+            .iter()
+            .any(|e| e["path"] == ".env" && e["sensitive"] == true));
+        assert!(entries
+            .iter()
+            .any(|e| e["path"] == ".env.example" && e["sensitive"] == false));
+        assert_eq!(
+            search(&root, "fixture", true).unwrap()["entries"],
+            json!([])
+        );
+        assert_eq!(
+            search(&root, "file.txt", false).unwrap()["entries"],
+            json!([])
+        );
+        assert_eq!(
+            search(&root, "file.txt", true).unwrap()["entries"][0]["path"],
+            "node_modules/file.txt"
+        );
+        assert_eq!(search(&root, "", false).unwrap()["entries"], json!([]));
         fs::remove_dir_all(root).unwrap();
     }
 

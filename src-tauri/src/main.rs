@@ -218,6 +218,7 @@ fn execute(
     let v = value.as_deref().unwrap_or("");
     match action {
         "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
+        "project_file_search" => project_files::search(&repo, a, v == "show-hidden"),
         "project_file_preview" => {
             let options: Value = serde_json::from_str(v).unwrap_or(Value::Null);
             project_files::preview_with_options(&repo, a,

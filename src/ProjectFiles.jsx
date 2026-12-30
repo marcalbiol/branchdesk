@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
-import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert} from "lucide-react";
+import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
@@ -7,6 +7,7 @@ import {readStored,writeStored} from "./workspace";
 import {draftKey} from "./useFileDrafts";
 import {fileTreeStatus,statusLabel} from "./fileTreeStatus";
 import {isHiddenPath,isSensitivePath} from "./projectFilePolicy";
+import QuickFileOpen from "./QuickFileOpen";
 const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
@@ -52,7 +53,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,theme}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,theme,searchOpen,onSearchOpen}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -79,6 +80,17 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
     return()=>{live=false;};
   },[repo.path,repo.demo,state.selected,refresh,showHidden,confirmed]);
   const key=draftKey(repo,state.selected);
+  function selectFile(path) {
+    if(path===state.selected){onSearchOpen(false);return;}
+    setConfirmed("");setPreview(null);setError("");
+    const parts=path.split("/");parts.pop();
+    setState(s=>{
+      const expanded={...s.expanded};
+      for(let i=1;i<=parts.length;i++)expanded[parts.slice(0,i).join("/")]=true;
+      return {...s,expanded,selected:path};
+    });
+    onSearchOpen(false);
+  }
   function treeKeys(e) {
     if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
     const rows=[...e.currentTarget.querySelectorAll('[role="treeitem"]:not(:disabled)')];
@@ -99,6 +111,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   return <section className="project-files">
     <PanelWindow as="aside" id="project-files-tree" title="Project tree" className="project-files-tree" dockAxis={narrow?"y":"x"}>
       <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
+        <button className="icon-btn" title="Quick open file (Ctrl+P)" onClick={()=>onSearchOpen(true)}><Search size={15}/></button>
         <button className="icon-btn" title={showHidden?"Hide heavy folders":"Show hidden heavy folders"} aria-pressed={showHidden}
           onClick={()=>{setShowHidden(v=>!v);if(showHidden&&hidden){setConfirmed("");setState(s=>({...s,selected:""}));}}}>
           {showHidden?<Eye size={15}/>:<EyeOff size={15}/>}</button>
@@ -123,5 +136,6 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           <p>Loading…</p>:
         <p>Select a file to preview it.</p>}
     </PanelWindow>
+    {searchOpen&&<QuickFileOpen repo={repo} showHidden={showHidden} onSelect={selectFile} onClose={()=>onSearchOpen(false)}/>}
   </section>;
 }
