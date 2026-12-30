@@ -134,14 +134,15 @@ pub fn run(repo: &Path, action: &str, name: &str, value: &str) -> Result<Value, 
                     "-100",
                     &skip,
                     "--date=iso-strict",
-                    "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1e",
+                    "--decorate=full",
+                    "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1f%D%x1e",
                     &reference,
                     "--",
                 ],
             )?;
             let entries: Vec<Value> = raw.split('\x1e').filter_map(|row| {
                 let f: Vec<&str> = row.trim_start_matches(['\n','\r']).split('\x1f').collect();
-                (f.len()==5).then(|| json!({"hash":f[0],"parents":f[1],"author":f[2],"date":f[3],"subject":f[4]}))
+                (f.len()==6).then(|| json!({"hash":f[0],"parents":f[1],"author":f[2],"date":f[3],"subject":f[4],"refs":f[5]}))
             }).collect();
             return Ok(json!(entries));
         }

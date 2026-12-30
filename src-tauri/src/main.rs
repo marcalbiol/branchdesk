@@ -442,6 +442,7 @@ fn execute(
             Ok(json!(true))
         }
         "log_page" => history_page::read(&repo, a),
+        "history_search" => history_page::search(&repo, a, v),
         "log" => {
             let s = git(
                 &repo,
@@ -451,12 +452,13 @@ fn execute(
                     "--topo-order",
                     "-100",
                     "--date=iso-strict",
-                    "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1e",
+                    "--decorate=full",
+                    "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1f%D%x1e",
                 ],
             )?;
             let entries:Vec<Value>=s.split('\x1e').filter_map(|row| {
                     let p:Vec<&str>=row.trim_start_matches(['\n','\r']).split('\x1f').collect();
-                    if p.len()==5 {Some(json!({"hash":p[0],"parents":p[1],"author":p[2],"date":p[3],"subject":p[4]}))} else {None}
+                    if p.len()==6 {Some(json!({"hash":p[0],"parents":p[1],"author":p[2],"date":p[3],"subject":p[4],"refs":p[5]}))} else {None}
                 }).collect();
             Ok(json!(entries))
         }
@@ -571,7 +573,7 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page"));
+        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
     let permit = match permit {
@@ -676,6 +678,26 @@ mod tests {
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
+    }
+
+    #[test]
+    fn history_search_combines_filters_before_pagination() {
+        let f = Fixture::new();
+        f.write("file.txt", "original\n");
+        f.commit("Older searchable change");
+        let first = git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim().to_owned();
+        for i in 0..101 {
+            git(&f.repo, &["commit", "--allow-empty", "-m", &format!("Later {i}")]).unwrap();
+        }
+        let query = json!({"reference":"refs/heads/main","text":"searchable","author":"Test User","path":"file.txt","age":"all"}).to_string();
+        let rows = f.call("history_search", Some(&query), Some("0")).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["hash"], first);
+        let hash_query = json!({"reference":"HEAD","text":&first[..8],"path":"file.txt"}).to_string();
+        assert_eq!(f.call("history_search", Some(&hash_query), Some("0")).unwrap()[0]["hash"], first);
+        assert!(f.call("history_search", Some(&query), Some("100")).unwrap().as_array().unwrap().is_empty());
+        assert!(f.call("history_search", Some(r#"{"path":"../outside"}"#), Some("0")).is_err());
+        assert!(f.call("history_search", Some(r#"{"reference":"--all"}"#), Some("0")).is_err());
     }
     impl Fixture {
         fn new() -> Self {
