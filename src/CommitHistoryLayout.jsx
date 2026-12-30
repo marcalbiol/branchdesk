@@ -4,7 +4,7 @@ import RevisionInspector from "./RevisionInspector";
 import {ResizeHandle} from "./LayoutControls.jsx";
 import {readStored,writeStored} from "./workspace";
 import {request} from "./api";
-import SavedHistoryFilters from "./SavedHistoryFilters";
+import SavedHistoryFilters from "./HistoryFilterPresets.jsx";
 import CommitContextMenu from "./CommitContextMenu";
 import CommitRevisionView from "./CommitRevisionView";
 import CommitCompareDialog from "./CommitCompareDialog";
