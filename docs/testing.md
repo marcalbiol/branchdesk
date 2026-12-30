@@ -2,7 +2,7 @@
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 
-`tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout. Native tests verify remote reference listing and validated history requests for tags and remote branches.
+`tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout, and the checked-out branch accent in both themes. Native tests verify remote reference listing and validated history requests for tags and remote branches.
 
 `tests/reference-tree.test.js` checks nested directory grouping and preservation of full ref names. The branch browser E2E suite checks folder collapse, search, flat mode and preference persistence.
 

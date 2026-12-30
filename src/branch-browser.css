@@ -21,6 +21,7 @@
 .branch-item.selected-reference{background:var(--accent-bg);color:var(--accent)}
 .branch-item.selected-reference svg{color:var(--accent)}
 .branch-browser .primary-branch-icon{color:var(--accent)}
+.branch-browser .current-branch-icon{color:var(--accent);background:var(--accent-bg);border-radius:5px;padding:2px;stroke-width:2.4;box-sizing:content-box}
 .reference-tools{display:flex;align-items:center;gap:2px;letter-spacing:normal}
 .reference-tools button[aria-pressed=true]{color:var(--accent)}
 .directory-toggle{display:flex;align-items:center;gap:5px;width:100%;padding:5px 3px;text-align:left;color:var(--muted);border-radius:5px;font-size:12px}
