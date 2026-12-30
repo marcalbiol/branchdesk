@@ -3,7 +3,7 @@ import React, {useEffect, useRef} from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, CloudDownload, GitBranch, GitCommitHorizontal,
   History, Layers3, FolderOpen, RefreshCw, ListPlus, ListMinus, MoreHorizontal,
-  Settings2, CircleHelp
+  Settings2, CircleHelp, Wrench
 } from "lucide-react";
 
 export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction}) {
@@ -36,6 +36,7 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
     ["refresh","Refresh",RefreshCw,busy,"Refresh repository status"],
     ["stage_all","Stage all changes",ListPlus,busy||!changedCount||!!conflictCount,"Stage all working tree changes"],
     ["unstage_all","Unstage all",ListMinus,busy||!stagedCount||!!conflictCount,"Keep changes in the working tree"],
+    ["tools","Repository tools",Wrench,false,"Manage worktrees, tags, reflog and blame"],
     ["settings","Settings",Settings2,false,"Open preferences"],
     ["help","Action guide",CircleHelp,false,"See available actions"],
   ];

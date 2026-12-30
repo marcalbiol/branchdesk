@@ -1,0 +1,77 @@
+import React, {useEffect,useState} from "react";
+import {FolderOpen, History, Tag, FileText} from "lucide-react";
+import {request} from "./api";
+
+const tabs=[["worktrees","Worktrees",FolderOpen],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
+export default function RepositoryTools({repo,onOpen,onChanged}) {
+  const [tab,setTab]=useState("worktrees"),[entries,setEntries]=useState([]),[error,setError]=useState("");
+  const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
+  const [branch,setBranch]=useState(""),[reference,setReference]=useState("HEAD"),[busy,setBusy]=useState(false);
+  const [file,setFile]=useState(""),[blameFile,setBlameFile]=useState("");
+  async function load(kind=tab) {
+    if(repo.demo){setEntries([]);return;}
+    const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[kind];
+    if(kind==="blame"&&!blameFile){setEntries([]);return;}
+    setEntries(await request(repo.path,action,kind==="blame"?blameFile:""));
+  }
+  useEffect(()=>{
+    let live=true;setEntries([]);setError("");setDialog(null);
+    if(repo.demo||tab==="blame"&&!blameFile)return;
+    const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[tab];
+    request(repo.path,action,tab==="blame"?blameFile:"").then(r=>{if(live)setEntries(r);})
+      .catch(e=>{if(live)setError(String(e));});
+    return()=>{live=false;};
+  },[repo.path,repo.demo,tab,blameFile]);
+  function start(action,entry=null) {
+    setName("");setPath("");setBranch(repo.branches.find(b=>b!==repo.branch)||"");
+    setReference(entry?.hash||"HEAD");setError("");setDialog({action,entry});
+  }
+  async function submit(e) {
+    e.preventDefault();if(!dialog||repo.demo)return;
+    const {action,entry}=dialog;setBusy(true);setError("");
+    try {
+      if(action==="worktree_add")await request(repo.path,action,path,branch);
+      else if(action.startsWith("worktree_"))await request(repo.path,action,entry.path);
+      else if(action==="recover_branch")await request(repo.path,action,name,entry.hash);
+      else if(action==="tag_create")await request(repo.path,action,name,reference);
+      else if(action==="tag_delete")await request(repo.path,action,entry.name);
+      await load();await onChanged();setDialog(null);
+    }catch(e){setError(String(e));}finally{setBusy(false);}
+  }
+  const titles={worktree_add:"Add worktree",worktree_remove:"Remove worktree",worktree_lock:"Lock worktree",
+    worktree_unlock:"Unlock worktree",recover_branch:"Recover as branch",tag_create:"Create tag",tag_delete:"Delete tag"};
+  return <section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div>
+    <h1>Repository tools</h1><p>Inspect and manage repository references and working trees.</p>
+    <div className="scope-tabs" role="tablist">{tabs.map(([id,label,Icon])=><button key={id} role="tab" aria-selected={tab===id}
+      className={tab===id?"chosen":""} onClick={()=>setTab(id)}><Icon size={15}/> {label}</button>)}</div>
+    {repo.demo&&<p>Open a local repository to use these tools.</p>}
+    {error&&!dialog&&<div role="alert" className="empty-list">{error}</div>}
+    {tab==="worktrees"&&<><button className="primary back-branches" disabled={repo.demo} onClick={()=>start("worktree_add")}>Add worktree</button>
+      {entries.map(e=><div className="branch-card" key={e.path}><FolderOpen size={16}/><b>{e.path}</b><span>{e.branch||"Detached"}</span>
+        <div className="branch-actions"><button className="secondary" onClick={()=>onOpen(e.path)}>Open</button>
+          <button className="secondary" onClick={()=>start(e.locked?"worktree_unlock":"worktree_lock",e)}>{e.locked?"Unlock":"Lock"}</button>
+          <button className="secondary" disabled={e.locked} onClick={()=>start("worktree_remove",e)}>Remove</button></div></div>)}</>}
+    {tab==="reflog"&&entries.map((e,i)=><div className="branch-card" key={e.reference+i}><code>{e.reference}</code><b>{e.message}</b>
+      <button className="secondary" onClick={()=>start("recover_branch",e)}>Recover as branch</button></div>)}
+    {tab==="tags"&&<><button className="primary back-branches" disabled={repo.demo} onClick={()=>start("tag_create")}>Create tag</button>
+      {entries.map(e=><div className="branch-card" key={e.name}><Tag size={16}/><b>{e.name}</b><code>{e.hash.slice(0,8)}</code>
+        <button className="secondary" onClick={()=>start("tag_delete",e)}>Delete</button></div>)}</>}
+    {tab==="blame"&&<><form className="branch-form" onSubmit={e=>{e.preventDefault();setBlameFile(file);}}>
+      <input placeholder="Repository file path" value={file} onChange={e=>setFile(e.target.value)} required/>
+      <button className="primary" disabled={repo.demo}>Show blame</button></form>
+      {entries.length>0&&<div className="stash-preview">{entries.map(e=><div className="blame-line" key={e.line}>
+        <code title={e.subject}>{e.hash.slice(0,7)}</code><span>{e.author}</span><code>{e.line}</code><code>{e.text}</code></div>)}</div>}</>}
+    {dialog&&<div className="overlay"><section role="dialog" aria-modal="true" aria-label={titles[dialog.action]} className="confirm-dialog">
+      <h2>{titles[dialog.action]}</h2><form onSubmit={submit}>
+      {dialog.action==="worktree_add"?<><input aria-label="Absolute worktree path" placeholder="Absolute worktree path" value={path} onChange={e=>setPath(e.target.value)} required/>
+        <label>Existing branch<select value={branch} onChange={e=>setBranch(e.target.value)} required><option value="">Select branch</option>
+          {repo.branches.filter(b=>b!==repo.branch).map(b=><option key={b}>{b}</option>)}</select></label></>:
+       dialog.action==="recover_branch"?<input aria-label="New branch name" placeholder="New branch name" value={name} onChange={e=>setName(e.target.value)} required/>:
+       dialog.action==="tag_create"?<><input placeholder="Tag name" value={name} onChange={e=>setName(e.target.value)} required/>
+         <input placeholder="Commit or reference" value={reference} onChange={e=>setReference(e.target.value)} required/></>:
+       <p>{dialog.action==="worktree_remove"?"Remove this worktree? Git will refuse if it contains uncommitted changes.":dialog.action==="tag_delete"?"Delete this local tag?":"Confirm this worktree operation."} <b>{dialog.entry?.path||dialog.entry?.name}</b></p>}
+      {error&&<p role="alert">{error}</p>}
+      <div><button type="button" className="secondary" onClick={()=>setDialog(null)}>Cancel</button>
+        <button className="primary" disabled={busy}>Confirm</button></div></form></section></div>}
+  </section>;
+}
