@@ -96,5 +96,5 @@ export default function CommitContextMenu({repo,commit,position,onClose,onAction
           <button className="primary" disabled={busy||(["branch","tag"].includes(dialog)&&!name.trim())}>Confirm</button></div>
       </form>}
     </dialog>}
-  </>,document.body);
+  </>,document.querySelector(".app-shell")||document.body);
 }
