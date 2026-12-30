@@ -217,8 +217,13 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
-        "project_files" => project_files::list(&repo, a),
-        "project_file_preview" => project_files::preview(&repo, a),
+        "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
+        "project_file_preview" => {
+            let options: Value = serde_json::from_str(v).unwrap_or(Value::Null);
+            project_files::preview_with_options(&repo, a,
+                options["showHidden"].as_bool().unwrap_or(false),
+                options["sensitiveConfirmed"].as_bool().unwrap_or(false))
+        }
         "project_file_save" => project_files::save(&repo, a, v),
         "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
         | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"

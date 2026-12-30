@@ -9,6 +9,54 @@ use std::{
 
 const MAX_ENTRIES: usize = 2000;
 
+fn hidden_path(relative: &str) -> bool {
+    relative.split(['/', '\\']).any(|part| {
+        matches!(
+            part.to_ascii_lowercase().as_str(),
+            "node_modules" | "dist" | "target" | "build" | ".next" | ".cache" | "coverage"
+        )
+    })
+}
+
+fn sensitive_path(relative: &str) -> bool {
+    let parts: Vec<_> = relative.split(['/', '\\']).collect();
+    if parts
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(".ssh") || p.eq_ignore_ascii_case(".gnupg"))
+    {
+        return true;
+    }
+    let name = parts.last().unwrap_or(&"").to_ascii_lowercase();
+    if name.ends_with(".example") || name.ends_with(".sample") || name.ends_with(".template") {
+        return false;
+    }
+    name == ".env"
+        || name.starts_with(".env.")
+        || matches!(
+            name.as_str(),
+            "id_rsa"
+                | "id_ed25519"
+                | "id_ecdsa"
+                | "id_dsa"
+                | ".npmrc"
+                | ".pypirc"
+                | "credentials.json"
+        )
+        || [".pem", ".key", ".p12", ".pfx", ".kdbx"]
+            .iter()
+            .any(|ext| name.ends_with(ext))
+}
+
+fn authorize(relative: &str, show_hidden: bool, confirmed: bool) -> Result<(), String> {
+    if hidden_path(relative) && !show_hidden {
+        return Err("This folder is hidden. Enable hidden folders to access it.".into());
+    }
+    if sensitive_path(relative) && !confirmed {
+        return Err("Sensitive file. Explicit confirmation is required.".into());
+    }
+    Ok(())
+}
+
 fn checked_path(repo: &Path, relative: &str) -> Result<PathBuf, String> {
     let path = Path::new(relative);
     if path.is_absolute()
@@ -28,10 +76,19 @@ fn checked_path(repo: &Path, relative: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-pub fn list(repo: &Path, relative: &str) -> Result<Value, String> {
+#[cfg(test)]
+fn list(repo: &Path, relative: &str) -> Result<Value, String> {
+    list_with_options(repo, relative, false)
+}
+
+pub fn list_with_options(repo: &Path, relative: &str, show_hidden: bool) -> Result<Value, String> {
+    if hidden_path(relative) && !show_hidden {
+        return Err("This folder is hidden. Enable hidden folders to access it.".into());
+    }
     let directory = checked_path(repo, relative)?;
     let mut entries = Vec::new();
     let mut truncated = false;
+    let mut hidden_count = 0;
     for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -57,7 +114,12 @@ pub fn list(repo: &Path, relative: &str) -> Result<Value, String> {
         } else {
             format!("{relative}/{name}")
         };
-        entries.push(json!({"name":name,"path":path,"kind":kind}));
+        if kind == "directory" && hidden_path(&path) && !show_hidden {
+            hidden_count += 1;
+            continue;
+        }
+        entries
+            .push(json!({"name":name,"path":path,"kind":kind,"sensitive":sensitive_path(&path)}));
     }
     entries.sort_by(|a, b| {
         let dir = |v: &Value| v["kind"] != "directory";
@@ -72,10 +134,21 @@ pub fn list(repo: &Path, relative: &str) -> Result<Value, String> {
             })
             .then_with(|| a["name"].as_str().cmp(&b["name"].as_str()))
     });
-    Ok(json!({"entries":entries,"truncated":truncated}))
+    Ok(json!({"entries":entries,"truncated":truncated,"hiddenCount":hidden_count}))
 }
 
-pub fn preview(repo: &Path, relative: &str) -> Result<Value, String> {
+#[cfg(test)]
+fn preview(repo: &Path, relative: &str) -> Result<Value, String> {
+    preview_with_options(repo, relative, false, false)
+}
+
+pub fn preview_with_options(
+    repo: &Path,
+    relative: &str,
+    show_hidden: bool,
+    confirmed: bool,
+) -> Result<Value, String> {
+    authorize(relative, show_hidden, confirmed)?;
     let path = checked_path(repo, relative)?;
     if !path.is_file() {
         return Err("Not a project file".into());
@@ -90,6 +163,11 @@ static TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 pub fn save(repo: &Path, relative: &str, payload: &str) -> Result<Value, String> {
     let data: Value = serde_json::from_str(payload).map_err(|_| "Invalid save request")?;
+    authorize(
+        relative,
+        data["showHidden"].as_bool().unwrap_or(false),
+        data["sensitiveConfirmed"].as_bool().unwrap_or(false),
+    )?;
     let original = data["original"]
         .as_str()
         .ok_or("Missing original content")?;
@@ -156,6 +234,45 @@ pub fn save(repo: &Path, relative: &str, payload: &str) -> Result<Value, String>
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn protects_sensitive_files_and_heavy_directories() {
+        let id = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("branchdesk-policy-{}-{id}", std::process::id()));
+        fs::create_dir_all(root.join("node_modules")).unwrap();
+        super::super::git(&root, &["init"]).unwrap();
+        fs::write(root.join(".env"), "SECRET=fixture").unwrap();
+        fs::write(root.join(".env.example"), "SECRET=").unwrap();
+        fs::write(root.join("node_modules/file.txt"), "fixture").unwrap();
+        let listing = list(&root, "").unwrap();
+        assert_eq!(listing["hiddenCount"], 1);
+        assert!(!listing["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["name"] == "node_modules"));
+        assert!(list(&root, "node_modules").is_err());
+        assert!(list_with_options(&root, "node_modules", true).is_ok());
+        assert!(preview(&root, ".env").is_err());
+        assert!(preview_with_options(&root, ".env", false, true).is_ok());
+        assert!(preview(&root, ".env.example").is_ok());
+        assert!(preview(&root, "node_modules/file.txt").is_err());
+        assert!(preview_with_options(&root, "node_modules/file.txt", true, false).is_ok());
+        assert!(save(
+            &root,
+            ".env",
+            &json!({"original":"SECRET=fixture","text":"changed"}).to_string()
+        )
+        .is_err());
+        assert!(sensitive_path(".ssh/config"));
+        assert!(sensitive_path("keys/PRIVATE.PEM"));
+        assert!(!sensitive_path("docs/key.pem.example"));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn saves_only_unchanged_project_text() {
