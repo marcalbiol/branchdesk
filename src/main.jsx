@@ -875,7 +875,7 @@ function App() {
       {actions.filter(([n])=>n.toLowerCase().includes(query.toLowerCase())).map(([n,fn])=><button key={n} onClick={()=>{setPalette(false);fn()}}>{n}<ArrowRight size={14}/></button>)}</div></div>}
   </div>;
 }
-function renderHistoryLog(entries,selected,onSelect){
+function renderHistoryLog(entries,selected,onSelect,onContextMenu){
   return <LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>;
 }
 function renderHistoryDiff(content){
@@ -930,7 +930,8 @@ function LogTable({log,selected,onSelect,virtual=false}) {
       const i=start+offset;
       const g=graph[i], width=Math.max(35,g.width*13+12);
       return <button key={c.hash+i} data-log-index={i} aria-pressed={selected===i} style={virtual?{position:"absolute",top:i*28,left:0}:undefined}
-        className={"log-row "+(selected===i?"log-selected":"")} onKeyDown={e=>navigate(e,i)} onClick={()=>onSelect(i)}>
+        className={"log-row "+(selected===i?"log-selected":"")} onKeyDown={e=>navigate(e,i)} onClick={()=>onSelect(i)}
+        onContextMenu={e=>onContextMenu?.(e,i)}>
         <span className="graph" style={{width}}><svg width={width} height="28">
           {g.edges.map((e,k)=><path key={k} d={`M${12+e.from*13} 0 C${12+e.from*13} 14 ${12+e.to*13} 14 ${12+e.to*13} 28`} fill="none" stroke={colors[e.color%colors.length]} strokeWidth="2"/>)}
           <circle cx={12+g.lane*13} cy="14" r="4.5" fill={colors[g.lane%colors.length]} stroke="#25232e" strokeWidth="2"/>

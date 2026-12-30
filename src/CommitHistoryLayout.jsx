@@ -8,6 +8,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   onAction,onShowAll,onBack,more,busy,error,onLoadMore}) {
   const [inspectorWidth,setInspectorWidth]=useState(()=>readStored("branchdesk.commitInspectorWidth",300));
   const [query,setQuery]=useState("");
+  const [context,setContext]=useState(null);
   const search=useRef(null);
   const term=query.trim().toLowerCase();
   const matches=useMemo(()=>entries.map((commit,index)=>({commit,index})).filter(({commit})=>
@@ -43,8 +44,21 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
       </header>
       {busy&&!entries.length?<p className="empty-list" role="status">Loading commits…</p>:
         term&&!matches.length?<p className="empty-list" role="status">No matching commits in the loaded history.</p>:
-        renderLog(visibleEntries,visibleIndex,selectVisible)}
+        renderLog(visibleEntries,visibleIndex,selectVisible,(event,index)=>{
+          event.preventDefault();
+          onSelect(matches[index]?.index??index);
+          setContext({x:Math.min(event.clientX,window.innerWidth-220),y:Math.min(event.clientY,window.innerHeight-145),commit:visibleEntries[index]});
+        })}
       {error&&<p className="empty-list" role="alert">{error}</p>}
+      {context&&<>
+        <button className="history-context-dismiss" aria-label="Close commit actions" onClick={()=>setContext(null)} />
+        <div className="history-context-menu" role="menu" aria-label={`Actions for ${context.commit.subject}`} style={{left:context.x,top:context.y}}>
+          <button role="menuitem" onClick={async()=>{try{await navigator.clipboard.writeText(context.commit.hash);}catch{}setContext(null);}}>Copy Revision Number</button>
+          <div className="history-context-separator" />
+          <button role="menuitem" onClick={()=>{onAction?.("cherry_pick",context.commit.hash);setContext(null);}}>Cherry-pick</button>
+          <button role="menuitem" onClick={()=>{onAction?.("revert",context.commit.hash);setContext(null);}}>Revert Commit</button>
+        </div>
+      </>}
     </div>
     <ResizeHandle label="Resize commit inspector" value={inspectorWidth} min={220} max={520} direction={-1}
       onChange={width=>{setInspectorWidth(width);writeStored("branchdesk.commitInspectorWidth",width);}}/>

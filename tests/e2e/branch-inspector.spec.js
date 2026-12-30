@@ -80,3 +80,31 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
   await pane.getByRole("button",{name:"All branches"}).click();
   await expect(pane.getByRole("heading",{name:"All branches"})).toBeVisible();
 });
+
+test("right-clicking an old commit opens revision actions",async({page})=>{
+  await page.addInitScript(()=>{
+    const state={path:"/repos/context",name:"context",branch:"main",branches:["main"],remotes:[],changes:[]};
+    window.historyActions=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return state.path;
+      const {action,arg}=args;
+      if(["tag_list","remote_list","log","log_page"].includes(action))return action==="log"?[
+        {hash:"commit-old-123456",parents:"",subject:"Older commit",author:"Tester",date:"2025-01-01T10:00:00Z"}
+      ]:[];
+      if(action==="revision_files")return {base:"",target:arg,files:[]};
+      if(action==="cherry_pick"||action==="revert")window.historyActions.push([action,arg]);
+      return state;
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
+  await page.getByRole("button",{name:/Older commit/}).click({button:"right"});
+  const menu=page.getByRole("menu",{name:/Older commit/});
+  await expect(menu.getByRole("menuitem",{name:"Copy Revision Number"})).toBeVisible();
+  await menu.getByRole("menuitem",{name:"Cherry-pick"}).click();
+  await expect(page.getByRole("dialog",{name:"Confirm history operation"})).toBeVisible();
+  await page.getByRole("dialog",{name:"Confirm history operation"}).getByRole("button",{name:"Confirm"}).click();
+  await expect.poll(()=>page.evaluate(()=>window.historyActions)).toEqual([["cherry_pick","commit-old-123456"]]);
+});
