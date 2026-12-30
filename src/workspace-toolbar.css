@@ -10,6 +10,13 @@
   color:#c6cad7; font-size:12px; font-weight:550; white-space:nowrap;
 }
 .workspace-action:hover:not(:disabled),.action-more summary:hover {background:#353844}
+.action-count {
+  display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+  padding:0 5px;border-radius:10px;font-size:10px;font-weight:700;line-height:1;
+  background:#4d3e67;color:#e5d7ff;
+}
+.action-count-pull {background:#25475c;color:#bce8ff}
+.action-count-push {background:#4d3e67;color:#e5d7ff}
 .workspace-action.action-primary {background:#433655;border-color:#65527e;color:#e3d6ff}
 .workspace-action.remote-action {background:#30333d;border-color:#454957;color:#ddd5f3}
 .workspace-action.remote-action:hover:not(:disabled) {background:#3a3b49}
@@ -46,6 +53,8 @@
 [data-theme=light] .workspace-action,[data-theme=light] .action-more summary {color:#34384b}
 [data-theme=light] .workspace-action.action-primary {background:#eee8fb;color:#51368d;border-color:#c8b7ee}
 [data-theme=light] .workspace-action.remote-action {background:#fff;color:#51368d;border-color:#d4c8eb}
+[data-theme=light] .action-count-pull {background:#dceffa;color:#155273}
+[data-theme=light] .action-count-push {background:#eee5fb;color:#51368d}
 [data-theme=light] .workspace-action:hover:not(:disabled),
 [data-theme=light] .action-more summary:hover,
 [data-theme=light] .action-menu button:hover:not(:disabled) {background:#e8e4f2}

@@ -57,7 +57,7 @@ test("More stays above project navigation and panels at different widths",async(
   await page.addInitScript(()=>{
     const repo={path:"/repos/test",name:"test",branch:"main",branches:["main","feature"],
       remotes:["origin"],remoteDetails:[{name:"origin",url:"https://github.com/team/test.git"}],
-      changes:[],aheadBehind:"0 0"};
+      changes:[],aheadBehind:"2\t3"};
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd==="plugin:dialog|open")return repo.path;
       if(cmd==="git_request"){
@@ -72,6 +72,10 @@ test("More stays above project navigation and panels at different widths",async(
   await page.goto("/");
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
+  const bar=page.getByRole("navigation",{name:"Git actions"});
+  await expect(bar.getByRole("button",{name:"Push, 2 commits pending"})).toBeVisible();
+  await expect(bar.getByRole("button",{name:"Pull, 3 commits pending"})).toBeVisible();
+  await expect(bar.getByRole("button",{name:"Push, 2 commits pending"})).toHaveAttribute("title",/2 commits pending/);
   await expect(page.getByRole("navigation",{name:"Projects"})).toBeVisible();
   for(const width of [1280,900,520]){
     await page.setViewportSize({width,height:800});

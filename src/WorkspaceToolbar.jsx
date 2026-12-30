@@ -19,6 +19,11 @@ function useToolbarWidth() {
 export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction, onAddRemote, onManageRemotes}) {
   const more = useRef(null);
   const width = useToolbarWidth();
+  const [aheadCount, behindCount] = (() => {
+    const [ahead, behind] = String(repo.aheadBehind ?? "").trim().split(/\s+/);
+    const count = value => /^\d+$/.test(value || "") ? Number(value) : 0;
+    return [count(ahead), count(behind)];
+  })();
   useEffect(() => {
     const close = e => {
       if (e.type === "keydown" ? e.key === "Escape" : !more.current?.contains(e.target))
@@ -56,11 +61,19 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
     ["rebase", "Interactive rebase", RotateCcw, repo.demo || busy || !!repo.inProgress, "Preview and edit a rebase plan"],
     ["resolve", "Resolve conflict", GitMerge, busy || !conflictCount, "Open the next conflicted file"]
   ];
-  const button = ([id, label, Icon, disabled, description]) =>
-    <button key={id} className={"workspace-action " + (id === "commit" ? "action-primary" : "")}
-      disabled={disabled} title={description} onClick={() => onAction(id)}>
+  const button = ([id, label, Icon, disabled, description]) => {
+    const pending = id === "push" ? aheadCount : id === "pull" ? behindCount : 0;
+    const actionDescription = pending
+      ? `${description} · ${pending} ${pending === 1 ? "commit" : "commits"} pending`
+      : description;
+    return <button key={id} className={"workspace-action " + (id === "commit" ? "action-primary" : "")}
+      disabled={disabled} title={actionDescription}
+      aria-label={pending ? `${label}, ${pending} ${pending === 1 ? "commit" : "commits"} pending` : undefined}
+      onClick={() => onAction(id)}>
       <Icon size={16}/><span>{label}</span>
+      {!!pending && <span className={`action-count action-count-${id}`} aria-hidden="true">{pending > 99 ? "99+" : pending}</span>}
     </button>;
+  };
   function run(id, arg) {
     if (more.current) more.current.open = false;
     onAction(id, arg);
