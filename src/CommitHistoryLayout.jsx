@@ -4,6 +4,7 @@ import RevisionInspector from "./RevisionInspector";
 import {ResizeHandle} from "./LayoutControls.jsx";
 import {readStored,writeStored} from "./workspace";
 import {request} from "./api";
+import SavedHistoryFilters from "./SavedHistoryFilters";
 import CommitContextMenu from "./CommitContextMenu";
 import CommitRevisionView from "./CommitRevisionView";
 import CommitCompareDialog from "./CommitCompareDialog";
@@ -119,6 +120,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     ...(path?[["Path",path,()=>setPath("")]]:[])
   ];
   function clear(){setQuery("");setAuthor("");setAge("all");setReference(initialReference);setPath("");}
+  function applyFilters(f){setQuery(f.text||"");setAuthor(f.author||"");setAge(f.age||"all");setReference(f.reference||"");setPath(f.path||"");}
   useEffect(()=>{
     function focusSearch(event) {
       if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="l"&&
@@ -137,6 +139,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
         {onShowAll&&<button className="secondary" onClick={onShowAll}>All branches</button>}
         {pair&&<button className="secondary" onClick={compare}>Compare versions</button>}
         <button className="secondary" aria-pressed={firstParent} onClick={toggleFirstParent}>First parent</button>
+        <SavedHistoryFilters key={repo.path} repo={repo} filters={filters} references={references} onApply={applyFilters}/>
         {(remote?resultMore:more)&&<button className="secondary" disabled={remote?searchBusy:busy}
           onClick={remote?loadSearchPage:onLoadMore}>Load more commits</button>}
         <div className="history-filter-bar" role="group" aria-label="Filter commit history">
@@ -144,6 +147,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
             value={query} onChange={event=>setQuery(event.target.value)}/></label>
           <label className="history-filter-select"><GitBranch size={14}/><select aria-label="Filter commits by branch" value={reference} onChange={e=>setReference(e.target.value)}>
             <option value="">All branches</option><option value="HEAD">HEAD</option>
+            {reference&&reference!=="HEAD"&&!references.includes(reference)&&<option value={reference}>Missing · {reference}</option>}
             {references.filter(r=>r!=="HEAD").map(r=><option key={r} value={r}>{r.replace(/^refs\/(heads|remotes|tags)\//,"")}</option>)}
           </select></label>
           <label className="history-filter-search"><UserRound size={14}/><input aria-label="Filter commits by author" placeholder="Author" list="history-authors"
