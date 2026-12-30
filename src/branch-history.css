@@ -1,0 +1,190 @@
+.branch-history-pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.branch-commits {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.branch-history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-history-header h2 {
+  flex: 1;
+  min-width: 8ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-history-header h2,
+.branch-inspector h2 {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.branch-history-header button { padding: 4px 8px; }
+.branch-history-header input {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.branch-commits > .history-list-window:not(.panel-floating) {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.branch-commits .log-table {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+
+.branch-inspector {
+  display: flex;
+  flex: 0 0 min(var(--inspector-width), 47%);
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.branch-inspector > .commit-inspector-window {
+  flex: 1;
+  margin: 0;
+  border-radius: 0;
+}
+
+.branch-inspector:has(> .panel-floating) { flex-basis: 0; border-left: 0; }
+.branch-history-pane:has(.branch-inspector > .panel-floating) > .layout-resize { display: none; }
+
+.branch-commit-files,
+.branch-commit-details {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.branch-commit-files { flex: 1; }
+.branch-commit-details {
+  flex-shrink: 0;
+  max-height: 46%;
+  border-top: 1px solid var(--border);
+}
+
+.branch-inspector h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.branch-files-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.branch-files-header h2 { border: 0; padding: 3px 4px; }
+.branch-files-header button { padding: 3px 6px; }
+.branch-commit-files > .review-steps { border-top: 1px solid var(--border); }
+
+.branch-inspector .revision-files {
+  flex: 1;
+  border: 0;
+  overscroll-behavior: contain;
+}
+
+.branch-inspector .revision-file svg { flex-shrink: 0; }
+.branch-inspector .revision-file:hover { background: var(--accent-bg); }
+.branch-commit-summary {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  font-size: 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.branch-commit-summary p,
+.branch-commit-summary code { color: var(--muted); }
+.branch-commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.branch-commit-actions .revision-actions { margin-left: 0; }
+.file-diff-dialog {
+  box-sizing: border-box;
+  width: min(1120px, calc(100vw - 32px));
+  height: min(800px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.file-diff-dialog[open] { display: flex; flex-direction: column; }
+.file-diff-dialog::backdrop { background: #101117a8; }
+.file-diff-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.file-diff-dialog h2 {
+  min-width: 0;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-diff-dialog .revision-diff { flex: 1; min-height: 0; }
+
+@container (max-width: 460px) {
+  .branch-commits .log-author,
+  .branch-commits .log-date { display: none; }
+}
+
+@container (max-width: 240px) {
+  .branch-commits .log-row > code { display: none; }
+  .branch-commits .log-row { gap: 4px; padding-right: 5px; }
+}

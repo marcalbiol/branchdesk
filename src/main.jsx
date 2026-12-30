@@ -19,6 +19,7 @@ import OperationLogs from "./OperationLogs";
 import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
 import BranchHistory from "./BranchHistory";
+import CommitHistoryLayout from "./CommitHistoryLayout";
 import BranchSidebar from "./BranchSidebar";
 import WorkspaceNavigation from "./WorkspaceNavigation";
 import LayoutControls,{ResizeHandle} from "./LayoutControls.jsx";
@@ -228,10 +229,19 @@ function App() {
   const [branchMenu,setBranchMenu]=useState(null),[branchDialog,setBranchDialog]=useState(null);
   const [branchHistory,setBranchHistory]=useState("");
   const [reference,setReference]=useState(null);
+  const [logFilter,setLogFilter]=useState(null);
+  const logReference=logFilter?.repoPath===repo.path?logFilter.reference:null;
   const selectedReference=reference&&(reference.kind!=="branch"||repo.branches.includes(reference.name))?reference:
     (repo.branch||repo.branches[0])?{name:repo.branch||repo.branches[0],kind:"branch"}:null;
   useEffect(()=>{setReference(null);},[repo.path,repo.demo]);
-  function selectReference(name,kind){setReference({name,kind});setPage("branches");}
+  function selectReference(name,kind){
+    if(page==="history"){
+      setLogFilter({repoPath:repo.path,reference:{name,kind}});
+    }else{
+      setReference({name,kind});
+      setPage("branches");
+    }
+  }
   const branchTrigger=useRef(null);
   const [partial,setPartial]=useState(null);
   const [demoIndex,setDemoIndex]=useState({});
@@ -575,7 +585,7 @@ function App() {
   }
   function branchAction(id,branch,info,kind="branch") {
     closeBranchMenu();
-    if(id==="history"&&kind!=="branch"){selectReference(branch,kind);}
+    if(id==="history"&&(page==="history"||kind!=="branch")){selectReference(branch,kind);}
     else if(id==="history"){setReference({name:branch,kind:"branch"});setBranchHistory(branch);setPage("branchHistory");}
     else if(id==="compare"){setCompareTarget(branch);setPage("compare");}
     else if(id==="copy"){
@@ -680,7 +690,7 @@ function App() {
             {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
             <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
-        <BranchSidebar repo={repo} selection={selectedReference} onSelect={selectReference}
+        <BranchSidebar repo={repo} selection={page==="history"?logReference:selectedReference} onSelect={selectReference}
           onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{
             setPage("branches");requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
           }}/>
@@ -738,14 +748,15 @@ function App() {
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
-          onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
-          {historyMore&&!repo.demo&&<button className="secondary history-more" disabled={historyLoading} onClick={loadHistoryPage}>{historyLoading?"Loading…":"Load more commits"}</button>}
-          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory}
-            commitIndex={historySelected} commitCount={log.length} onCommitStep={setHistorySelected}
-            renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
-        page==="branchHistory"?<BranchHistory repo={repo} branch={branchHistory}
-          renderLog={(entries,selected,onSelect)=><LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>}
-          renderDiff={c=><DiffView content={c} mode="split"/>} onBack={()=>setPage("branches")} onAction={confirmHistory}/>:
+          onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
+          (logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
+            branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}
+            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
+          <CommitHistoryLayout key={repo.path} repo={repo} title="All branches" entries={log} selected={historySelected}
+            onSelect={setHistorySelected} more={historyMore&&!repo.demo} busy={historyLoading} onLoadMore={loadHistoryPage}
+            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>):
+        page==="branchHistory"?<BranchHistory key={JSON.stringify([repo.path,branchHistory])} repo={repo} branch={branchHistory}
+          renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onBack={()=>setPage("branches")} onAction={confirmHistory}/>:
         page==="compare"?<section className="full-page"><p className="revision-context">{repo.branch} → {compareTarget}</p>
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
           <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
@@ -758,8 +769,7 @@ function App() {
           </div>
           {selectedReference?<BranchHistory key={repo.path+":"+selectedReference.kind+":"+selectedReference.name}
             repo={repo} branch={selectedReference.name} kind={selectedReference.kind}
-            renderLog={(entries,selected,onSelect)=><LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>}
-            renderDiff={c=><DiffView content={c} mode="split"/>} onAction={confirmHistory}/>:
+            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
             <p className="branch-empty">No local branches</p>}
         </section>}
         {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}/></Suspense>}
@@ -803,6 +813,13 @@ function App() {
       {actions.filter(([n])=>n.toLowerCase().includes(query.toLowerCase())).map(([n,fn])=><button key={n} onClick={()=>{setPalette(false);fn()}}>{n}<ArrowRight size={14}/></button>)}</div></div>}
   </div>;
 }
+function renderHistoryLog(entries,selected,onSelect){
+  return <LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>;
+}
+function renderHistoryDiff(content){
+  return <DiffView content={content} mode="split"/>;
+}
+
 function LogTable({log,selected,onSelect,virtual=false}) {
   const graph=useMemo(()=>layoutGraph(log),[log]);
   const colors=["#ad91ff","#58bdb1","#df9c6a","#7baef4","#e78ba9"];
@@ -822,6 +839,13 @@ function LogTable({log,selected,onSelect,virtual=false}) {
     return ()=>{observer.disconnect();element.removeEventListener("scroll",update);};
   },[virtual,log.length]);
   React.useLayoutEffect(()=>{if(viewport.current)viewport.current.scrollTop=0;},[log[0]?.hash]);
+  React.useLayoutEffect(()=>{
+    if(selected<0)return;
+    const element=viewport.current;
+    const top=selected*28;
+    if(top<element.scrollTop)element.scrollTop=top;
+    else if(top+28>element.scrollTop+element.clientHeight)element.scrollTop=top+28-element.clientHeight;
+  },[selected,log[0]?.hash]);
   React.useLayoutEffect(()=>{
     if(pendingFocus.current===null)return;
     const button=viewport.current?.querySelector(`[data-log-index="${pendingFocus.current}"]`);
@@ -843,7 +867,7 @@ function LogTable({log,selected,onSelect,virtual=false}) {
   const items=log.slice(start,end).map((c,offset)=>{
       const i=start+offset;
       const g=graph[i], width=Math.max(35,g.width*13+12);
-      return <button key={c.hash+i} data-log-index={i} style={virtual?{position:"absolute",top:i*28,left:0}:undefined}
+      return <button key={c.hash+i} data-log-index={i} aria-pressed={selected===i} style={virtual?{position:"absolute",top:i*28,left:0}:undefined}
         className={"log-row "+(selected===i?"log-selected":"")} onKeyDown={e=>navigate(e,i)} onClick={()=>onSelect(i)}>
         <span className="graph" style={{width}}><svg width={width} height="28">
           {g.edges.map((e,k)=><path key={k} d={`M${12+e.from*13} 0 C${12+e.from*13} 14 ${12+e.to*13} 14 ${12+e.to*13} 28`} fill="none" stroke={colors[e.color%colors.length]} strokeWidth="2"/>)}
@@ -852,9 +876,10 @@ function LogTable({log,selected,onSelect,virtual=false}) {
         <span className="log-subject">{c.subject}</span><span className="log-author">{c.author}</span><span className="log-date">{c.date}</span><code>{c.hash.slice(0,7)}</code>
       </button>;
     });
-  return <PanelWindow as="div" id="commit-history" title="Commit history" className="history-list-window" dockAxis="y"><div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")}>
+  const list=<div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")} aria-label="Commit history">
     {log.length===0&&<div className="empty-list">No commits yet</div>}
     {virtual?<div style={{position:"relative",height:log.length*28}}>{items}</div>:items}
-  </div></PanelWindow>;
+  </div>;
+  return <PanelWindow as="div" id="commit-history" title="Commit history" className="history-list-window">{list}</PanelWindow>;
 }
 createRoot(document.getElementById("root")).render(<App/>);

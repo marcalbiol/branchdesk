@@ -3,8 +3,10 @@ import {test, expect} from "@playwright/test";
 test("inspect a commit and compare a branch",async({page})=>{
   await page.goto("/");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
-  await expect(page.locator(".revision-inspector .panel-title")).toContainText("Commit changes");
-  await expect(page.locator(".revision-diff .split-diff")).toBeVisible();
+  await expect(page.getByRole("region",{name:"Changed files"})).toBeVisible();
+  await page.getByRole("button",{name:"Show Diff",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"File diff"}).locator(".split-diff")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Branches",exact:true}).click();
   await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"Compare with current"}).click();

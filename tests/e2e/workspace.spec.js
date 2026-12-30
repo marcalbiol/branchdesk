@@ -76,7 +76,7 @@ test("Git log opens directly on the commit list",async({page})=>{
   await page.goto("/");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
-  await expect(page.locator(".history-page .log-table")).toBeVisible();
+  await expect(page.getByRole("region",{name:"Reference history"}).locator(".log-table")).toBeVisible();
   await expect(page.getByText(/Commit history for/)).toHaveCount(0);
   await expect(page.locator(".main-area>.history-panel")).toHaveCount(0);
 });
