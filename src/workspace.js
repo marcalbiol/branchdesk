@@ -11,7 +11,7 @@ export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 export function writeStored(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  try { const serialized=JSON.stringify(value); if(localStorage.getItem(key)!==serialized)localStorage.setItem(key,serialized); } catch {}
 }
 // Group by hosting namespace, removing credentials and URL parameters.
 export function remoteGroup(raw) {

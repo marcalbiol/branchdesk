@@ -48,6 +48,8 @@ function App() {
   const [dialog,setDialog]=useState("");
   const activePath=useRef("");
   const autoFetchTask=useRef(null);
+  const refreshTask=useRef(null);
+  const latest=useRef(null);
   const [fetchStatus,setFetchStatus]=useState(null);
   const [repo,setRepo]=useState(createDemo);
   const [selected,setSelected]=useState("src/services/auth.service.ts");
@@ -73,6 +75,7 @@ function App() {
   const [partial,setPartial]=useState(null);
   const [demoIndex,setDemoIndex]=useState({});
   const [repos,setRepos]=useState(()=>{try{return JSON.parse(localStorage.getItem("branchdesk.repos")||"[]")}catch{return []}});
+  latest.current={repo,selected,scope};
   const conflictCount=repo.changes.filter(c=>c.conflict).length;
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
@@ -82,8 +85,9 @@ function App() {
   useEffect(()=>{writeStored("branchdesk.settings",settings);},[settings]);
   useEffect(()=>{
     const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
-    writeStored("branchdesk.workspace",saved);
-  },[workspace,repo,selected,scope,page,mode,message,logOpen,folderClosed]);
+    const timer=setTimeout(()=>writeStored("branchdesk.workspace",saved),250);
+    return()=>clearTimeout(timer);
+  },[workspace,repo.path,repo.demo,selected,scope,page,mode,message,logOpen,folderClosed]);
   useEffect(()=>{
     if(isDesktop()&&settings.restoreWorkspace&&workspace.activePath)
       openRepo(workspace.activePath,workspace.activeGroup);
@@ -92,11 +96,31 @@ function App() {
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),4500);return()=>clearTimeout(t)},[notice]);
   async function refresh(r=repo) {
     if(r.demo) return;
-    const [state,history]=await Promise.all([request(r.path,"status"),request(r.path,"log").catch(()=>[])]);
-    if(activePath.current!==r.path)return;
-    setRepo({...state,demo:false});setLog(history);
-    const visible=state.changes.filter(c=>scope==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);
-    if(!visible.some(c=>c.path===selected)) setSelected(visible[0]?.path||"");
+    if(refreshTask.current?.path===r.path)return refreshTask.current.promise;
+    const promise=(async()=>{
+      const state=await request(r.path,"status");
+      if(activePath.current!==r.path)return;
+      const previous=latest.current.repo;
+      const next={...state,demo:false};
+      const unchanged=JSON.stringify(previous)===JSON.stringify(next);
+      if(!unchanged)setRepo(next);
+      if(!state.historyKey||state.historyKey!==previous.historyKey) {
+        const history=await request(r.path,"log").catch(()=>[]);
+        if(activePath.current===r.path)setLog(history);
+      }
+      const current=latest.current;
+      const visible=state.changes.filter(c=>current.scope==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);
+      if(!visible.some(c=>c.path===current.selected))setSelected(visible[0]?.path||"");
+      else if(unchanged&&!visible.find(c=>c.path===current.selected)?.conflict) {
+        // File contents can change while the Git status remains the same.
+        const {selected:file,scope:tab}=current;
+        const c=await request(r.path,"content",file,tab==="staged"?"staged":"work");
+        if(activePath.current===r.path&&latest.current.selected===file&&latest.current.scope===tab)
+          setContent(old=>old.original===c.original&&old.modified===c.modified?old:c);
+      }
+    })();
+    refreshTask.current={path:r.path,promise};
+    try{return await promise;}finally{if(refreshTask.current?.promise===promise)refreshTask.current=null;}
   }
   async function openRepo(path,groupId) {
     setMenu(""); if(!path)return;
@@ -173,7 +197,7 @@ function App() {
   useEffect(()=>{
     if(repo.demo)return;
     if(!settings.refreshSeconds)return;
-    const timer=setInterval(()=>{if(!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
+    const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
     return()=>clearInterval(timer);
   },[repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
   autoFetchTask.current=async()=>{

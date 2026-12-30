@@ -1,5 +1,22 @@
 export function diffRows(before="", after="") {
   const a=before ? before.split("\n") : [], b=after ? after.split("\n") : [];
+  let start=0, end=0;
+  while(start<a.length&&start<b.length&&a[start]===b[start])start++;
+  while(end<a.length-start&&end<b.length-start&&a[a.length-1-end]===b[b.length-1-end])end++;
+  const same=(text,ln,rn)=>({left:text,right:text,ln,rn,kind:"same"});
+  const rows=[];
+  for(let i=0;i<start;i++)rows.push(same(a[i],i+1,i+1));
+  if(start<a.length-end||start<b.length-end) {
+    for(const row of middleRows(a.slice(start,a.length-end),b.slice(start,b.length-end))) {
+      if(row.ln!==undefined)row.ln+=start;
+      if(row.rn!==undefined)row.rn+=start;
+      rows.push(row);
+    }
+  }
+  for(let i=0;i<end;i++)rows.push(same(a[a.length-end+i],a.length-end+i+1,b.length-end+i+1));
+  return rows;
+}
+function middleRows(a,b) {
   if(a.length*b.length>250000) return [
     ...a.map((text,i)=>({left:text,ln:i+1,kind:"remove"})),
     ...b.map((text,i)=>({right:text,rn:i+1,kind:"add"}))

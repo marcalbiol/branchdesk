@@ -161,7 +161,7 @@ fn execute(
                 .to_string();
             let refs = optional_git(
                 &repo,
-                &["for-each-ref", "--format=%(refname)%09%(objectname)", "refs/heads", "refs/remotes", "refs/tags"],
+                &["for-each-ref", "--format=%(refname)%09%(objectname)"],
             );
             // Include all log-visible refs so external commits and fetches invalidate history.
             let mut history_hasher = std::collections::hash_map::DefaultHasher::new();
@@ -465,6 +465,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn history_key_changes_only_when_refs_change() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let key = f.call("status", None, None).unwrap()["historyKey"].clone();
+        f.write("file.txt", "edited\n");
+        assert_eq!(f.call("status", None, None).unwrap()["historyKey"], key);
+        f.commit("edit");
+        let next = f.call("status", None, None).unwrap()["historyKey"].clone();
+        assert_ne!(next, key);
+        git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
+        let detached = f.call("status", None, None).unwrap()["historyKey"].clone();
+        git(&f.repo, &["switch", "--detach", "HEAD^"]).unwrap();
+        assert_ne!(f.call("status", None, None).unwrap()["historyKey"], detached);
     }
 
     #[test]
