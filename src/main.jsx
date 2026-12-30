@@ -8,7 +8,7 @@ import useRepoWatch from "./useRepoWatch";
 import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
-import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,workspaceName} from "./workspace";
+import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,loadSummaryCache,saveSummaryCache,workspaceName} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
@@ -192,7 +192,10 @@ function App() {
   const contentSequence=useRef(0);
   const session=activeSession.current;
   const [opening,setOpening]=useState(null);
-  const summaries=useRef(new Map());
+  const summaries=useRef(null);
+  if(!summaries.current)summaries.current=loadSummaryCache();
+  function recordSummary(state){rememberSummary(summaries.current,state);saveSummaryCache(summaries.current);}
+  function forgetSummary(path){summaries.current.delete(path);saveSummaryCache(summaries.current);}
   const openTask=useRef(null);
   const isCurrent=()=>session===activeSession.current;
   const autoFetchTask=useRef(null);
@@ -346,7 +349,7 @@ function App() {
       const response=await request(r.path,kind==="worktree"?"worktree_status":"status");
       if(!valid())return;
       const state=kind==="worktree"?{...latest.current.repo,...response}:response;
-      rememberSummary(summaries.current,state);
+      recordSummary(state);
       const previous=latest.current.repo;
       const next={...state,demo:false};
       const unchanged=JSON.stringify(previous)===JSON.stringify(next);
@@ -369,13 +372,13 @@ function App() {
       return state;
     })();
     try{return await task.promise;}
-    catch(e){if(valid()){summaries.current.delete(r.path);throw e;}}
+    catch(e){if(valid()){forgetSummary(r.path);throw e;}}
     finally{if(refreshTask.current===task)refreshTask.current=null;}
   }
   // A status read started before the write cannot confirm its result.
   function refreshAfterWrite(){
     if(repo.demo)return Promise.resolve();
-    summaries.current.delete(repo.path);
+    forgetSummary(repo.path);
     if(!isCurrent()){
       // The write may have completed after the same worktree was reopened.
       const current=latest.current;
@@ -411,7 +414,7 @@ function App() {
       const ctx=registered.groups.flatMap(g=>g.projects).find(p=>p.path===state.path)?.context||{};
       activeSession.current=sequence;
       openTask.current=null;
-      rememberSummary(summaries.current,state);
+      recordSummary(state);
       setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
@@ -426,7 +429,7 @@ function App() {
       await readHistory(state.path,sequence,ctx.page==="history"?ctx.historyHash:"");
     } catch(e){
       if(sequence===openSequence.current){
-        summaries.current.delete(path);
+        forgetSummary(path);
         setOpening(null);
         flash(String(e));
       }
@@ -440,7 +443,7 @@ function App() {
     setWorkspace(w=>removeProject(w,project.path));
     setRepos(remaining);
     writeStored("branchdesk.repos",remaining);
-    summaries.current.delete(project.path);
+    forgetSummary(project.path);
     setProjectToRemove(null);
     flash("Project disconnected. Local files were kept.");
   }
@@ -468,7 +471,7 @@ function App() {
   async function operation(action,arg="") {
     if(action==="fetch"&&!repo.demo)return fetchRepository(false);
     if(busy||autoFetchInFlight.current.has(repo.path))return;
-    if(!repo.demo)summaries.current.delete(repo.path);
+    if(!repo.demo)forgetSummary(repo.path);
     setBusy(true);setMenu("");
     try {
       if(repo.demo) {

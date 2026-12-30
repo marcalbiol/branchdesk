@@ -46,3 +46,13 @@ test("summary cache is bounded, path-specific and excludes private data",async()
   assert.deepEqual(cache.get("/trees/0"),{name:"shared",branch:"updated",count:1});
   assert.equal(cache.get("/trees/8").branch,"other");
 });
+
+test("persisted summaries are versioned, bounded and contain only display metadata",async()=>{
+  const {decodeSummaryCache,encodeSummaryCache}=await import("../src/workspace.js");
+  const entries=Array.from({length:10},(_,i)=>["/repo/"+i,{name:"repo",branch:"main",count:i,secret:"omit"}]);
+  const cache=decodeSummaryCache({version:1,entries});
+  assert.equal(cache.size,8);
+  assert.deepEqual(encodeSummaryCache(cache).entries[0],["/repo/2",{name:"repo",branch:"main",count:2}]);
+  assert.equal(decodeSummaryCache({version:2,entries}).size,0);
+  assert.equal(decodeSummaryCache({version:1,entries:[["bad",{count:-1}]]}).size,0);
+});

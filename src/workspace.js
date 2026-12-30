@@ -69,3 +69,27 @@ export function rememberSummary(cache,state) {
   cache.set(state.path,{name:state.name,branch:state.branch,count:state.changes.length});
   if(cache.size>8)cache.delete(cache.keys().next().value);
 }
+export function decodeSummaryCache(value) {
+  const cache=new Map();
+  if(value?.version!==1||!Array.isArray(value.entries))return cache;
+  for(const entry of value.entries.slice(-8)){
+    if(!Array.isArray(entry)||entry.length!==2)continue;
+    const [path,summary]=entry;
+    if(typeof path!=="string"||!path||typeof summary?.name!=="string"||
+      typeof summary?.branch!=="string"||!Number.isSafeInteger(summary?.count)||summary.count<0)continue;
+    cache.set(path,{name:summary.name,branch:summary.branch,count:summary.count});
+  }
+  return cache;
+}
+export function encodeSummaryCache(cache) {
+  return {version:1,entries:[...cache].slice(-8).map(([path,{name,branch,count}])=>[path,{name,branch,count}])};
+}
+export function loadSummaryCache() {
+  return decodeSummaryCache(readStored("branchdesk.summaries",null));
+}
+export function saveSummaryCache(cache) {
+  const previous=readStored("branchdesk.summaries",null);
+  // Preserve data written by a newer application version.
+  if(previous?.version>1)return;
+  writeStored("branchdesk.summaries",encodeSummaryCache(cache));
+}

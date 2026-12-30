@@ -60,7 +60,7 @@ try{
   git(C,"switch","main");write(C,"conflict.txt","ours\n");commit(C,"main");
   const originalHead=git(C,"rev-parse","HEAD");expectedConflict(C,"merge","topic");
   const port=await availablePort();
-  child=spawn(resolve("src-tauri/target/release/branchdesk.exe"),[],{env:{...env,WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:"--remote-debugging-port="+port},stdio:"ignore"});
+  child=spawn(process.env.BRANCHDESK_RELEASE_EXE||resolve("src-tauri/target/release/branchdesk.exe"),[],{env:{...env,WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:"--remote-debugging-port="+port},stdio:"ignore"});
   for(let i=0;i<120&&!browser;i++){
     try{browser=await chromium.connectOverCDP("http://127.0.0.1:"+port,{timeout:1000});}
     catch(e){if(child.exitCode!==null)throw Error("App exited "+child.exitCode);await sleep(500);}
@@ -68,7 +68,7 @@ try{
   assert(browser,"WebView2 connection failed");
   result.webview=await browser.version();
   page=browser.contexts()[0].pages()[0];
-  await page.locator(".repo-picker").waitFor();
+  await page.locator(".brand").waitFor();
   await page.evaluate(({A,B,C})=>{
     const projects=[[A,"A"],[B,"B"],[C,"Conflict"]].map(([path,name])=>({path,name,context:{}}));
     localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[{id:"local",label:"Local repositories",projects}],activeGroup:"local",activePath:A}));
@@ -76,7 +76,7 @@ try{
   await page.reload();
   const repoName=name=>expect(page.locator(".repo-text b")).toHaveText(name,{timeout:20000});
   const select=async name=>{
-    await page.locator(".project-row .branch-item").filter({hasText:new RegExp("^"+name+"$")}).click();
+    await page.locator(".project-tab-select").getByText(name,{exact:true}).click();
     await repoName(name);
   };
   const diff=async text=>expect(page.locator(".diff-scroll")).toContainText(text,{timeout:15000});
@@ -135,7 +135,7 @@ try{
   await terminal.getByRole("button",{name:"Close terminal A"}).waitFor();
   // The Rust real_pty_accepts_input_and_resize test verifies PTY input.
   await expect(terminal.locator(".xterm-rows")).toContainText("PS ",{timeout:20000});
-  const resize=await terminal.locator(".terminal-resize").boundingBox(), before=await terminal.boundingBox();
+  const resize=await terminal.getByRole("button",{name:"Resize Terminal"}).boundingBox(), before=await terminal.boundingBox();
   await page.mouse.move(resize.x+30,resize.y+2);await page.mouse.down();
   await page.mouse.move(resize.x+30,resize.y-55,{steps:5});await page.mouse.up();
   const after=await terminal.boundingBox();assert(after.height>before.height);
