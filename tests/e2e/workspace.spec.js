@@ -52,12 +52,14 @@ test("branch creation, checkout, history and action search",async({page})=>{
 });
 
 test("branch creation can leave the current branch checked out",async({page})=>{
+  const currentBranch=page.getByRole("button",{name:"Browse current branch"});
+  const originalBranch=await currentBranch.textContent();
   await page.getByRole("button",{name:"Branches",exact:true}).click();
   await page.getByRole("button",{name:"Create branch",exact:true}).click();
   const create=page.getByRole("dialog",{name:"Create branch"});
   await create.getByLabel("Branch name").fill("feature/no-checkout");
   await create.getByRole("button",{name:"Create branch",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Browse current branch"})).toContainText("main");
+  await expect(currentBranch).toHaveText(originalBranch);
   await expect(page.locator(".branch-browser").getByRole("button",{name:"feature/no-checkout",exact:true})).toBeVisible();
 });
 

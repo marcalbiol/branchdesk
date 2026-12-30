@@ -92,7 +92,7 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
     <div className="section-label">REFERENCES <span className="reference-tools">
       <button className="icon-btn" title="Show recent branches" aria-label="Show recent branches" aria-pressed={showRecent} onClick={toggleRecent}><History size={15}/></button>
       <button className="icon-btn" title="Group by directory" aria-label="Group by directory" aria-pressed={directories} onClick={toggleDirectories}><FolderTree size={15}/></button>
-      <button className="icon-btn" title="Create branch" onClick={onCreate}><Plus size={15}/></button>
+      <button className="icon-btn" title="Create branch" aria-label="Create branch from sidebar" onClick={onCreate}><Plus size={15}/></button>
     </span></div>
     <label className="branch-search"><Search size={15}/><input aria-label="Search branches or tags" placeholder="Search branches or tags" value={query} onChange={e=>{
       setQuery(e.target.value);setCollapsed({});setClosedDirectories({});

@@ -767,7 +767,7 @@ function App() {
       {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches"}[page]||"Branches"}</h1></div>
-          <LayoutControls layout={layout} setLayout={setLayout} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
+          <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
         </div>
         {repo.inProgress&&<div className="operation-banner"><CircleAlert size={16}/> {repo.inProgress} in progress
@@ -889,13 +889,13 @@ function App() {
   </div>;
 }
 function renderHistoryLog(entries,selected,onSelect,onContextMenu){
-  return <LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>;
+  return <LogTable log={entries} selected={selected} onSelect={onSelect} onContextMenu={onContextMenu} virtual/>;
 }
 function renderHistoryDiff(content){
   return <DiffView content={content} mode="split"/>;
 }
 
-function LogTable({log,selected,onSelect,virtual=false}) {
+function LogTable({log,selected,onSelect,onContextMenu,virtual=false}) {
   const graph=useMemo(()=>layoutGraph(log),[log]);
   const colors=["#ad91ff","#58bdb1","#df9c6a","#7baef4","#e78ba9"];
   const viewport=useRef(null),pendingFocus=useRef(null);

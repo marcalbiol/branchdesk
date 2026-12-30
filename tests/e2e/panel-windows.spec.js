@@ -1,5 +1,17 @@
 import {test,expect} from "@playwright/test";
 
+test("the arrange menu follows the selected theme",async({page})=>{
+  await page.goto("/");
+  await page.getByTitle("Settings").click();
+  const settings=page.getByRole("dialog",{name:"Settings"});
+  await settings.getByLabel("Theme").selectOption("light");
+  await settings.getByRole("button",{name:"Done"}).click();
+  await page.getByRole("button",{name:"Arrange workspace"}).click();
+  const menu=page.getByRole("dialog",{name:"Arrange workspace"});
+  await expect(menu).toHaveAttribute("data-theme","light");
+  await expect(menu).toHaveCSS("background-color","rgb(244, 245, 248)");
+});
+
 async function drag(page,locator,dx,dy){
   const box=await locator.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);

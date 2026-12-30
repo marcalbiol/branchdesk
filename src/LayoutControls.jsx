@@ -17,7 +17,7 @@ export function ResizeHandle({label,value,min,max,direction=1,onChange}){
     onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();onChange(Math.max(min,Math.min(max,value+(e.key==="ArrowRight"?12:-12)*direction)));}}}/>;
 }
 
-export default function LayoutControls({layout,setLayout,labels}){
+export default function LayoutControls({layout,setLayout,labels,theme}){
   const [open,setOpen]=useState(false);
   const root=useRef(null);
   const toggle=useRef(null);
@@ -56,7 +56,7 @@ export default function LayoutControls({layout,setLayout,labels}){
   }
   return <div className="layout-controls" ref={root}>
     <button ref={toggle} className="icon-btn" title="Arrange workspace" aria-label="Arrange workspace" aria-expanded={open} onClick={()=>setOpen(!open)}><LayoutPanelLeft size={17}/></button>
-    {open&&createPortal(<div className="layout-popover dropdown" ref={popover} style={position} role="dialog" aria-label="Arrange workspace">
+    {open&&createPortal(<div className="layout-popover dropdown" data-theme={theme} ref={popover} style={position} role="dialog" aria-label="Arrange workspace">
       <strong>Arrange workspace</strong>
       <button onClick={()=>setLayout(l=>({...l,filesSide:l.filesSide==="left"?"right":"left"}))}><Columns2 size={15}/> Swap changes and diff panels</button>
       <span className="layout-caption">Navigation order</span>

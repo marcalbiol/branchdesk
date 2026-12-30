@@ -46,7 +46,7 @@
 .density-compact .file-row,.density-compact .folder-row,.density-compact .branch-item,.density-compact .nav-item{height:25px;padding-top:3px;padding-bottom:3px}
 .density-compact .page-heading{padding-top:12px;padding-bottom:12px}
 .density-compact .log-row,.density-compact .graph{height:24px}
-.app-shell[data-theme=light]{--bg:#f4f5f8;--surface:#fff;--panel:#f3f4f8;--border:#d4d7e1;--muted:#5e6677;--faint:#737b8a;--accent:#7050bb;--accent-bg:#eee8fb;color:#242838;background:#f4f5f8}
+.app-shell[data-theme=light],.layout-popover[data-theme=light]{--bg:#f4f5f8;--surface:#fff;--panel:#f3f4f8;--border:#d4d7e1;--muted:#5e6677;--faint:#737b8a;--accent:#7050bb;--accent-bg:#eee8fb;color:#242838;background:#f4f5f8}
 [data-theme=light] :is(.titlebar,.sidebar,.workspace-bar,.workspace-tabs,.main-area,.files-panel,.changes-workspace,.diff-panel,.commit-box,.diff-head,.diff-labels,.history-panel,.history-head,.statusbar,.settings-dialog,.merge-dialog,.merge-header,.merge-tools,.pane-label,.merge-footer,.dropdown,.palette,.confirm-dialog){background:#f5f6fa;color:#303445;border-color:#d4d7e1}
 [data-theme=light] :is(h1,.brand strong,.repo-text b,.breadcrumb b,.diff-file b,.history-toggle,.panel-title,.settings-body label){color:#25283a}
 [data-theme=light] :is(.repo-picker,.search-trigger,.stat,.secondary,.scope-tabs,.commit-box textarea,.settings-body select,.settings-body input,.branch-form input,.diff-controls){background:#fff;color:#34384b;border-color:#cdd0dc}
