@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync, mkdirSync, rmSync, writeFileSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {snapshot, isValidated} from "../scripts/validation-gate.mjs";
+
+test("validation follows app changes and rejects stale evidence", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "branchdesk-gate-"));
+  const git = (...args) => execFileSync("git", args, {cwd:root, stdio:"pipe"});
+  const script = fileURLToPath(new URL("../scripts/validation-gate.mjs", import.meta.url));
+  const hook = (mode, event) => JSON.parse(execFileSync(process.execPath, [script, mode], {
+    cwd:root, input:JSON.stringify(event), encoding:"utf8"
+  }));
+  const stop = active => hook("stop", {stop_hook_active:active});
+  try {
+    git("init");
+    git("config", "user.name", "Validation Test");
+    git("config", "user.email", "validation@example.invalid");
+    git("config", "core.hooksPath", path.join(root, "no-hooks"));
+    mkdirSync(path.join(root, "src"));
+    const file = path.join(root, "src", "app.js");
+    writeFileSync(file, "initial");
+    git("add", "src/app.js");
+    git("commit", "-m", "initial");
+    assert.deepEqual(stop(false), {});
+    writeFileSync(file, "changed");
+    const state = snapshot(root);
+    assert.deepEqual(state.changed, ["src/app.js"]);
+    assert.equal(stop(false).decision, "block");
+    assert.ok(stop(true).systemMessage);
+    const report = {status:"reviewed", fingerprint:state.fingerprint, review:"Inspected the changed view", screenshotsHash:"images"};
+    assert.equal(isValidated(state, report, "images"), true);
+    assert.equal(isValidated(state, report, "other"), false);
+    writeFileSync(file, "changed again");
+    assert.equal(isValidated(snapshot(root), report, "images"), false);
+    git("add", "src/app.js");
+    git("commit", "-m", "second");
+    const turn = {session_id:"test-session", turn_id:"test-turn"};
+    hook("start", turn);
+    writeFileSync(file, "committed during turn");
+    git("add", "src/app.js");
+    git("commit", "-m", "third");
+    assert.deepEqual(snapshot(root).changed, []);
+    assert.equal(hook("stop", turn).decision, "block");
+  } finally {
+    assert.equal(path.dirname(root), os.tmpdir());
+    rmSync(root, {recursive:true, force:true});
+  }
+});

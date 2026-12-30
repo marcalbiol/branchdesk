@@ -35,7 +35,8 @@ export default function RevisionInspector({repo,target,base="",renderDiff,onActi
     <div className="revision-body">
       <div className="revision-files">{detail.files.map(f=><button key={f.path} className={"revision-file "+(file===f.path?"active":"")} onClick={()=>setFile(f.path)}>
         <FileCode2 size={15}/><span>{f.path}</span><code>{f.status}</code></button>)}</div>
-      <div className="revision-diff">{content?.binary?<div className="empty-list">Binary file. Text comparison is unavailable.</div>:
+      <div className="revision-diff">{content?.tooLarge?<div className="empty-list" role="status">File exceeds the 2 MiB preview limit.</div>:
+        content?.binary?<div className="empty-list">Binary file. Text comparison is unavailable.</div>:
         content?renderDiff(content):<div className="empty-list">{detail.files.length?"Loading diff…":"No changed files."}</div>}</div>
     </div>
   </section>;

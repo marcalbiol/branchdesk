@@ -1,74 +1,103 @@
 import "./workspace-toolbar.css";
-import React, {useEffect, useRef} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {
-  ArrowDownToLine, ArrowUpFromLine, CloudDownload, GitBranch, GitCommitHorizontal,
-  History, Layers3, FolderOpen, RefreshCw, ListPlus, ListMinus, MoreHorizontal,
-  Settings2, CircleHelp, Wrench, Terminal
+  ArrowDownToLine, ArrowUpFromLine, Archive, CloudDownload, GitBranchPlus,
+  GitCommitHorizontal, GitCompare, GitMerge, ListPlus, ListMinus, MoreHorizontal,
+  RefreshCw, RotateCcw, Terminal
 } from "lucide-react";
+
+function useToolbarWidth() {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return width;
+}
 
 export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction}) {
   const more = useRef(null);
-  useEffect(()=>{
+  const width = useToolbarWidth();
+  useEffect(() => {
     const close = e => {
-      if(e.type==="keydown" ? e.key==="Escape" : !more.current?.contains(e.target))
-        if(more.current) more.current.open=false;
+      if (e.type === "keydown" ? e.key === "Escape" : !more.current?.contains(e.target))
+        if (more.current) more.current.open = false;
     };
-    document.addEventListener("pointerdown",close);
-    document.addEventListener("keydown",close);
-    return ()=>{
-      document.removeEventListener("pointerdown",close);
-      document.removeEventListener("keydown",close);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
     };
-  },[]);
-  const main=[
-    ["commit","Commit",GitCommitHorizontal,false,"Review staged changes and enter a message"],
-    ["branches","Manage branches",GitBranch,false,"Create, compare, or switch branches"],
-    ["history","Browse history",History,false,"Inspect commit history"],
-    ["stashes","Manage stashes",Layers3,false,"Save and restore uncommitted changes"],
-    ["terminal","Terminal",Terminal,repo.demo,"Open a terminal in the active project"],
+  }, []);
+
+  const groups = [
+    [
+      ["commit", "Commit", GitCommitHorizontal, false, "Review staged changes and enter a message", -1],
+      ["stage_all", "Stage all changes", ListPlus, busy || !changedCount || !!conflictCount, "Stage all working tree changes", 0],
+      ["unstage_all", "Unstage all", ListMinus, busy || !stagedCount || !!conflictCount, "Keep staged changes in the working tree", 2],
+      ["create_stash", "Stash changes", Archive, busy || !(changedCount || stagedCount) || !!conflictCount, "Save current changes in a stash", 1],
+      ["new_branch", "New branch", GitBranchPlus, busy, "Create a local branch", 1]
+    ],
+    [
+      ["fetch", "Fetch", CloudDownload, busy, "Download remote references", 0],
+      ["pull", "Pull", ArrowDownToLine, busy, "Fast-forward the current branch", 0],
+      ["push", "Push", ArrowUpFromLine, busy, "Push the current branch", 0],
+      ["terminal", "Terminal", Terminal, repo.demo, "Open the project terminal", 2]
+    ]
   ];
-  const sync=[
-    ["fetch","Fetch",CloudDownload,busy,"Download remote references"],
-    ["pull","Pull",ArrowDownToLine,busy,"Fast-forward the current branch"],
-    ["push","Push",ArrowUpFromLine,busy,"Push the current branch"],
+  const level = width >= 1120 ? 2 : width >= 760 ? 1 : width >= 540 ? 0 : -1;
+  const visible = groups.map(group => group.filter(item => item[5] <= level));
+  const overflow = groups.flat().filter(item => item[5] > level);
+  const extra = [
+    ["refresh", "Refresh", RefreshCw, busy, "Refresh repository status"],
+    ["compare", "Compare branch", GitCompare, busy || !repo.branches.some(b => b !== repo.branch), "Compare another branch with the current branch"],
+    ["rebase", "Interactive rebase", RotateCcw, repo.demo || busy || !!repo.inProgress, "Preview and edit a rebase plan"],
+    ["resolve", "Resolve conflict", GitMerge, busy || !conflictCount, "Open the next conflicted file"]
   ];
-  const extra=[
-    ["open","Open repository",FolderOpen,busy,"Open a local repository"],
-    ["refresh","Refresh",RefreshCw,busy,"Refresh repository status"],
-    ["stage_all","Stage all changes",ListPlus,busy||!changedCount||!!conflictCount,"Stage all working tree changes"],
-    ["unstage_all","Unstage all",ListMinus,busy||!stagedCount||!!conflictCount,"Keep changes in the working tree"],
-    ["tools","Repository tools",Wrench,false,"Manage worktrees, tags, reflog and blame"],
-    ["settings","Settings",Settings2,false,"Open preferences"],
-    ["help","Action guide",CircleHelp,false,"See available actions"],
-  ];
-  const button=([id,label,Icon,disabled,description])=>
-    <button key={id} className={"workspace-action "+(id==="commit"?"action-primary":"")}
-      disabled={disabled} title={description} onClick={()=>onAction(id)}>
+  const button = ([id, label, Icon, disabled, description]) =>
+    <button key={id} className={"workspace-action " + (id === "commit" ? "action-primary" : "")}
+      disabled={disabled} title={description} onClick={() => onAction(id)}>
       <Icon size={16}/><span>{label}</span>
     </button>;
+  function run(id, arg) {
+    if (more.current) more.current.open = false;
+    onAction(id, arg);
+  }
   return <nav className="workspace-actions" aria-label="Git actions">
-    <div className="action-group">{main.map(button)}</div>
-    <span className="action-divider"/>
-    <div className="action-group">{sync.map(button)}</div>
+    {visible.filter(group => group.length).map((group, i) =>
+      <React.Fragment key={i}>
+        {i > 0 && <span className="action-divider"/>}
+        <div className="action-group">{group.map(button)}</div>
+      </React.Fragment>)}
     <div className="action-spacer"/>
     <details className="action-more" ref={more}>
       <summary title="More Git actions" aria-label="More Git actions"><MoreHorizontal size={19}/><span>More</span></summary>
-      <div className="action-menu">{extra.map(([id,label,Icon,disabled,description])=>
-        <button key={id} disabled={disabled} title={description} onClick={()=>{more.current.open=false;onAction(id);}}>
-          <Icon size={16}/><span>{label}<small>{description}</small></span>
-        </button>)}</div>
+      <div className="action-menu">
+        {[...overflow, ...extra].map(([id, label, Icon, disabled, description]) => id === "compare"
+          ? <label className="action-compare" key={id}><GitCompare size={16}/><span>{label}<small>{description}</small></span>
+              <select aria-label="Compare branch" disabled={disabled} value="" onChange={e => run(id, e.target.value)}>
+                <option value="">Select…</option>
+                {repo.branches.filter(b => b !== repo.branch).map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+          : <button key={id} disabled={disabled} title={description} onClick={() => run(id)}>
+              <Icon size={16}/><span>{label}<small>{description}</small></span>
+            </button>)}
+      </div>
     </details>
   </nav>;
 }
 
 export function NextAction({conflicts, staged, changed, onAction}) {
-  const [label,action,description]=conflicts
-    ? ["Resolve conflict","resolve","Resolve conflicts before committing."]
-    : staged ? ["Review commit","commit","Staged changes are ready for review."]
-    : changed ? ["Review changes","changes","Select files or lines to prepare a commit."]
-    : ["View history","history","Your working tree is clean."];
+  const [label, action, description] = conflicts
+    ? ["Resolve conflict", "resolve", "Resolve conflicts before committing."]
+    : staged ? ["Review commit", "commit", "Staged changes are ready for review."]
+    : changed ? ["Review changes", "changes", "Select files or lines to prepare a commit."]
+    : ["View history", "history", "Your working tree is clean."];
   return <div className="next-action">
     <span>{description}</span>
-    <button onClick={()=>onAction(action)}>{label}</button>
+    <button onClick={() => onAction(action)}>{label}</button>
   </div>;
 }

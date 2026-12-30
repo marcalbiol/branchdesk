@@ -18,8 +18,26 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - Keep credentials out of logs, fixtures and persisted workspace data.
 - Keep remote operations explicit and surface Git errors.
 - Add regression tests for changed behavior. Browser tests use example data or mocked IPC. Native tests exercise real Git.
+- After every application change, review the affected flow in the app and run the relevant Playwright or end-to-end tests before marking it complete. For visual changes, inspect the rendered result in the affected theme and window size. Use Tauri desktop validation when the behavior depends on the native WebView or IPC. Record the results and any environment blockers or unverified behavior.
+- Follow the `validate-app` skill for application changes. When subagents are available, delegate the independent review to `ui-validator` and wait for its results before completion. Run `pnpm validate:app`, inspect the affected views, then record the actual review with `pnpm validate:review`. If validation is blocked, report the limitation.
 - For each feature in `docs/roadmap.md`, implement a small increment and add automated tests. Run the relevant tests and the build. Investigate failures, fix the cause and rerun until they pass before committing. Report any environment blocker and leave unverified work explicitly marked.
 - Keep commits focused and push only when the user has authorized publishing. Test history-rewriting operations against disposable repositories, including interrupted operations and recovery.
 - Keep lockfiles synchronized. Do not commit generated build outputs, local logs or credentials.
 - Update README and the test strategy when capabilities change.
 - Do not publish, push or create releases unless explicitly requested.
+
+## Linear project tracking
+
+- Use [Branchdesk in Linear](https://linear.app/branchdesk/project/branchdesk-21a85ed7bc90/overview) as the source of truth for bugs, tasks and progress. Check existing issues before starting work or creating a ticket to avoid duplicates.
+- Use the Mark account and the `branchdesk` workspace for this project. Verify the workspace before writing; do not use the `marcalbiol48` account or a connector bound to another workspace.
+- Prefer the Linear MCP connection named `mark` when available. Select it explicitly when multiple Linear accounts are connected.
+- Create issues for actionable bugs, feature work and follow-ups discovered during development. Include context, acceptance criteria, priority when useful, and reproduction steps for bugs. Link related issues and the project.
+- Keep issue status and descriptions current as work starts, is blocked or finishes. Record relevant validation results and remaining work; review the backlog against the roadmap and TODOs regularly.
+- If Linear is unavailable, state the blocker and keep pending work documented locally for later synchronization.
+
+## Task branches and local merges
+
+- Treat each Linear task as a separate unit of work. Create a dedicated Git branch for it, using the issue identifier in the branch name. Keep unrelated changes and other people's work intact.
+- Implement and commit only that task's changes on its branch. Run the relevant tests and build, follow `validate-app` for application changes, and record the actual validation results in Linear.
+- Every time a task is completed and its tests pass, merge its branch into local `main`. Verify the merged result before closing the Linear issue as Done. Repeat this for every task, including follow-up fixes. Leave blocked or unverified tasks open with the reason recorded.
+- Do not merge unrelated or unverified changes. If the integration working tree has existing changes, preserve them and use a separate worktree or resolve the integration safely. Do not push or publish without explicit authorization.

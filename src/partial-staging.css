@@ -1,0 +1,4 @@
+.patch-window { position: relative; min-width: 100%; }
+.patch-window-row { position: absolute; left: 0; width: max-content; min-width: 100%; box-sizing: border-box; }
+.patch-window-row.hunk-header { height: 34px; }
+.patch-window-row.patch-line { height: 23px; min-height: 23px; }

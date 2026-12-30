@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/validation-gate.mjs start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/validation-gate.mjs stop",
+            "timeout": 10,
+            "statusMessage": "Checking Branchdesk validation evidence"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -76,23 +76,9 @@ pub fn content(repo: &Path, path: &str, base: &str, target: &str) -> Result<Valu
     } else {
         commit(repo, base)?
     };
-    let read = |revision: &str| -> Result<Option<String>, String> {
-        if revision.is_empty() {
-            return Ok(Some(String::new()));
-        }
-        let spec = format!("{revision}:{path}");
-        let bytes = match run(repo, &["show", &spec]) {
-            Ok(bytes) => bytes,
-            Err(_) => return Ok(Some(String::new())), // Added or deleted path.
-        };
-        if bytes.contains(&0) {
-            return Ok(None);
-        }
-        Ok(String::from_utf8(bytes).ok())
+    let read = |revision: &str| {
+        let spec = if revision.is_empty() { String::new() } else { format!("{revision}:{path}") };
+        super::blob_preview::from_git(repo, &spec)
     };
-    let original = read(&base)?;
-    let modified = read(&target)?;
-    Ok(
-        json!({"original":original,"modified":modified,"binary":original.is_none() || modified.is_none()}),
-    )
+    Ok(super::blob_preview::pair(read(&base)?, read(&target)?))
 }

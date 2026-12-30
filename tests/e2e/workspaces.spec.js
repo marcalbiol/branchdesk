@@ -47,7 +47,7 @@ test("remote tabs group projects and restore per-project drafts",async({page})=>
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("beta");
   await expect(page.getByRole("button",{name:/github.com\/team/})).toBeVisible();
-  await page.locator(".project-section").getByRole("button",{name:"alpha"}).click();
+  await page.locator(".project-section").getByRole("button",{name:"alpha",exact:true}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("gamma");
@@ -87,4 +87,75 @@ test("clone and add a remote through the connection dialog",async({page})=>{
   await page.getByLabel("Remote name").fill("upstream");
   await page.locator(".settings-dialog").getByRole("button",{name:"Add remote",exact:true}).last().click();
   await expect(page.getByRole("button",{name:/gitlab.com\/team/})).toBeVisible();
+});
+
+test("failed clone exposes a redacted error and copyable operation logs",async({page})=>{
+  await page.addInitScript(()=>{
+    window.__TAURI_INTERNALS__={invoke:async(cmd)=>{
+      if(cmd==="plugin:dialog|open")return "/repos";
+      if(cmd==="clone_repository")throw "fatal: https://user:secret@github.com/team/new.git not found";
+      throw Error("Unexpected command "+cmd);
+    }};
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copiedLogs=text;}}});
+  });
+  await page.goto("/");
+  await page.getByTitle("Connect repository").click();
+  await page.getByLabel("Repository URL").fill("https://github.com/team/new.git");
+  await page.getByRole("button",{name:"Choose folder and clone"}).click();
+  await expect(page.getByRole("alert")).toContainText("not found");
+  await expect(page.getByRole("alert")).not.toContainText("secret");
+  await page.getByRole("button",{name:"View operation logs"}).click();
+  const output=page.getByLabel("Operation log output");
+  await expect(output).toHaveValue(/ERROR clone[\s\S]*not found/);
+  await page.getByRole("button",{name:"Copy logs"}).click();
+  await expect(page.getByText("Logs copied")).toBeVisible();
+  expect(await page.evaluate(()=>window.copiedLogs)).not.toContain("secret");
+  await page.getByRole("button",{name:"Clear logs"}).click();
+  await expect(output).toHaveValue("");
+});
+
+test("disconnect projects without deleting repositories and restore their registration",async({page})=>{
+  await page.addInitScript(()=>{
+    const paths=["/repos/alpha","/repos/beta","/repos/alpha"];
+    window.gitActions=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return paths.shift();
+      if(cmd==="git_request"){
+        window.gitActions.push(args.action);
+        if(args.action==="log")return [];
+        if(args.action==="content")return {original:"old",modified:"new"};
+        const name=args.path.split("/").pop();
+        return {path:args.path,name,branch:"main",branches:["main"],remotes:["origin"],
+          remoteDetails:[{name:"origin",url:"https://github.com/team/"+name+".git"}],
+          changes:[{path:"file.ts",index:" ",work:"M",conflict:false}],aheadBehind:"0 0"};
+      }
+      throw Error("Unexpected command "+cmd);
+    }};
+  });
+  await page.goto("/");
+  async function connect(){
+    await page.locator(".repo-picker").click();
+    await page.getByRole("button",{name:"Open repository…"}).click();
+  }
+  await connect();
+  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await connect();
+  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await page.getByRole("button",{name:"Remove project alpha"}).click();
+  await page.getByRole("button",{name:"Cancel"}).click();
+  await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();
+  await page.getByRole("button",{name:"Remove project alpha"}).click();
+  await page.getByRole("dialog",{name:"Remove project"}).getByRole("button",{name:"Remove project"}).click();
+  await expect(page.getByRole("button",{name:"Remove project alpha"})).toHaveCount(0);
+  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/alpha");
+  await page.getByRole("button",{name:"Remove project beta"}).click();
+  await page.getByRole("dialog",{name:"Remove project"}).getByRole("button",{name:"Remove project"}).click();
+  await expect(page.locator(".repo-picker")).toContainText(/Example|Branch desk/);
+  await expect(page.locator(".project-section")).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/beta");
+  expect(await page.evaluate(()=>window.gitActions.every(a=>["open","log","content"].includes(a)))).toBe(true);
+  await connect();
+  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();
 });

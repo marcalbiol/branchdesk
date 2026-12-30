@@ -2,10 +2,13 @@ import React, {useEffect,useState} from "react";
 import {Archive, Plus, X} from "lucide-react";
 import {request} from "./api";
 
-export default function StashManager({repo,onChanged}) {
+export default function StashManager({repo,onChanged,createRequest=0,onCreateRequestHandled}) {
   const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[patch,setPatch]=useState("");
   const [creating,setCreating]=useState(false),[message,setMessage]=useState(""),[untracked,setUntracked]=useState(false);
   const [confirm,setConfirm]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  useEffect(()=>{
+    if(createRequest){setCreating(true);onCreateRequestHandled?.();}
+  },[createRequest,onCreateRequestHandled]);
   async function load() {
     if(repo.demo)return;
     const list=await request(repo.path,"stash_list");setEntries(list);
@@ -36,8 +39,7 @@ export default function StashManager({repo,onChanged}) {
       setConfirm("");
     }catch(e){setError(String(e));await onChanged().catch(()=>{});setConfirm("");}finally{setBusy(false);}
   }
-  return <section className="full-page"><div className="eyebrow"><span className="purple-line"/> WORKING TREE</div>
-    <h1>Stashes</h1><p>Save and inspect temporary changes.</p>
+  return <section className="full-page">
     <button className="primary back-branches" onClick={()=>setCreating(true)}><Plus size={15}/> Create stash</button>
     {error&&<div className="empty-list" role="alert">{error}</div>}
     <div className="revision-inspector"><div className="panel-title"><Archive size={16}/> Stash list</div>

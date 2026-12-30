@@ -1,0 +1,48 @@
+.branch-context {
+  position: fixed;
+  z-index: 30;
+  width: 256px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  color: #dce0eb;
+  padding: 5px;
+}
+.branch-context-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  color: #c9b8ff;
+  overflow-wrap: anywhere;
+}
+.branch-context-group { border-top: 1px solid #444753; padding: 3px 0; }
+.branch-context-label {
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  font-weight: 650;
+  color: #969bad;
+}
+.branch-context button { padding: 5px 8px; min-height: 25px; gap: 9px; }
+.branch-context button:focus-visible { background: #393b48; outline-offset: -2px; }
+.branch-context .danger-action { color: #ef9aab; }
+.branch-context[data-theme=light] .branch-context-title { color: #51368d; }
+.branch-context[data-theme=light] .danger-action { color: #9c304a; }
+.branch-context[data-theme=light] .branch-context-group { border-color: #d4d7e1; }
+.branch-context[data-theme=light] button:hover,
+.branch-context[data-theme=light] button:focus-visible { background: #e8e0f9; }
+.branch-more { margin-left: 4px; font-size: 19px; }
+.branch-card .stat { margin-left: auto; }
+.branch-action-form { display: grid; gap: 10px; }
+.branch-action-form label { display: grid; gap: 5px; }
+.branch-action-form :is(input:not([type=checkbox]),select) {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.branch-action-form .branch-check { display: flex; align-items: center; gap: 7px; }
+.branch-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }

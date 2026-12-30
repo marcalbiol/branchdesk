@@ -1,4 +1,4 @@
-use super::run;
+use super::{blob_preview, checked_file, run};
 use serde_json::{json, Value};
 use std::{
     io::Write,
@@ -14,6 +14,21 @@ pub fn diff(repo: &Path, path: &str, staged: bool) -> Result<String, String> {
             .any(|c| !matches!(c, std::path::Component::Normal(_)))
     {
         return Err("Invalid file path".into());
+    }
+    let index = format!(":{path}");
+    let original = blob_preview::from_git(repo, &if staged { format!("HEAD:{path}") } else { index.clone() })?;
+    let modified = if staged {
+        blob_preview::from_git(repo, &index)?
+    } else if repo.join(path).exists() {
+        blob_preview::from_file(&checked_file(repo, path)?)?
+    } else {
+        blob_preview::Preview::Text(String::new())
+    };
+    if matches!(original, blob_preview::Preview::TooLarge) || matches!(modified, blob_preview::Preview::TooLarge) {
+        return Err("Partial staging is unavailable for files above the 2 MiB limit".into());
+    }
+    if matches!(original, blob_preview::Preview::Binary) || matches!(modified, blob_preview::Preview::Binary) {
+        return Err("Partial staging is available for UTF-8 text files only".into());
     }
     let mut args = vec![
         "--literal-pathspecs",
