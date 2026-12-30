@@ -205,3 +205,8 @@
   .branch-commits .log-row > code { display: none; }
   .branch-commits .log-row { gap: 4px; padding-right: 5px; }
 }
+@media (max-height: 600px) {
+  .branch-commits {min-height:0}
+  .branch-history-header {flex:0 0 auto;max-height:45%;overflow:auto}
+  .branch-commits > .history-list-window:not(.panel-floating) {min-height:56px}
+}

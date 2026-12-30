@@ -1,5 +1,15 @@
 import {test,expect} from "@playwright/test";
 
+test("compact history keeps commits reachable",async({page})=>{
+  await page.setViewportSize({width:540,height:420});
+  await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
+  const row=page.locator(".history-virtual .log-row").first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed","true");
+});
+
 test("history loads pages and keeps the graph list windowed",async({page})=>{
   await page.addInitScript(()=>{
     const path="/tmp/history-pages";
