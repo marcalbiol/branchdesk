@@ -1,8 +1,10 @@
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useState,lazy,Suspense} from "react";
 import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose} from "lucide-react";
 import {request} from "./api";
 import {demoContents} from "./demo";
 import {readStored,writeStored} from "./workspace";
+import {draftKey} from "./useFileDrafts";
+const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
   const entries=new Map();
@@ -45,19 +47,20 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,depth=
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose}) {
+export default function ProjectFiles({repo,onClose,drafts,updateDraft,onSaved,theme}) {
   const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
   useEffect(()=>{writeStored(storageKey,state);},[storageKey,state]);
   useEffect(()=>{
     let live=true;setPreview(null);setError("");
-    if(state.selected)Promise.resolve(repo.demo?{modified:demoContents[state.selected]?.modified||""}:
+    const draft=drafts.current.get(draftKey(repo,state.selected));
+    if(state.selected)Promise.resolve(draft?{modified:draft.original}:repo.demo?{modified:demoContents[state.selected]?.modified||""}:
       request(repo.path,"project_file_preview",state.selected))
       .then(data=>{if(live)setPreview(data);}).catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
   },[repo.path,repo.demo,state.selected,refresh]);
-  const lines=preview?.modified?.split("\n")||[];
+  const key=draftKey(repo,state.selected);
   function treeKeys(e) {
     if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
     const rows=[...e.currentTarget.querySelectorAll('[role="treeitem"]:not(:disabled)')];
@@ -82,15 +85,17 @@ export default function ProjectFiles({repo,onClose}) {
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
         <Directory {...{repo,refresh}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
-          onSelect={path=>setState(s=>({...s,selected:path}))}/>
+          onSelect={path=>{if(path!==state.selected){setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
       </div>
     </aside>
     <article className="project-file-preview">
-      {state.selected?<><header><FileText size={15}/> {state.selected}</header>
-        {error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
+      {state.selected?error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
           preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
-          <div className="project-file-code">{lines.slice(0,5000).map((line,i)=><div key={i}><span>{i+1}</span><code>{line||" "}</code></div>)}
-            {lines.length>5000&&<p>Preview limited to 5,000 lines.</p>}</div>:<p>Loading…</p>}</>:
+          <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
+            initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme}
+            onDraft={value=>updateDraft(key,value)} onReload={()=>setRefresh(n=>n+1)}
+            onSaved={text=>{if(repo.demo&&demoContents[state.selected])demoContents[state.selected].modified=text;onSaved();}}/></Suspense>:
+          <p>Loading…</p>:
         <p>Select a file to preview it.</p>}
     </article>
   </section>;

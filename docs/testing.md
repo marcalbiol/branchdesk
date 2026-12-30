@@ -236,6 +236,10 @@ workspace alone cannot verify every changed flow.
 
 ### Project files
 
+- The editor E2E tests cover undo, redo, find, replace, save and external-change
+  errors. The native save test checks path containment and prevents overwriting
+  changed files.
+
 - The project files E2E suite checks folder expansion, keyboard navigation,
   preview, refresh, visibility and inaccessible or binary files.
 - The native project files test checks path containment, hidden Git metadata
