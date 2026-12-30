@@ -41,3 +41,7 @@ Run fast Node and renderer suites on each pull request. Run Rust tests on Linux 
 ## Limits
 
 The existing Playwright suite runs in a browser and does not prove native IPC or installer behavior. Tests cover known cases and cannot establish exhaustive correctness. Unsupported conflict types and unimplemented features remain explicit gaps.
+
+The toolbar renderer test covers navigation, conflict-aware action availability
+and bulk staging. Native tests verify that staging and unstaging all files
+preserves working-tree contents in disposable repositories.

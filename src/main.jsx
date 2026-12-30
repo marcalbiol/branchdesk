@@ -11,6 +11,7 @@ import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
 import StashManager from "./StashManager";
+import WorkspaceToolbar, {NextAction} from "./WorkspaceToolbar";
 import {demoPatch,demoApply} from "./partial";
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -118,6 +119,7 @@ function App() {
         if(activePath.current===r.path&&latest.current.selected===file&&latest.current.scope===tab)
           setContent(old=>old.original===c.original&&old.modified===c.modified?old:c);
       }
+      return state;
     })();
     refreshTask.current={path:r.path,promise};
     try{return await promise;}finally{if(refreshTask.current?.promise===promise)refreshTask.current=null;}
@@ -159,7 +161,13 @@ function App() {
     setBusy(true);setMenu("");
     try {
       if(repo.demo) {
-        if(action==="stage" || action==="unstage") {
+        if(action==="stage_all" || action==="unstage_all") {
+          const stage=action==="stage_all";
+          setRepo(r=>({...r,changes:r.changes.map(c=>c.conflict?c:stage
+            ? {...c,index:c.work==="?"?"A":c.work!==" "?c.work:c.index,work:" "}
+            : {...c,index:" ",work:c.work!==" "?c.work:c.index==="A"?"?":"M"})}));
+          setScope(stage?"staged":"work");
+        } else if(action==="stage" || action==="unstage") {
           setRepo(r=>({...r,changes:r.changes.map(c=>c.path===arg?{...c,index:action==="stage"?(c.work==="?"?"A":c.work):" ",work:action==="stage"?" ":c.index==="A"?"?":"M"}:c)}));
           setScope(action==="stage"?"staged":"work");
         } else if(action==="commit") {
@@ -170,7 +178,12 @@ function App() {
           setRepo(r=>({...r,branch:arg,branches:[arg,...r.branches.filter(b=>b!==arg)]}));
         } else {flash("Demo operation completed");return;}
       } else {
-        await request(repo.path,action,arg);await refresh();
+        await request(repo.path,action,arg);
+        const state=await refresh();
+        if(state&&(action==="stage_all"||action==="unstage_all")){
+          const stage=action==="stage_all";setScope(stage?"staged":"work");
+          setSelected(state.changes.find(c=>stage?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?")?.path||"");
+        }
         if(action==="commit")setMessage("");
       }
       flash(action==="commit"?"Commit created":action==="stage"?"File staged":action==="unstage"?"File unstaged":"Operation completed");
@@ -267,9 +280,28 @@ function App() {
     });return Object.entries(out);
   },[repo,scope]);
   function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>s==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);setSelected(c?.path||"");}
+  function workspaceAction(id) {
+    if(id==="commit"){
+      setPage("changes");
+      if(stagedCount)selectScope("staged");
+      requestAnimationFrame(()=>document.getElementById("commit-msg")?.focus());
+    } else if(["changes","branches","history","stashes"].includes(id)){
+      setPage(id);
+    } else if(id==="resolve"){
+      const file=repo.changes.find(c=>c.conflict);
+      if(file)openMerge(file.path);
+    } else if(id==="open")chooseRepo();
+    else if(id==="refresh")refresh().then(()=>flash("Workspace refreshed")).catch(e=>flash(String(e)));
+    else if(id==="settings")setDialog("settings");
+    else if(id==="help"){setQuery("");setPalette(true);}
+    else if(["fetch","pull","push","stage_all","unstage_all"].includes(id))operation(id);
+  }
   const actions=[
     ["Open repository",chooseRepo],["Refresh repository",()=>refresh().catch(e=>flash(String(e)))],
+    ["Commit changes",()=>workspaceAction("commit")],["Manage branches",()=>workspaceAction("branches")],
+    ["Manage stashes",()=>workspaceAction("stashes")],
     ["View local changes",()=>{setPage("changes");setPalette(false)}],["View history",()=>{setPage("history");setPalette(false)}],
+    ["Stage all changes",()=>{if(!busy&&changedCount&&!conflictCount)operation("stage_all");}],["Unstage all",()=>{if(!busy&&stagedCount&&!conflictCount)operation("unstage_all");}],
     ["Settings",()=>setDialog("settings")],["Connect repository",()=>setDialog("connect")],
     ["Fetch all remotes",()=>operation("fetch")],["Push",()=>operation("push")],["Pull",()=>operation("pull")]
   ];
@@ -281,6 +313,8 @@ function App() {
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
     </header>
+    <WorkspaceToolbar repo={repo} busy={busy} stagedCount={stagedCount} changedCount={changedCount}
+      conflictCount={conflictCount} onAction={workspaceAction}/>
     <div className="remote-tabs" aria-label="Remote workspaces">
       <span className="remote-caption">REMOTES</span>
       <button className={repo.demo?"remote-tab active":"remote-tab"} onClick={showDemo}><GitFork size={15}/> Example</button>
@@ -317,12 +351,6 @@ function App() {
       {collapsed&&<button className="expand-side icon-btn" onClick={()=>setCollapsed(false)}><Menu size={18}/></button>}
       <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><b>{page==="changes"?"Local changes":page==="history"?"Git log":page==="compare"?"Compare branches":"Branches"}</b></div>
-          <div className="toolbar">
-            <button className="tool" disabled={busy} onClick={()=>operation("fetch")}><CloudDownload size={16}/> Fetch</button>
-            <button className="tool" disabled={busy} onClick={()=>operation("pull")}><ArrowDownToLine size={16}/> Pull</button>
-            <button className="tool" disabled={busy} onClick={()=>operation("push")}><ArrowUpFromLine size={16}/> Push</button>
-            <span className="divider"/><button className="icon-btn" title="Refresh" onClick={()=>refresh().then(()=>flash("Workspace refreshed")).catch(e=>flash(String(e)))}><RefreshCw size={16}/></button>
-          </div>
         </div>
         {repo.inProgress&&<div className="operation-banner"><CircleAlert size={16}/> {repo.inProgress} in progress
           <button className="secondary" onClick={()=>confirmHistory("continue")}>Continue</button>
@@ -332,6 +360,7 @@ function App() {
             <div className="heading-stats"><span className="stat"><span className="stat-dot"/> {repo.changes.length} changed files</span>
             {conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}</div>
           </div>
+          <NextAction conflicts={conflictCount} staged={stagedCount} changed={changedCount} onAction={workspaceAction}/>
           <div className="changes-workspace">
             <section className="files-panel">
               <div className="panel-title"><span>Changes</span><span className="count">{repo.changes.length}</span></div>

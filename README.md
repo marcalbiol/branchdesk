@@ -84,3 +84,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Use disposable repositories for tests an
 ## License
 
 [MIT](LICENSE) for the project source. Dependencies retain their own licenses.
+
+### Git action toolbar
+
+The top toolbar provides access to commits, branches, history, stashes and remote
+synchronization. **More** contains repository, refresh and bulk staging actions.
+The changes view suggests the next step based on conflicts and staged files.
+Remote actions run only when explicitly selected (unless automatic fetch is enabled).

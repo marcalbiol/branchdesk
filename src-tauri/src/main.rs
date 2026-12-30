@@ -252,6 +252,17 @@ fn execute(
             git(&repo, &["add", "--", a])?;
             Ok(json!(true))
         }
+        "stage_all" | "unstage_all" => {
+            if changes(&repo)?.iter().any(|c| c.conflict) {
+                return Err("Resolve conflicts before updating all files.".into());
+            }
+            if action == "stage_all" {
+                git(&repo, &["add", "-A", "--"])?;
+            } else {
+                git(&repo, &["reset", "-q", "--", "."])?;
+            }
+            Ok(json!(true))
+        }
         "stage" => {
             git(&repo, &["add", "--", a])?;
             Ok(json!(true))
@@ -482,6 +493,25 @@ mod tests {
         let detached = f.call("status", None, None).unwrap()["historyKey"].clone();
         git(&f.repo, &["switch", "--detach", "HEAD^"]).unwrap();
         assert_ne!(f.call("status", None, None).unwrap()["historyKey"], detached);
+    }
+
+    #[test]
+    fn stage_and_unstage_all_preserve_worktree() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "edited\n");
+        f.write("new.txt", "new\n");
+        f.call("stage_all", None, None).unwrap();
+        let staged = f.call("status", None, None).unwrap();
+        assert_eq!(staged["changes"][0]["index"], "M");
+        assert_eq!(staged["changes"][1]["index"], "A");
+        f.call("unstage_all", None, None).unwrap();
+        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(), "edited\n");
+        assert_eq!(fs::read_to_string(f.repo.join("new.txt")).unwrap(), "new\n");
+        let state = f.call("status", None, None).unwrap();
+        assert_eq!(state["changes"][0]["index"], " ");
+        assert_eq!(state["changes"][1]["index"], "?");
     }
 
     #[test]

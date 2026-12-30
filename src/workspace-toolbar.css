@@ -1,0 +1,46 @@
+.workspace-actions {
+  display:flex; align-items:center; gap:9px; flex-shrink:0;
+  min-height:45px; padding:5px 15px; background:#252730;
+  border-bottom:1px solid var(--border); position:relative; z-index:4;
+}
+.action-group {display:flex; align-items:center; gap:3px}
+.workspace-action,.action-more summary {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  padding:7px 10px; border:1px solid transparent; border-radius:6px;
+  color:#c6cad7; font-size:12px; font-weight:550; white-space:nowrap;
+}
+.workspace-action:hover:not(:disabled),.action-more summary:hover {background:#353844}
+.workspace-action.action-primary {background:#433655;border-color:#65527e;color:#e3d6ff}
+.action-divider {width:1px;height:23px;background:#464852;flex-shrink:0}
+.action-spacer {flex:1}
+.action-more {position:relative}
+.action-more summary {cursor:pointer;list-style:none}
+.action-more summary::-webkit-details-marker {display:none}
+.action-more summary:focus-visible {outline:2px solid var(--accent)}
+.action-menu {
+  position:absolute;right:0;top:calc(100% + 6px);width:245px;
+  padding:5px;background:#292c35;border:1px solid #464a57;
+  border-radius:8px;box-shadow:0 12px 35px #0007;
+}
+.action-menu button {display:flex;align-items:center;gap:10px;width:100%;padding:8px;border-radius:5px;text-align:left}
+.action-menu button:hover:not(:disabled) {background:#393b48}
+.action-menu button span {display:flex;flex-direction:column;gap:3px}
+.action-menu small {font-size:11px;color:var(--muted)}
+.next-action {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 24px 12px;color:var(--muted);font-size:12px;flex-shrink:0;
+}
+.next-action button {color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+[data-theme=light] .workspace-actions,[data-theme=light] .action-menu {background:#f5f6fa;color:#303445;border-color:#d4d7e1}
+[data-theme=light] .workspace-action,[data-theme=light] .action-more summary {color:#34384b}
+[data-theme=light] .workspace-action.action-primary {background:#eee8fb;color:#51368d;border-color:#c8b7ee}
+@media(max-width:850px) {
+  .workspace-actions {gap:4px;padding:5px 8px;flex-wrap:wrap}
+  .workspace-action,.action-more summary {padding:6px;gap:4px}
+  .action-group {gap:1px}
+  .next-action {padding:0 14px 8px}
+}
+@media(max-width:600px) {
+  .workspace-actions {justify-content:flex-start}
+  .action-spacer {flex:1}
+}
