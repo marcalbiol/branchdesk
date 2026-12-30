@@ -1,6 +1,12 @@
 .panel-window{position:relative;min-width:0;min-height:0}
 .panel-window-bar{display:flex;align-items:center;flex:0 0 25px;height:25px;padding:0 7px;border-bottom:1px solid var(--border);background:var(--panel);color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.2px}
 .panel-window-bar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel-window-bar>span{flex:1}
+.panel-float-toggle,.floating-resize{display:grid;place-items:center;color:var(--muted);padding:3px}
+.panel-float-toggle:hover,.floating-resize:hover{background:var(--accent-bg);color:var(--accent)}
+.panel-floating{background:var(--panel);border:1px solid var(--border);border-radius:7px;box-shadow:0 12px 40px #0007;display:flex;flex-direction:column;overflow:auto}
+.floating-bar{cursor:move;touch-action:none;flex-shrink:0}
+.floating-resize{position:absolute;right:0;bottom:0;cursor:nwse-resize;touch-action:none}
 .panel-window.sidebar.collapsed{display:none}
 .panel-resize{position:absolute;z-index:4;touch-action:none;padding:0;color:var(--muted);background:transparent}
 .panel-resize.y{bottom:0;left:15%;width:70%;height:6px;cursor:ns-resize}

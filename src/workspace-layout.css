@@ -18,6 +18,10 @@
 .layout-popover button:hover,.project-menu-row button:hover{background:var(--accent-bg)}
 .layout-order{display:flex;align-items:center;gap:5px;color:var(--muted)}
 .layout-order span{flex:1}
+.named-layouts,.named-layout-row,.named-layouts form{display:grid;gap:4px}
+.named-layout-row span{display:flex;gap:2px}
+.named-layout-row span button{width:auto;font-size:10px;padding:3px}
+.named-layouts input{width:100%;padding:5px;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:4px}
 .layout-popover .layout-order button{width:24px;flex:0 0 24px;justify-content:center;padding:4px}
 .navigation-icons button[draggable=true]{cursor:grab}
 .project-navbar{display:flex;align-items:center;gap:9px;min-height:40px;padding:3px 15px;border-bottom:1px solid var(--border);background:var(--panel);position:relative;z-index:1001;flex-shrink:0}

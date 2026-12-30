@@ -2,6 +2,8 @@ import React,{useLayoutEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {ArrowDown,ArrowUp,Columns2,GripVertical,LayoutPanelLeft,RotateCcw} from "lucide-react";
 import {DEFAULT_LAYOUT,moveItem} from "./workspaceLayout.js";
+import LayoutProfilesMenu from "./LayoutProfilesMenu";
+import {applyPanels} from "./namedLayouts";
 
 export function ResizeHandle({label,value,min,max,direction=1,onChange}){
   const start=useRef(null);
@@ -63,7 +65,8 @@ export default function LayoutControls({layout,setLayout,labels,theme}){
       {layout.navOrder.map((id,i)=><div className="layout-order" key={id}><GripVertical size={13}/><span>{labels[id]}</span>
         <button aria-label={"Move "+labels[id]+" up"} disabled={!i} onClick={()=>shift(i,-1)}><ArrowUp size={14}/></button>
         <button aria-label={"Move "+labels[id]+" down"} disabled={i===layout.navOrder.length-1} onClick={()=>shift(i,1)}><ArrowDown size={14}/></button></div>)}
-      <button onClick={()=>setLayout({...DEFAULT_LAYOUT,navOrder:[...DEFAULT_LAYOUT.navOrder]})}><RotateCcw size={15}/> Reset layout</button>
+      <LayoutProfilesMenu layout={layout} setLayout={setLayout}/>
+      <button onClick={()=>{setLayout({...DEFAULT_LAYOUT,navOrder:[...DEFAULT_LAYOUT.navOrder]});applyPanels({},true);}}><RotateCcw size={15}/> Reset layout</button>
     </div>,document.body)}
   </div>;
 }

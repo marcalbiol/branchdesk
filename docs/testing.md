@@ -16,6 +16,8 @@ The partial staging dialog windows large patches. `tests/patch-window.test.js` c
 
 History pagination is checked against Git in the Rust suite. `tests/e2e/history-pages.spec.js` checks loading another page and bounded graph rows with mocked IPC. The switch suite covers late history responses after project changes.
 
+Commit comparison and first-parent history have native tests using disposable repositories. The Playwright suites `compare-commits`, `first-parent`, `saved-history-filters` and `named-layouts` cover their workspace controls. Node tests cover saved filter and layout operations.
+
 `tests/e2e/branch-inspector.spec.js` checks the three-pane history layout, filtering by reference, searching loaded commits, opening a file diff on demand without scrolling the history, and right-click commit actions with explicit confirmation. `tests/e2e/history-pages.spec.js` also checks author and date filters on loaded commits.
 
 `tests/pull-requests.test.js` checks GitHub and Bitbucket remote recognition and provider payload normalization. `tests/e2e/pull-requests.spec.js` checks public request discovery, search and merged-state filtering with mocked provider responses. Private-repository authentication and review mutations are not implemented yet.
