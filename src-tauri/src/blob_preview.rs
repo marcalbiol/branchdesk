@@ -3,6 +3,14 @@ use serde_json::{json, Value};
 use std::{fs::File, io::Read, path::Path};
 
 pub const MAX_PREVIEW_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_PREVIEW_LINES: usize = 64_000;
+
+pub fn exceeds_line_limit(preview: &Preview) -> bool {
+    match preview {
+        Preview::Text(text) => text.split('\n').take(MAX_PREVIEW_LINES + 1).count() > MAX_PREVIEW_LINES,
+        _ => false,
+    }
+}
 
 pub enum Preview {
     Text(String),
@@ -67,4 +75,17 @@ pub fn pair(original: Preview, modified: Preview) -> Value {
         _ => unreachable!(),
     };
     json!({"original":text(original), "modified":text(modified), "binary":false})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_limit_counts_trailing_newlines() {
+        let at_limit = "x\n".repeat(MAX_PREVIEW_LINES - 1) + "x";
+        assert!(!exceeds_line_limit(&Preview::Text(at_limit.clone())));
+        assert!(exceeds_line_limit(&Preview::Text(at_limit + "\n")));
+        assert!(!exceeds_line_limit(&Preview::Binary));
+    }
 }

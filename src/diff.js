@@ -1,3 +1,18 @@
+export const MAX_PREVIEW_LINES=64000;
+
+// Count only up to the limit before splitting or allocating row objects.
+export function exceedsLineLimit(text,limit=MAX_PREVIEW_LINES) {
+  if(!text)return false;
+  let count=1,position=-1;
+  while((position=text.indexOf("\n",position+1))!==-1)if(++count>limit)return true;
+  return false;
+}
+export function previewDiffRows(before="",after="") {
+  if(exceedsLineLimit(before,MAX_PREVIEW_LINES)||exceedsLineLimit(after,MAX_PREVIEW_LINES))
+    return [{kind:"omitted",reason:"line_limit"}];
+  return diffRows(before,after);
+}
+
 export function diffRows(before="", after="") {
   const a=before ? before.split("\n") : [], b=after ? after.split("\n") : [];
   let start=0, end=0;

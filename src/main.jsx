@@ -5,7 +5,7 @@ import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
 import useRepoWatch from "./useRepoWatch";
-import {diffRows} from "./diff";
+import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
 import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,workspaceName} from "./workspace";
@@ -51,6 +51,16 @@ import "./panel-window.css";
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
 const folderName=p=>p?.split("/").slice(0,-1).join("/")||"";
+const CHANGE_PAGE_SIZE=250;
+function pageChangeGroups(groups,page) {
+  const start=page*CHANGE_PAGE_SIZE,end=start+CHANGE_PAGE_SIZE;
+  let offset=0;
+  return groups.flatMap(([dir,files])=>{
+    const from=Math.max(0,start-offset),to=Math.min(files.length,end-offset);
+    offset+=files.length;
+    return from<to?[[dir,files.slice(from,to)]]:[];
+  });
+}
 function FileIcon({path,size=16}) {
   if(path?.endsWith(".json")) return <FileJson size={size} className="json-icon"/>;
   return <span className={"file-type "+(path?.endsWith(".ts")?"ts":"generic")} style={{fontSize:size-3}}>{path?.endsWith(".ts")?"TS":<FileCode2 size={size}/>}</span>;
@@ -60,7 +70,7 @@ function Highlight({text=""}) {
   return tokens.map((t,i)=><span key={i} className={/^\/\//.test(t)?"tok-comment":/^["']/.test(t)?"tok-string":/^\d+$/.test(t)?"tok-num":/^(import|from|export|class|async|private|constructor|return|if|throw|new|const|true|false|number|string|await|function)$/.test(t)?"tok-key":""}>{t}</span>);
 }
 function DiffView({content,mode}) {
-  const rows=useMemo(()=>diffRows(content.original,content.modified),[content]);
+  const rows=useMemo(()=>content.tooLarge||content.binary?[]:previewDiffRows(content.original,content.modified),[content]);
   const omitted=useMemo(()=>rows.find(r=>r.kind==="omitted"),[rows]);
   const [folded,setFolded]=useState(false);
   const [expanded,setExpanded]=useState(()=>new Set());
@@ -132,6 +142,7 @@ function DiffView({content,mode}) {
   const style=large?{paddingTop:start*21,paddingBottom:Math.max(0,display.length-end)*21}:undefined;
   if(content.tooLarge)return <div className="empty-diff" role="status">File exceeds the 2 MiB preview limit. Use an external viewer to inspect it.</div>;
   if(content.binary)return <div className="empty-diff" role="status">Binary file. Text comparison is unavailable.</div>;
+  if(omitted?.reason==="line_limit")return <div className="empty-diff" role="status">File exceeds the {MAX_PREVIEW_LINES.toLocaleString("en-US")} line preview limit. Use an external viewer to inspect it.</div>;
   if(omitted)return <div className="empty-diff" role="status">
     Partial diff. Comparison limit reached. The middle section ({omitted.oldCount} original and {omitted.newCount} modified lines) is unverified.
     {rows[0]!==omitted&&<div>Matching prefix: {rows.indexOf(omitted)} lines</div>}
@@ -256,6 +267,7 @@ function App() {
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
   const selectedChange=repo.changes.find(c=>c.path===selected);
+  const previewOverLineLimit=useMemo(()=>exceedsLineLimit(content.original)||exceedsLineLimit(content.modified),[content]);
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed,
     historyHash:log[historySelected]?.hash||"",compareTarget});
@@ -634,6 +646,15 @@ function App() {
   },[repo,scope]);
   const reviewFiles=groups.flatMap(([,files])=>files);
   const reviewFileIndex=reviewFiles.findIndex(c=>c.path===selected);
+  const [changePage,setChangePage]=useState(0);
+  const changeListRef=useRef(null);
+  const changePageCount=Math.max(1,Math.ceil(reviewFiles.length/CHANGE_PAGE_SIZE));
+  const currentChangePage=Math.min(changePage,changePageCount-1);
+  const pageGroups=useMemo(()=>pageChangeGroups(groups,currentChangePage),[groups,currentChangePage]);
+  useEffect(()=>{
+    setChangePage(reviewFileIndex<0?0:Math.floor(reviewFileIndex/CHANGE_PAGE_SIZE));
+  },[selected,reviewFileIndex,repo.path,scope]);
+  React.useLayoutEffect(()=>{if(changeListRef.current)changeListRef.current.scrollTop=0;},[currentChangePage,repo.path,scope]);
   function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>inScope(c,s));setSelected(c?.path||"");}
   function workspaceAction(id,arg) {
     if(id==="closeFiles"){setPage(filesPreviousPage.current||"changes");}
@@ -737,8 +758,8 @@ function App() {
             <PanelWindow id="changes-files" title="Changed files" className="files-panel">
               <div className="panel-title"><span>Changes</span><span className="count">{repo.changes.length}</span></div>
               <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{stagedCount}</b></button></div>
-              <div className="file-list">{groups.length===0&&<div className="empty-list">No {scope} changes</div>}
-                {groups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
+              <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">No {scope} changes</div>}
+                {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
                   {!folderClosed[dir]&&files.map(c=><div key={c.path} className={"file-row "+(selected===c.path?"selected ":"")+(c.conflict?"conflicted":"")} onClick={()=>{setSelected(c.path);setScope(scope)}}>
                     <FileIcon path={c.path}/><span className="file-name">{shortName(c.path)}</span>
@@ -746,6 +767,11 @@ function App() {
                     <><span className={"file-status "+((c.work==="?"||c.index==="A")?"added":"")}>{c.work==="?"?"A":c.work!==" "?c.work:c.index}</span>
                     <button className="row-action" title={scope==="staged"?"Unstage file":"Stage file"} onClick={e=>{e.stopPropagation();operation(scope==="staged"?"unstage":"stage",c.path)}}>{scope==="staged"?<Minus size={14}/>:<Plus size={14}/>}</button></>}
                   </div>)}</div>)}
+                {changePageCount>1&&<div className="change-pagination" aria-label="Change pages">
+                  <button disabled={currentChangePage===0} onClick={()=>setChangePage(currentChangePage-1)}>Previous</button>
+                  <span>{currentChangePage+1} / {changePageCount}</span>
+                  <button disabled={currentChangePage+1===changePageCount} onClick={()=>setChangePage(currentChangePage+1)}>Next</button>
+                </div>}
               </div>
               <div className="commit-box"><label htmlFor="commit-msg"><GitCommitHorizontal size={15}/> Commit message</label>
                 <textarea id="commit-msg" placeholder="Describe your changes…" value={message} onChange={e=>setMessage(e.target.value)}/>
@@ -760,7 +786,7 @@ function App() {
                   onStep={index=>setSelected(reviewFiles[index].path)}/>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path"><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
-                {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
+                {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&!previewOverLineLimit&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
                   <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
               </div>
