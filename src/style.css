@@ -154,3 +154,11 @@
 .pull-request-meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:11px}.pull-request-state{padding:3px 7px;border-radius:20px;background:var(--accent-bg);color:var(--accent);font-size:10px;font-weight:650}
 .pull-request-state.merged{background:#7047a522;color:#b990ef}.pull-request-state.closed{background:#b2474722;color:#ee8989}.pull-request-card>.icon-btn{display:flex;align-items:center}
 .pull-request-note{color:var(--muted);font-size:11px}
+
+.history-console-tabs{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.history-console-switch{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--border)}
+.history-console-switch button{padding:5px 12px;border-radius:5px}
+.history-console-switch button.active{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.history-console-content:not([hidden]){display:flex;flex:1;min-height:0;overflow:hidden}
+.git-console{min-width:0;min-height:0}
+.git-console textarea{white-space:pre;overflow:auto;tab-size:4}

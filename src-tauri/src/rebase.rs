@@ -116,7 +116,9 @@ fn run_git(repo: &Path, args: &[&str], state: &Path, editor: &str) -> Result<(),
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string());
+    crate::git_console::record(repo, args, &out);
+    let out = out?;
     if out.status.success() {
         Ok(())
     } else {

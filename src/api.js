@@ -12,9 +12,9 @@ export async function loggedInvoke(command, args, operation) {
     throw error;
   }
 }
-export async function request(path, action, arg = "", value = "") {
+export async function request(path, action, arg = "", value = "", background = false) {
   if (!readActions.has(action))
-    return loggedInvoke("git_request", { path, action, arg, value }, action);
+    return loggedInvoke("git_request", { path, action, arg, value, ...(background ? {background: true} : {}) }, action);
   const requestId = instance + "-" + (++sequence);
   const read = { action, cancelled: false };
   pendingReads.set(requestId, read);
