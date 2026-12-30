@@ -3,6 +3,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 mod partial;
 mod revisions;
+mod stashes;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -120,6 +121,14 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "stash_list" => stashes::list(&repo),
+        "stash_create" | "stash_show" | "stash_apply" | "stash_pop" | "stash_drop" => {
+            stashes::action(
+                &repo,
+                action,
+                serde_json::from_str(v).map_err(|e| e.to_string())?,
+            )
+        }
         "partial_diff" => Ok(json!({"patch":partial::diff(&repo,a,v=="staged")?})),
         "partial_apply" => partial::apply(
             &repo,
@@ -725,5 +734,38 @@ mod tests {
             fs::read_to_string(f.repo.join("file.txt")).unwrap(),
             changed
         );
+    }
+    #[test]
+    fn stash_inspect_apply_pop_and_reject_stale_reference() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "changed\n");
+        f.write("untracked.txt", "extra\n");
+        let list = stashes::action(
+            &f.repo,
+            "stash_create",
+            json!({"message":"work","untracked":true}),
+        )
+        .unwrap();
+        let entry = list[0].clone();
+        assert!(
+            stashes::action(&f.repo, "stash_show", entry.clone()).unwrap()["patch"]
+                .as_str()
+                .unwrap()
+                .contains("changed")
+        );
+        assert!(!f.repo.join("untracked.txt").exists());
+        stashes::action(&f.repo, "stash_apply", entry.clone()).unwrap();
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "changed\n"
+        );
+        assert!(f.repo.join("untracked.txt").exists());
+        git(&f.repo, &["reset", "--hard", "HEAD"]).unwrap();
+        fs::remove_file(f.repo.join("untracked.txt")).unwrap();
+        stashes::action(&f.repo, "stash_pop", entry.clone()).unwrap();
+        assert_eq!(stashes::list(&f.repo).unwrap().as_array().unwrap().len(), 0);
+        assert!(stashes::action(&f.repo, "stash_drop", entry).is_err());
     }
 }
