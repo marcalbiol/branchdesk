@@ -16,7 +16,7 @@ pub fn read(repo: &Path, offset: &str) -> Result<Value, String> {
             "--topo-order",
             "-100",
             &skip,
-            "--date=short",
+            "--date=iso-strict",
             "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1e",
         ],
     )?;

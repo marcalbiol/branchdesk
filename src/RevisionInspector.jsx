@@ -2,6 +2,7 @@ import React, {useEffect,useRef,useState} from "react";
 import {FileCode2, GitCompare, CircleAlert, X} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
+import {formatCommitDate} from "./commitDate";
 import {ResizeHandle} from "./LayoutControls.jsx";
 import {readStored,writeStored} from "./workspace";
 import ReviewSteps from "./ReviewSteps";
@@ -107,7 +108,7 @@ export default function RevisionInspector({repo,target,base="",renderDiff,onActi
       <h2 id="branch-commit-details-title">Commit details</h2>
       {commit&&<div className="branch-commit-summary">
         <strong>{commit.subject}</strong>
-        <p>{commit.author} · {commit.date}</p>
+        <p>{commit.author} · <time dateTime={commit.date}>{formatCommitDate(commit.date)}</time></p>
         <code title={commit.hash}>{commit.hash.slice(0,12)}</code>
         <div className="branch-commit-actions">
           <ReviewSteps label="Commit" index={commitIndex} count={commitCount} onStep={onCommitStep}

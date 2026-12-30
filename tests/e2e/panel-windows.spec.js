@@ -21,39 +21,19 @@ test("the workspace sidebar stays docked and can be resized",async({page})=>{
   await expect(page.getByRole("button",{name:/Move sidebar/})).toHaveCount(0);
 });
 
-test("history windows move, resize and dock while retaining selection",async({page})=>{
+test("history windows stay docked and hide move and float controls",async({page})=>{
   await page.setViewportSize({width:1280,height:800});
+  await page.addInitScript(()=>localStorage.setItem("branchdesk.panel.revision-inspector",JSON.stringify({floating:true,rect:{x:10,y:10,width:400,height:300},dockSize:320})));
   await page.goto("/");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   const history=page.locator(".history-list-window");
   await expect(history).toBeVisible();
-  await drag(page,page.getByRole("button",{name:"Move Commit history"}),60,45);
-  await expect(history).toHaveClass(/panel-floating/);
-  const before=await history.boundingBox();
-  await drag(page,page.getByRole("button",{name:"Resize Commit history"}),-70,-50);
-  const after=await history.boundingBox();
-  expect(after.width).toBeLessThan(before.width);
-  expect(after.height).toBeLessThan(before.height);
-  await page.getByRole("button",{name:"Dock Commit history"}).click();
   await expect(history).not.toHaveClass(/panel-floating/);
-  await page.getByRole("button",{name:"Float Commit details"}).click();
-  await expect(page.locator(".revision-inspector")).toHaveClass(/panel-floating/);
+  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Commit history$/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Commit details$/})).toHaveCount(0);
   await page.reload();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
-  await expect(page.locator(".revision-inspector")).toHaveClass(/panel-floating/);
-  await page.getByTitle("Settings").click();
-  await page.setViewportSize({width:680,height:500});
-  const floating=await page.locator(".revision-inspector").boundingBox();
-  expect(floating.x).toBeGreaterThanOrEqual(0);
-  expect(floating.y).toBeGreaterThanOrEqual(0);
-  expect(floating.x+floating.width).toBeLessThanOrEqual(680);
-  expect(floating.y+floating.height).toBeLessThanOrEqual(500);
-  const dialog=page.getByRole("dialog",{name:"Settings"});
-  await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate(el=>{
-    const r=el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-  })).toBe(true);
+  await expect(page.locator(".revision-inspector")).not.toHaveClass(/panel-floating/);
 });
 
 test("the project tree resizes vertically in a narrow window",async({page})=>{
@@ -65,7 +45,7 @@ test("the project tree resizes vertically in a narrow window",async({page})=>{
   expect((await tree.boundingBox()).height).toBeGreaterThan(before.height);
 });
 
-test("settings stays a standard dialog and project panes can float",async({page})=>{
+test("settings stays a standard dialog and project tree retains resizing",async({page})=>{
   await page.setViewportSize({width:1280,height:800});
   await page.goto("/");
   await page.getByTitle("Settings").click();
@@ -74,8 +54,7 @@ test("settings stays a standard dialog and project panes can float",async({page}
   await expect(dialog.getByRole("button",{name:"Resize dialog"})).toHaveCount(0);
   await dialog.getByRole("button",{name:"Done"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Project files"}).click();
-  await page.getByRole("button",{name:"Float Project tree"}).click();
-  await expect(page.locator(".project-files-tree")).toHaveClass(/panel-floating/);
-  await page.getByRole("button",{name:"Dock Project tree"}).click();
   await expect(page.locator(".project-files-tree")).not.toHaveClass(/panel-floating/);
+  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Project tree$/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Resize Project tree"})).toBeVisible();
 });

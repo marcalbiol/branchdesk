@@ -47,7 +47,7 @@
   color: inherit;
   font: inherit;
 }
-.branch-commits > .history-list-window:not(.panel-floating) {
+.branch-commits > .history-list-window {
   flex: 1;
   min-height: 0;
   max-height: none;
@@ -73,9 +73,6 @@
   margin: 0;
   border-radius: 0;
 }
-
-.branch-inspector:has(> .panel-floating) { flex-basis: 0; border-left: 0; }
-.branch-history-pane:has(.branch-inspector > .panel-floating) > .layout-resize { display: none; }
 
 .branch-commit-files,
 .branch-commit-details {
