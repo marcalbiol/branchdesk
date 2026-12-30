@@ -14,7 +14,7 @@ Today, projects are grouped by remote namespace and selected in the Projects bar
 
 1. Use **Connect repository** to open each local repository or clone it with system Git.
 2. Select a workspace and project in the top navigation. Choose a dropdown or project tabs under **Settings → Project navigation**.
-3. Open **Local changes** for staged and unstaged diffs, or **Git log** to inspect a commit. Use **Branches** to inspect branch history and compare branches.
+3. Open **Local changes** for staged and unstaged diffs, or **Git log** to browse the commit graph. Select a reference on the left to filter the log and select a commit to see changed files and details on the right. Open a file diff with **Show Diff**, Ctrl+D from the file list, or a double-click. Use **Branches** to manage and compare branches.
 4. Open **Repository tools → Worktrees** to inspect or open an existing worktree. Opening it makes it a repository in the workspace.
 
 File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.

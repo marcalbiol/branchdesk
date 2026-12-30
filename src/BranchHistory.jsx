@@ -1,9 +1,9 @@
 import React,{useEffect,useState} from "react";
 import {request} from "./api";
 import {demoLog} from "./demo";
-import RevisionInspector from "./RevisionInspector";
+import CommitHistoryLayout from "./CommitHistoryLayout";
 
-export default function BranchHistory({repo,branch,kind="branch",renderLog,renderDiff,onBack,onAction}) {
+export default function BranchHistory({repo,branch,kind="branch",renderLog,renderDiff,onBack,onAction,onShowAll}) {
   const [entries,setEntries]=useState([]),[selected,setSelected]=useState(0);
   const [more,setMore]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
   useEffect(()=>{
@@ -24,13 +24,8 @@ export default function BranchHistory({repo,branch,kind="branch",renderLog,rende
       setEntries(old=>[...old,...rows]);setMore(rows.length===100);
     }catch(e){setError(String(e));}finally{setBusy(false);}
   }
-  return <section className={onBack?"full-page":"branch-history-pane"} aria-label="Reference history">
-    <p className="revision-context">{kind==="tag"?"Tag":kind==="remote"?"Remote branch":"Branch"} · {branch}</p>
-    {onBack&&<button className="secondary back-branches" onClick={onBack}>Back to branches</button>}
-    {busy&&!entries.length&&<p role="status">Loading commits…</p>}
-    {error&&<p role="alert">{error}</p>}
-    {renderLog(entries,selected,setSelected)}
-    {more&&<button className="secondary history-more" disabled={busy} onClick={loadMore}>Load more commits</button>}
-    <RevisionInspector repo={repo} target={entries[selected]?.hash||""} renderDiff={renderDiff} onAction={onAction} commitIndex={selected} commitCount={entries.length} onCommitStep={setSelected}/>
-  </section>;
+  const kindLabel=kind==="tag"?"Tag":kind==="remote"?"Remote branch":"Branch";
+  return <CommitHistoryLayout repo={repo} title={kindLabel+" · "+branch} entries={entries} selected={selected}
+    onSelect={setSelected} renderLog={renderLog} renderDiff={renderDiff} onAction={onAction}
+    onBack={onBack} onShowAll={onShowAll} more={more} busy={busy} error={error} onLoadMore={loadMore}/>;
 }

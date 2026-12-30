@@ -34,7 +34,10 @@ test("navigate changes, files and commits and restore revision selection",async(
   await page.keyboard.press("Alt+Shift+PageDown");
   await expect(page.getByLabel("Commit navigation")).toContainText("Commit 2 / 2");
   await page.setViewportSize({width:520,height:800});
-  const files=await page.locator(".revision-files").boundingBox(),diff=await page.locator(".revision-diff").boundingBox();
-  expect(files.y+files.height).toBeLessThanOrEqual(diff.y+1);
-  expect(diff.width).toBeGreaterThan(files.width*0.9);
+  await page.getByRole("button",{name:"Show Diff",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"File diff"});
+  await expect(dialog.locator(".split-diff")).toBeVisible();
+  const box=await dialog.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(520);
 });
