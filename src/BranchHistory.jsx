@@ -24,13 +24,15 @@ export default function BranchHistory({repo,branch,kind="branch",renderLog,rende
       setEntries(old=>[...old,...rows]);setMore(rows.length===100);
     }catch(e){setError(String(e));}finally{setBusy(false);}
   }
-  return <section className={onBack?"full-page":"branch-history-pane"} aria-label="Reference history">
-    <p className="revision-context">{kind==="tag"?"Tag":kind==="remote"?"Remote branch":"Branch"} · {branch}</p>
-    {onBack&&<button className="secondary back-branches" onClick={onBack}>Back to branches</button>}
+  return <section className="branch-history-pane" aria-label="Reference history">
+    <div className="branch-history-header">
+      <p className="revision-context">{kind==="tag"?"Tag":kind==="remote"?"Remote branch":"Branch"} · {branch}</p>
+      {onBack&&<button className="secondary back-branches" onClick={onBack}>Back to branches</button>}
+      {more&&<button className="secondary history-more" disabled={busy} onClick={loadMore}>Load more commits</button>}
+    </div>
     {busy&&!entries.length&&<p role="status">Loading commits…</p>}
     {error&&<p role="alert">{error}</p>}
     {renderLog(entries,selected,setSelected)}
-    {more&&<button className="secondary history-more" disabled={busy} onClick={loadMore}>Load more commits</button>}
     <RevisionInspector repo={repo} target={entries[selected]?.hash||""} renderDiff={renderDiff} onAction={onAction}/>
   </section>;
 }
