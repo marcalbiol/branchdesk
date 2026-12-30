@@ -1,5 +1,49 @@
 import {test,expect} from "@playwright/test";
 
+test("directory grouping can be folded, searched and switched to a flat list",async({page})=>{
+  await page.goto("/");
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  const grouping=browser.getByRole("button",{name:"Group by directory"});
+  await expect(grouping).toHaveAttribute("aria-pressed","true");
+  await browser.getByRole("button",{name:"Collapse directory feature"}).click();
+  await expect(browser.getByRole("button",{name:"feature/auth-refresh",exact:true})).toHaveCount(0);
+  await browser.getByLabel("Search branches or tags").fill("auth-refresh");
+  await browser.getByRole("button",{name:"feature/auth-refresh",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Reference history"})).toContainText("Branch · feature/auth-refresh");
+  await browser.getByLabel("Search branches or tags").fill("");
+  await browser.getByRole("button",{name:"Collapse directory origin"}).click();
+  await expect(browser.getByRole("button",{name:"origin/main",exact:true})).toHaveCount(0);
+  await grouping.click();
+  await expect(browser.getByRole("button",{name:"origin/main",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(grouping).toHaveAttribute("aria-pressed","false");
+  await expect(browser.getByRole("button",{name:"feature/auth-refresh",exact:true})).toBeVisible();
+});
+
+test("changing grouping or search returns the reference list to the top",async({page})=>{
+  await page.addInitScript(()=>{
+    const state={path:"/repos/many",name:"many",branch:"main",
+      branches:["main",...Array.from({length:100},(_,i)=>"feature/branch-"+i)],remotes:[],changes:[]};
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return state.path;
+      if(["log","log_page","tag_list","remote_list"].includes(args.action))return [];
+      return state;
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  const list=browser.locator(".branch-browser-list");
+  await browser.getByRole("button",{name:"feature/branch-99",exact:true}).scrollIntoViewIfNeeded();
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await browser.getByRole("button",{name:"Group by directory"}).click();
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBe(0);
+  await browser.getByRole("button",{name:"feature/branch-99",exact:true}).scrollIntoViewIfNeeded();
+  await browser.getByLabel("Search branches or tags").fill("branch-9");
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBe(0);
+});
+
 test("compact navigation exposes optional labels and keeps branch browsing separate from checkout",async({page})=>{
   await page.goto("/");
   const nav=page.getByRole("navigation",{name:"Workspace navigation"});

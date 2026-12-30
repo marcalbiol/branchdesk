@@ -19,6 +19,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Stage and unstage files, commit, fetch, fast-forward pull and push.
 - Create, switch and merge branches. Browse recent commits with a branch graph.
 - Browse local branches, remote branches and tags in the sidebar tree. Filter or search references, fold groups and select a reference to inspect its history without checking it out. Main and master appear first with a home icon. The checked-out branch has a Current badge.
+- Group branches by directory to fold shared prefixes. Toggle Group by directory for a flat list. Branchdesk remembers the preference.
 - Workspace navigation uses compact icons. Open Navigation labels to show their names.
 - Right-click a local branch or use Shift+F10 for history, comparison, checkout, creation, rename, tags, worktrees, integration and remote actions. Remote branches and tags offer history and copy actions. Destructive operations ask for confirmation. Rewrites and forced deletion save a recovery reference under `refs/branchdesk/branch-backups/`.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
