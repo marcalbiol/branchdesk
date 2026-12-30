@@ -35,7 +35,11 @@ test("the workspace sidebar stays docked and can be resized",async({page})=>{
 
 test("history windows restore floating state and can dock",async({page})=>{
   await page.setViewportSize({width:1280,height:800});
-  await page.addInitScript(()=>localStorage.setItem("branchdesk.panel.revision-inspector",JSON.stringify({floating:true,rect:{x:10,y:10,width:400,height:300},dockSize:320})));
+  await page.addInitScript(()=>{
+    if(sessionStorage.getItem("panel-fixture-seeded"))return;
+    localStorage.setItem("branchdesk.panel.revision-inspector",JSON.stringify({floating:true,rect:{x:10,y:10,width:400,height:300},dockSize:320}));
+    sessionStorage.setItem("panel-fixture-seeded","1");
+  });
   await page.goto("/");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   const history=page.locator(".history-list-window");
