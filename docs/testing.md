@@ -1,6 +1,6 @@
 # Testing strategy
 
-Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
+Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 
 `tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout. Native tests verify remote reference listing and validated history requests for tags and remote branches.
 

@@ -36,8 +36,11 @@ test("pencil opens merge editor and accepts a side",async({page})=>{
 
 test("branch creation, checkout, history and action search",async({page})=>{
   await page.getByRole("button",{name:"Branches",exact:true}).click();
-  await page.getByPlaceholder("New branch name").fill("feature/test");
-  await page.locator(".branch-form").getByRole("button",{name:"Create branch",exact:true}).click();
+  await page.getByRole("button",{name:"Create branch",exact:true}).click();
+  const create=page.getByRole("dialog",{name:"Create branch"});
+  await create.getByLabel("Branch name").fill("feature/test");
+  await create.getByLabel("Check out branch after creating").check();
+  await create.getByRole("button",{name:"Create branch",exact:true}).click();
   await expect(page.locator(".branch-browser").getByRole("button",{name:"feature/test",exact:true})).toHaveClass(/active-branch/);
   await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"Checkout",exact:true}).click();
@@ -46,6 +49,16 @@ test("branch creation, checkout, history and action search",async({page})=>{
   await page.getByPlaceholder("Search actions…").fill("View history");
   await page.getByRole("button",{name:"View history"}).click();
   await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
+});
+
+test("branch creation can leave the current branch checked out",async({page})=>{
+  await page.getByRole("button",{name:"Branches",exact:true}).click();
+  await page.getByRole("button",{name:"Create branch",exact:true}).click();
+  const create=page.getByRole("dialog",{name:"Create branch"});
+  await create.getByLabel("Branch name").fill("feature/no-checkout");
+  await create.getByRole("button",{name:"Create branch",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Browse current branch"})).toContainText("main");
+  await expect(page.locator(".branch-browser").getByRole("button",{name:"feature/no-checkout",exact:true})).toBeVisible();
 });
 
 test("cancel merge and collapse panels without changing state",async({page})=>{

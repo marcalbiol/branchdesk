@@ -19,6 +19,7 @@ import RepositoryTools from "./RepositoryTools";
 import OperationLogs from "./OperationLogs";
 import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
+import CreateBranchDialog from "./CreateBranchDialog";
 import BranchHistory from "./BranchHistory";
 import CommitHistoryLayout from "./CommitHistoryLayout";
 import BranchSidebar from "./BranchSidebar";
@@ -245,6 +246,7 @@ function App() {
   const [historySelected,setHistorySelected]=useState(0);
   const [compareTarget,setCompareTarget]=useState("");
   const [branchMenu,setBranchMenu]=useState(null),[branchDialog,setBranchDialog]=useState(null);
+  const [createBranchOpen,setCreateBranchOpen]=useState(false);
   const [branchHistory,setBranchHistory]=useState("");
   const [reference,setReference]=useState(null);
   const [logFilter,setLogFilter]=useState(null);
@@ -505,6 +507,17 @@ function App() {
       flash(action==="commit"?"Commit created":action==="stage"?"File staged":action==="unstage"?"File unstaged":"Operation completed");
     } catch(e){if(!repo.demo)await refreshAfterWrite().catch(()=>{});if(isCurrent())flash(String(e))} finally {setBusy(false)}
   }
+  async function createBranch(name,checkout) {
+    if(repo.demo) {
+      setRepo(current=>({...current,branches:[name,...current.branches.filter(branch=>branch!==name)],branch:checkout?name:current.branch}));
+    } else {
+      await request(repo.path,"branch_create",name,repo.branch);
+      if(checkout)await request(repo.path,"switch",name);
+      await refreshAfterWrite();
+    }
+    setReference({name,kind:"branch"});
+    flash(checkout?"Branch created and checked out":"Branch created");
+  }
   // Clear the previous file or scope before painting the new diff header.
   React.useLayoutEffect(()=>{
     ++contentSequence.current;
@@ -670,7 +683,7 @@ function App() {
     else if(id==="create_stash"){setStashCreateRequest(n=>n+1);setPage("stashes");}
     else if(id==="new_branch"){
       setPage("branches");
-      requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
+      setCreateBranchOpen(true);
     }
     else if(id==="compare"&&arg){setCompareTarget(arg);setPage("compare");}
     else if(id==="rebase"){setRebaseOpen(true);}
@@ -747,9 +760,7 @@ function App() {
             <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
         <BranchSidebar repo={repo} selection={page==="history"?logReference:selectedReference} onSelect={selectReference}
-          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{
-            setPage("branches");requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
-          }}/>
+          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{setPage("branches");setCreateBranchOpen(true);}}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
       {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
@@ -823,9 +834,7 @@ function App() {
           <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         <section className="branch-workspace">
           <div className="branch-workspace-tools">
-            <form className="branch-form" onSubmit={e=>{e.preventDefault();const n=new FormData(e.currentTarget).get("branch");if(n)operation("branch",n).then(()=>setReference({name:n,kind:"branch"}));e.currentTarget.reset();}}>
-              <input id="new-branch-name" name="branch" placeholder="New branch name" required/><button className="primary" disabled={busy||!!repo.inProgress}><Plus size={15}/> Create branch</button>
-            </form>
+            <button className="primary" disabled={busy||!!repo.inProgress} onClick={()=>setCreateBranchOpen(true)}><Plus size={15}/> Create branch</button>
             <button className="secondary" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}>Interactive rebase</button>
           </div>
           {selectedReference?<BranchHistory key={repo.path+":"+selectedReference.kind+":"+selectedReference.name}
@@ -855,6 +864,7 @@ function App() {
         try{await refreshAfterWrite();flash("Branch operation completed");}
         catch(e){flash("Operation completed. Refresh failed: "+String(e));}
       }}/>}
+    {createBranchOpen&&<CreateBranchDialog onClose={()=>setCreateBranchOpen(false)} onCreate={createBranch}/>}
     {rebaseOpen&&<RebaseDialog repo={repo} onClose={()=>setRebaseOpen(false)} onChanged={async()=>{await refreshAfterWrite();setPage("changes");}}/>}
     {historyAction&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirm history operation">
       <h2>Confirm {historyAction.action.replace("_"," ")}</h2>
