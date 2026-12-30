@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
-import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
+import {ChevronDown,ChevronRight,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
@@ -8,6 +8,7 @@ import {draftKey} from "./useFileDrafts";
 import {fileTreeStatus,statusLabel} from "./fileTreeStatus";
 import {isHiddenPath,isSensitivePath} from "./projectFilePolicy";
 import QuickFileOpen from "./QuickFileOpen";
+import FileTypeIcon from "./FileTypeIcon";
 const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
@@ -41,7 +42,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
           aria-description={status?statusLabel[status]:undefined}
           onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
           {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
-          {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileText size={16}/>}
+          {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileTypeIcon path={entry.path} size={16}/>}
           <span className={"file-tree-name "+(status||"")}>{entry.name}{!directory&&isSensitivePath(entry.path)&&<ShieldAlert size={12} aria-label="Sensitive file"/>}</span>
           {status&&<span aria-hidden="true" className={"file-tree-status "+status}>{directory||status==="draft"?"●":({modified:"M",added:"A",deleted:"D",conflict:"!"})[status]}</span>}
         </button>

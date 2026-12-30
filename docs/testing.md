@@ -4,6 +4,8 @@ Branch context actions are covered by `tests/e2e/branch-context.spec.js` for poi
 
 `tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout, and the checked-out branch accent in both themes. Native tests verify remote reference listing and validated history requests for tags and remote branches.
 
+`tests/e2e/project-files.spec.js` checks file-type icons alongside lazy tree loading, preview, drafts and safety prompts. Native tests cover bounded listings and safe file previews.
+
 `tests/reference-tree.test.js` checks nested directory grouping and preservation of full ref names. The branch browser E2E suite checks folder collapse, search, flat mode and preference persistence.
 
 `tests/recent-branches.test.js` checks checkout ordering, pruning and limits. The branch browser E2E suite verifies that browsing history does not change recent branches and that the group can be hidden.

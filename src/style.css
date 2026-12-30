@@ -142,3 +142,5 @@
   .split-diff{min-width:360px}
 }
 .statusbar-terminal{display:flex;align-items:center;gap:5px;border-radius:4px;padding:3px 7px;color:var(--accent);font-size:11px}.statusbar-terminal:hover{background:var(--accent-bg)}
+.file-type-code{color:#83b4ff}.file-type-markup{color:#e5a078}.file-type-style{color:#c89bf7}.file-type-text{color:#91c9a8}.file-type-config{color:#e0bb70}.file-type-shell{color:#79c6b0}.file-type-image{color:#d48bc4}
+[data-theme=light] .file-type-code{color:#245fa9}[data-theme=light] .file-type-markup{color:#9e4b22}[data-theme=light] .file-type-style{color:#7240a0}[data-theme=light] .file-type-text{color:#267145}[data-theme=light] .file-type-config{color:#805b09}[data-theme=light] .file-type-shell{color:#1b6d59}[data-theme=light] .file-type-image{color:#903d7f}

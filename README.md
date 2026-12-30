@@ -32,7 +32,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 
 - Workspaces grouped by hosting namespace, with projects in a configurable dropdown or tab bar. A workspace selector appears when multiple groups are available.
 - Drag a workspace panel's title bar to float and move it. Use its dock button to return it, or drag the lower-right corner to resize it. Docked panels expose splitters where applicable. Panel positions and sizes are saved locally.
-- A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File tree colors and badges indicate Git changes and unsaved drafts.
+- A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File-type icons identify common source, config, script, markup and image files. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.
 - Per-project context for the selected file, view, draft commit message and panel state.
 - Clone a remote repository or open an existing local repository. Manage Git remotes in **Repository tools → Remotes**.

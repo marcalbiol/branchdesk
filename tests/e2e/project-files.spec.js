@@ -9,6 +9,8 @@ test("project files expand, preview, refresh and hide in the example workspace",
   await src.focus();await page.keyboard.press("ArrowRight");
   await expect(src).toHaveAttribute("aria-expanded","true");
   await tree.getByRole("treeitem",{name:"services",exact:true}).click();
+  const source=tree.getByRole("treeitem",{name:"auth.service.ts"});
+  await expect(source.locator(".file-type-code")).toHaveText("TS");
   await tree.getByRole("treeitem",{name:"auth.service.ts"}).click();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("AuthService",{timeout:20000});
   await page.getByTitle("Refresh files").click();
