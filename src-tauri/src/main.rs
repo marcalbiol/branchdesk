@@ -1,0 +1,600 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("Cannot launch Git: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        } else {
+            stderr
+        });
+    }
+    Ok(output.stdout)
+}
+fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
+    Ok(String::from_utf8_lossy(&run(repo, args)?).into_owned())
+}
+fn root(path: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(path);
+    let s = git(&p, &["rev-parse", "--show-toplevel"])?;
+    Ok(PathBuf::from(s.trim()))
+}
+fn checked_file(repo: &Path, name: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(name);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
+        return Err("Invalid repository path".into());
+    }
+    let path = repo.join(relative);
+    let canonical = fs::canonicalize(&path).map_err(|e| e.to_string())?;
+    let canonical_root = fs::canonicalize(repo).map_err(|e| e.to_string())?;
+    if !canonical.starts_with(canonical_root) || !canonical.is_file() {
+        return Err("File outside repository".into());
+    }
+    Ok(canonical)
+}
+#[derive(Serialize)]
+struct Change {
+    path: String,
+    index: String,
+    work: String,
+    old: Option<String>,
+    conflict: bool,
+}
+fn changes(repo: &Path) -> Result<Vec<Change>, String> {
+    let raw = run(
+        repo,
+        &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+    )?;
+    let fields: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
+    let mut result = Vec::new();
+    let mut i = 0;
+    while i < fields.len() {
+        let f = fields[i];
+        i += 1;
+        if f.len() < 4 {
+            continue;
+        }
+        let x = f[0] as char;
+        let y = f[1] as char;
+        let path = String::from_utf8_lossy(&f[3..]).into_owned();
+        let old = if matches!(x, 'R' | 'C') || matches!(y, 'R' | 'C') {
+            let v = fields
+                .get(i)
+                .map(|p| String::from_utf8_lossy(p).into_owned());
+            i += 1;
+            v
+        } else {
+            None
+        };
+        let conflict = matches!(
+            (x, y),
+            ('D', 'D')
+                | ('A', 'U')
+                | ('U', 'D')
+                | ('U', 'A')
+                | ('D', 'U')
+                | ('A', 'A')
+                | ('U', 'U')
+        );
+        result.push(Change {
+            path,
+            index: x.to_string(),
+            work: y.to_string(),
+            old,
+            conflict,
+        });
+    }
+    Ok(result)
+}
+fn optional_git(repo: &Path, args: &[&str]) -> String {
+    git(repo, args).unwrap_or_default()
+}
+fn execute(
+    path: &str,
+    action: &str,
+    arg: Option<&str>,
+    value: Option<&str>,
+) -> Result<Value, String> {
+    let repo = root(&path)?;
+    let a = arg.as_deref().unwrap_or("");
+    let v = value.as_deref().unwrap_or("");
+    match action {
+        "open" | "status" => {
+            let branch = optional_git(&repo, &["branch", "--show-current"])
+                .trim()
+                .to_string();
+            let refs = optional_git(
+                &repo,
+                &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+            );
+            let remotes = optional_git(&repo, &["remote"]);
+            let remote_details: Vec<Value> = remotes
+                .lines()
+                .filter_map(|name| {
+                    let url = optional_git(&repo, &["remote", "get-url", name]);
+                    if url.trim().is_empty() {
+                        None
+                    } else {
+                        Some(json!({"name":name,"url":url.trim()}))
+                    }
+                })
+                .collect();
+            let upstream = optional_git(
+                &repo,
+                &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+            );
+            Ok(
+                json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
+                    "branch":branch,"branches":refs.lines().collect::<Vec<_>>(),"remotes":remotes.lines().collect::<Vec<_>>(),"remoteDetails":remote_details,
+                    "changes":changes(&repo)?,"aheadBehind":upstream.trim()}),
+            )
+        }
+        "content" => {
+            if a.is_empty()
+                || Path::new(a).is_absolute()
+                || Path::new(a)
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                return Err("Invalid path".into());
+            }
+            let head = format!("HEAD:{a}");
+            let index = format!(":{a}");
+            let original = if v == "staged" {
+                optional_git(&repo, &["show", &head])
+            } else {
+                optional_git(&repo, &["show", &index])
+            };
+            let modified = if v == "staged" {
+                optional_git(&repo, &["show", &index])
+            } else {
+                checked_file(&repo, a)
+                    .ok()
+                    .and_then(|p| fs::read_to_string(p).ok())
+                    .unwrap_or_default()
+            };
+            Ok(json!({"original":original,"modified":modified}))
+        }
+        "conflict" => {
+            if !changes(&repo)?.iter().any(|c| c.path == a && c.conflict) {
+                return Err("File is no longer in conflict".into());
+            }
+            let base = format!(":1:{a}");
+            let ours = format!(":2:{a}");
+            let theirs = format!(":3:{a}");
+            let current = checked_file(&repo, a)
+                .ok()
+                .and_then(|p| fs::read_to_string(p).ok())
+                .unwrap_or_default();
+            Ok(
+                json!({"base":optional_git(&repo,&["show",&base]),"ours":optional_git(&repo,&["show",&ours]),
+                    "theirs":optional_git(&repo,&["show",&theirs]),"current":current}),
+            )
+        }
+        "resolve" => {
+            let payload: Value = serde_json::from_str(v).map_err(|e| e.to_string())?;
+            if !changes(&repo)?.iter().any(|c| c.path == a && c.conflict) {
+                return Err("File is no longer in conflict".into());
+            }
+            let file = checked_file(&repo, a)?;
+            let current = fs::read_to_string(&file).map_err(|e| e.to_string())?;
+            if payload["expected"].as_str() != Some(current.as_str()) {
+                return Err("File changed externally. Reopen the merge editor.".into());
+            }
+            let result = payload["result"].as_str().ok_or("Missing result")?;
+            fs::write(file, result).map_err(|e| e.to_string())?;
+            git(&repo, &["add", "--", a])?;
+            Ok(json!(true))
+        }
+        "stage" => {
+            git(&repo, &["add", "--", a])?;
+            Ok(json!(true))
+        }
+        "unstage" => {
+            git(&repo, &["reset", "-q", "--", a])?;
+            Ok(json!(true))
+        }
+        "commit" => {
+            if a.trim().is_empty() {
+                return Err("Enter a commit message".into());
+            }
+            git(&repo, &["commit", "-m", a])?;
+            Ok(json!(true))
+        }
+        "switch" => {
+            git(&repo, &["switch", "--", a])?;
+            Ok(json!(true))
+        }
+        "branch" => {
+            git(&repo, &["switch", "-c", a])?;
+            Ok(json!(true))
+        }
+        "merge" => {
+            git(&repo, &["merge", "--no-edit", "--", a])?;
+            Ok(json!(true))
+        }
+        "remote_add" => {
+            if a.is_empty() || a.starts_with('-') || !valid_remote_url(v) {
+                return Err("Invalid remote name or URL".into());
+            }
+            git(&repo, &["remote", "add", "--", a, v])?;
+            Ok(json!(true))
+        }
+        "fetch" => {
+            git(&repo, &["fetch", "--all", "--prune"])?;
+            Ok(json!(true))
+        }
+        "pull" => {
+            git(&repo, &["pull", "--ff-only"])?;
+            Ok(json!(true))
+        }
+        "push" => {
+            git(&repo, &["push"])?;
+            Ok(json!(true))
+        }
+        "log" => {
+            let s = git(
+                &repo,
+                &[
+                    "log",
+                    "--all",
+                    "--topo-order",
+                    "-100",
+                    "--date=short",
+                    "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1e",
+                ],
+            )?;
+            let entries:Vec<Value>=s.split('\x1e').filter_map(|row| {
+                    let p:Vec<&str>=row.trim_start_matches(['\n','\r']).split('\x1f').collect();
+                    if p.len()==5 {Some(json!({"hash":p[0],"parents":p[1],"author":p[2],"date":p[3],"subject":p[4]}))} else {None}
+                }).collect();
+            Ok(json!(entries))
+        }
+        _ => Err("Unknown operation".into()),
+    }
+}
+fn valid_remote_url(url: &str) -> bool {
+    if url.is_empty()
+        || url.starts_with('-')
+        || url.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    if ["https://", "ssh://", "git://"].iter().any(|prefix| {
+        url.strip_prefix(prefix)
+            .is_some_and(|s| !s.is_empty() && !s.starts_with('/'))
+    }) {
+        return true;
+    }
+    // Accept the conventional user@host:path SSH form only.
+    if let Some((authority, path)) = url.split_once(':') {
+        if let Some((user, host)) = authority.split_once('@') {
+            return !user.is_empty()
+                && !host.is_empty()
+                && !path.is_empty()
+                && user
+                    .chars()
+                    .chain(host.chars())
+                    .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+                && !host.starts_with('-')
+                && !path.starts_with(':');
+        }
+    }
+    false
+}
+#[tauri::command]
+async fn clone_repository(url: String, parent: String, name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !valid_remote_url(&url)
+            || name.is_empty()
+            || name == "."
+            || name == ".."
+            || name.contains(['/', '\\', ':', '\0'])
+            || name.starts_with('-')
+        {
+            return Err("Invalid repository URL or folder name".into());
+        }
+        let parent = fs::canonicalize(parent).map_err(|e| e.to_string())?;
+        if !parent.is_dir() {
+            return Err("Select an existing parent directory".into());
+        }
+        let destination = parent.join(name);
+        if destination.exists() {
+            return Err("The destination already exists".into());
+        }
+        let output = Command::new("git")
+            .arg("clone")
+            .arg("--")
+            .arg(&url)
+            .arg(&destination)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(destination.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn git_request(
+    path: String,
+    action: String,
+    arg: Option<String>,
+    value: Option<String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        execute(&path, &action, arg.as_deref(), value.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![git_request, clone_repository])
+        .run(tauri::generate_context!())
+        .expect("error running Branchdesk");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        sync::atomic::{AtomicU64, Ordering},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    struct Fixture {
+        dir: PathBuf,
+        repo: PathBuf,
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let dir = std::env::temp_dir().join(format!(
+                "branchdesk-test-{}-{stamp}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let repo = dir.join("repo");
+            fs::create_dir_all(&repo).unwrap();
+            let f = Self { dir, repo };
+            git(&f.repo, &["init", "-b", "main"]).unwrap();
+            for (key, value) in [
+                ("user.name", "Test User"),
+                ("user.email", "test@example.invalid"),
+                ("commit.gpgsign", "false"),
+                ("core.autocrlf", "false"),
+                ("core.hooksPath", "disabled-hooks"),
+            ] {
+                git(&f.repo, &["config", "--local", key, value]).unwrap();
+            }
+            f
+        }
+        fn call(
+            &self,
+            action: &str,
+            arg: Option<&str>,
+            value: Option<&str>,
+        ) -> Result<Value, String> {
+            execute(self.repo.to_str().unwrap(), action, arg, value)
+        }
+        fn write(&self, path: &str, text: &str) {
+            fs::write(self.repo.join(path), text).unwrap();
+        }
+        fn commit(&self, message: &str) {
+            self.call("stage", Some("file.txt"), None).unwrap();
+            self.call("commit", Some(message), None).unwrap();
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[test]
+    fn initial_index_and_worktree() {
+        let f = Fixture::new();
+        f.write("file.txt", "first\n");
+        let s = f.call("status", None, None).unwrap();
+        assert_eq!(s["changes"][0]["index"], "?");
+        f.call("stage", Some("file.txt"), None).unwrap();
+        f.write("file.txt", "second\n");
+        let s = f.call("status", None, None).unwrap();
+        assert_eq!(s["changes"][0]["index"], "A");
+        assert_eq!(s["changes"][0]["work"], "M");
+        let diff = f.call("content", Some("file.txt"), Some("work")).unwrap();
+        assert_eq!(diff["original"], "first\n");
+        assert_eq!(diff["modified"], "second\n");
+        f.call("unstage", Some("file.txt"), None).unwrap();
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "second\n"
+        );
+        assert_eq!(
+            f.call("status", None, None).unwrap()["changes"][0]["index"],
+            "?"
+        );
+        assert!(f.call("commit", Some("  "), None).is_err());
+    }
+
+    #[test]
+    fn branches_history_and_renames() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("initial");
+        f.call("branch", Some("feature"), None).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "feature");
+        git(&f.repo, &["mv", "file.txt", "renamed.txt"]).unwrap();
+        let s = f.call("status", None, None).unwrap();
+        assert_eq!(s["changes"][0]["path"], "renamed.txt");
+        assert_eq!(s["changes"][0]["old"], "file.txt");
+        f.call("commit", Some("rename"), None).unwrap();
+        assert_eq!(
+            f.call("log", None, None).unwrap().as_array().unwrap().len(),
+            2
+        );
+        f.call("switch", Some("main"), None).unwrap();
+        assert!(f.call("switch", Some("missing"), None).is_err());
+    }
+
+    #[test]
+    fn merge_conflict_rejects_stale_result_and_stages_resolution() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        f.write("file.txt", "feature\n");
+        f.commit("feature");
+        f.call("switch", Some("main"), None).unwrap();
+        f.write("file.txt", "main\n");
+        f.commit("main");
+        assert!(f.call("merge", Some("feature"), None).is_err());
+        assert_eq!(
+            f.call("status", None, None).unwrap()["changes"][0]["conflict"],
+            true
+        );
+        let c = f.call("conflict", Some("file.txt"), None).unwrap();
+        assert_eq!(c["base"], "base\n");
+        assert_eq!(c["ours"], "main\n");
+        assert_eq!(c["theirs"], "feature\n");
+        let expected = c["current"].as_str().unwrap();
+        f.write("file.txt", "external edit\n");
+        let stale = json!({"expected":expected,"result":"merged\n"}).to_string();
+        assert!(f.call("resolve", Some("file.txt"), Some(&stale)).is_err());
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "external edit\n"
+        );
+        let payload = json!({"expected":"external edit\n","result":"merged\n"}).to_string();
+        f.call("resolve", Some("file.txt"), Some(&payload)).unwrap();
+        let state = f.call("status", None, None).unwrap();
+        assert_eq!(state["changes"][0]["conflict"], false);
+        assert_eq!(state["changes"][0]["index"], "M");
+        f.call("commit", Some("merge"), None).unwrap();
+    }
+
+    #[test]
+    fn local_remote_fetch_push_and_pull() {
+        let f = Fixture::new();
+        let remote = f.dir.join("remote.git");
+        fs::create_dir_all(&remote).unwrap();
+        git(&remote, &["init", "--bare", "-b", "main"]).unwrap();
+        git(
+            &f.repo,
+            &["remote", "add", "origin", remote.to_str().unwrap()],
+        )
+        .unwrap();
+        f.write("file.txt", "one\n");
+        f.commit("one");
+        git(&f.repo, &["push", "-u", "origin", "main"]).unwrap();
+        f.write("file.txt", "two\n");
+        f.commit("two");
+        f.call("push", None, None).unwrap();
+        f.call("fetch", None, None).unwrap();
+        f.call("pull", None, None).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["aheadBehind"], "0\t0");
+    }
+
+    #[test]
+    fn unicode_paths_deletions_and_detached_head() {
+        let f = Fixture::new();
+        let name = "café notes.txt";
+        f.write(name, "hello\n");
+        f.call("stage", Some(name), None).unwrap();
+        f.call("commit", Some("unicode"), None).unwrap();
+        fs::remove_file(f.repo.join(name)).unwrap();
+        let state = f.call("status", None, None).unwrap();
+        assert_eq!(state["changes"][0]["path"], name);
+        assert_eq!(state["changes"][0]["work"], "D");
+        let diff = f.call("content", Some(name), Some("work")).unwrap();
+        assert_eq!(diff["original"], "hello\n");
+        assert_eq!(diff["modified"], "");
+        f.call("stage", Some(name), None).unwrap();
+        f.call("commit", Some("delete"), None).unwrap();
+        git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "");
+    }
+
+    #[test]
+    fn missing_remote_and_invalid_branch_report_errors() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        assert!(f.call("push", None, None).is_err());
+        assert!(f.call("pull", None, None).is_err());
+        assert!(f.call("branch", Some("bad branch name"), None).is_err());
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+    }
+
+    #[test]
+    fn remote_configuration_and_url_validation() {
+        let f = Fixture::new();
+        let url = "https://github.com/example/project.git";
+        execute(
+            f.repo.to_str().unwrap(),
+            "remote_add",
+            Some("origin"),
+            Some(url),
+        )
+        .unwrap();
+        let status = f.call("status", None, None).unwrap();
+        assert_eq!(status["remoteDetails"][0]["name"], "origin");
+        assert_eq!(status["remoteDetails"][0]["url"], url);
+        assert!(valid_remote_url("git@github.com:example/project.git"));
+        assert!(valid_remote_url("ssh://git@example.com/team/project.git"));
+        for bad in [
+            "",
+            "--upload-pack=bad",
+            "ext::command",
+            "file:///tmp/repo",
+            "git@host::command",
+            "https://host/\ncommand",
+        ] {
+            assert!(!valid_remote_url(bad), "{bad}");
+        }
+        assert!(execute(
+            f.repo.to_str().unwrap(),
+            "remote_add",
+            Some("other"),
+            Some("ext::command")
+        )
+        .is_err());
+    }
+    #[test]
+    fn invalid_paths_and_unknown_actions_are_rejected() {
+        let f = Fixture::new();
+        assert!(checked_file(&f.repo, "../outside").is_err());
+        assert!(f.call("content", Some("../outside"), None).is_err());
+        assert!(f.call("resolve", Some("../outside"), Some("{}")).is_err());
+        assert!(f.call("unknown", None, None).is_err());
+    }
+}

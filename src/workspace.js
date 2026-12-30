@@ -1,0 +1,52 @@
+export const DEFAULT_SETTINGS = {
+  theme: "dark", density: "comfortable", diffMode: "split",
+  refreshSeconds: 15, restoreWorkspace: true
+};
+export const EMPTY_WORKSPACE = {groups: [], activeGroup: "", activePath: ""};
+export function readStored(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+export function writeStored(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+// Group by hosting namespace, removing credentials and URL parameters.
+export function remoteGroup(raw) {
+  if (!raw) return null;
+  let host, path;
+  try {
+    if (/^[^/@]+@[^:]+:/.test(raw)) {
+      const m = raw.match(/^[^/@]+@([^:]+):(.+)$/);
+      host = m[1]; path = m[2];
+    } else {
+      const u = new URL(raw);
+      if (!["https:", "http:", "ssh:", "git:"].includes(u.protocol)) return null;
+      host = u.hostname; path = u.pathname;
+    }
+  } catch { return null; }
+  const parts = path.split("/").filter(Boolean);
+  if (!host || parts.length < 2) return null;
+  const namespace = parts.slice(0,-1).join("/");
+  const id = (host + "/" + namespace).toLowerCase();
+  return {id, label: host + "/" + namespace};
+}
+export function registerProject(workspace, repo) {
+  const groups = (repo.remoteDetails || []).map(r=>remoteGroup(r.url)).filter(Boolean);
+  const unique = [...new Map(groups.map(g=>[g.id,g])).values()];
+  if (!unique.length) unique.push({id:"local",label:"Local repositories"});
+  const next = workspace.groups.map(g=>({...g,projects:g.projects.filter(p=>p.path!==repo.path)}));
+  for (const group of unique) {
+    let target=next.find(g=>g.id===group.id);
+    if (!target) {target={...group,projects:[]};next.push(target);}
+    const previous=workspace.groups.flatMap(g=>g.projects).find(p=>p.path===repo.path);
+    target.projects.push({path:repo.path,name:repo.name,context:previous?.context||{}});
+  }
+  return {groups:next.filter(g=>g.projects.length),activeGroup:unique.find(g=>g.id===workspace.activeGroup)?.id||unique[0].id,activePath:repo.path};
+}
+export function saveContext(workspace,path,context) {
+  if(!path) return workspace;
+  return {...workspace,groups:workspace.groups.map(g=>({...g,projects:g.projects.map(p=>p.path===path?{...p,context}:p)}))};
+}
+export function removeProject(workspace,path) {
+  return {...workspace,groups:workspace.groups.map(g=>({...g,projects:g.projects.filter(p=>p.path!==path)})).filter(g=>g.projects.length),
+    activePath:workspace.activePath===path?"":workspace.activePath};
+}

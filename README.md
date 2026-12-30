@@ -1,0 +1,79 @@
+# Branchdesk
+
+A desktop Git workspace for reviewing changes, managing branches and resolving merge conflicts. Built with Tauri 2, Rust, React and Monaco.
+
+Branchdesk is an independent open-source project inspired by the workflow of IDE version-control panels. It is not affiliated with JetBrains.
+
+## Features
+
+- Remote workspace tabs grouped by hosting namespace, with multiple local projects per tab.
+- Per-project context for the selected file, view, draft commit message and panel state.
+- Clone a remote repository, open an existing local repository or add a Git remote.
+- Review staged and unstaged changes in split or inline views.
+- Stage and unstage files, commit, fetch, fast-forward pull and push.
+- Create, switch and merge branches. Browse recent commits with a branch graph.
+- Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
+- Configure theme, density, default diff view, refresh interval and session restoration.
+- Search actions with Ctrl+K or Cmd+K.
+
+This is an early development release. Partial staging, interactive rebase, binary merge resolution and hosting-provider pull request integration are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
+
+## Requirements
+
+- Git available on PATH
+- Node.js 24 and pnpm 11.25
+- Stable Rust and the platform build toolchain
+- The system dependencies in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+
+Windows requires Microsoft C++ Build Tools, a Windows SDK and WebView2. macOS requires Xcode Command Line Tools. Linux requires WebKitGTK and the other Tauri dependencies.
+
+## Development
+
+```sh
+pnpm install --frozen-lockfile
+pnpm desktop
+```
+
+For a browser-only preview, run `pnpm dev` and open http://127.0.0.1:1420/. The preview uses example data. Real repository operations require the desktop application.
+
+Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple remote tabs when its Git remotes belong to different namespaces.
+
+If Windows reports error 4551, Smart App Control or another application-control policy may be blocking locally generated Rust build scripts. Consult your administrator about an approved development workflow. Hosted CI can build release artifacts. See [Microsoft's guidance](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/test-your-app-with-smart-app-control).
+
+## Validation
+
+```sh
+pnpm test
+pnpm test:native
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm build
+```
+
+The Node suite covers diff parsing, graph layout, workspace grouping and file watching. Rust tests use disposable Git repositories and local bare remotes. Playwright exercises the renderer and mocked Tauri calls. Native WebDriver coverage is planned separately.
+
+See [the test strategy](docs/testing.md) for the coverage matrix and remaining scenarios.
+
+## Build installers
+
+```sh
+pnpm package
+```
+
+Installers are written under `src-tauri/target/release/bundle/`. Builds target the current platform. The release workflow builds Windows, macOS and Linux artifacts when a `v*` tag is pushed and creates a draft GitHub release. Signing and notarization require distributor credentials and are not configured.
+
+## Project layout
+
+- `src/` — React workspace, settings, diffs and merge editor
+- `src-tauri/` — Tauri configuration and Rust Git adapter
+- `tests/` — frontend, watcher and browser tests
+- `docs/testing.md` — test coverage and native E2E plan
+- `.github/workflows/` — CI and release automation
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Use disposable repositories for tests and never include credentials or private repository contents in reports.
+
+## License
+
+[MIT](LICENSE) for the project source. Dependencies retain their own licenses.

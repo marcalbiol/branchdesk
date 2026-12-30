@@ -1,0 +1,56 @@
+import {test, expect} from "@playwright/test";
+
+test.beforeEach(async({page})=>{
+  await page.goto("/");
+  await expect(page.getByRole("heading",{name:"Local changes"})).toBeVisible();
+});
+
+test("review split and inline diffs, stage and commit",async({page})=>{
+  await expect(page.locator(".split-diff")).toBeVisible();
+  await page.getByTitle("Edit and resolve conflict").click();
+  await page.getByRole("button",{name:"Accept yours"}).click();
+  await page.getByRole("button",{name:"Apply and mark resolved"}).click();
+  await page.getByRole("button",{name:"Inline",exact:true}).click();
+  await expect(page.locator(".unified")).toBeVisible();
+  await page.getByRole("button",{name:"Split",exact:true}).click();
+  const file=page.locator(".file-row").filter({hasText:"auth.service.ts"});
+  await file.getByTitle("Stage file").click();
+  await page.getByRole("button",{name:/^Staged/}).click();
+  await expect(page.locator(".file-row").filter({hasText:"auth.service.ts"})).toBeVisible();
+  await page.getByLabel("Commit message").fill("Test commit");
+  await page.getByRole("button",{name:/^Commit \d+ files?/}).click();
+  await expect(page.locator(".log-subject").first()).toHaveText("Test commit");
+});
+
+test("pencil opens merge editor and accepts a side",async({page})=>{
+  await page.getByTitle("Edit and resolve conflict").click();
+  const dialog=page.getByRole("dialog",{name:"Resolve merge conflict"});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Apply and mark resolved"})).toBeDisabled();
+  await dialog.getByRole("button",{name:"Accept theirs"}).click();
+  await dialog.getByRole("button",{name:"Apply and mark resolved"}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTitle("Edit and resolve conflict")).toHaveCount(0);
+});
+
+test("branch creation, checkout, history and action search",async({page})=>{
+  await page.getByRole("button",{name:"Branches",exact:true}).click();
+  await page.getByPlaceholder("New branch name").fill("feature/test");
+  await page.locator(".branch-form").getByRole("button",{name:"Create branch",exact:true}).click();
+  await expect(page.locator(".branch-card").filter({hasText:"feature/test"})).toContainText("Current");
+  await page.locator(".branch-card").filter({hasText:"main"}).getByRole("button",{name:"Checkout"}).click();
+  await expect(page.locator(".branch-card").filter({hasText:"main"})).toContainText("Current");
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Search actions…").fill("View history");
+  await page.getByRole("button",{name:"View history"}).click();
+  await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
+});
+
+test("cancel merge and collapse panels without changing state",async({page})=>{
+  await page.getByTitle("Edit and resolve conflict").click();
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(page.getByTitle("Edit and resolve conflict")).toBeVisible();
+  await page.getByTitle("Collapse sidebar").click();
+  await page.locator(".expand-side").click();
+  await expect(page.getByText("WORKSPACE",{exact:true})).toBeVisible();
+});

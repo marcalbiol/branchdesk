@@ -1,0 +1,22 @@
+node_modules/
+dist/
+*.log
+.branchdesk/
+
+# Native build outputs and local tools
+src-tauri/target/
+*.exe
+.DS_Store
+
+# Browser test artifacts
+test-results/
+playwright-report/
+
+# Generated Tauri schemas
+src-tauri/gen/
+
+# Mobile icon outputs are unused by the desktop app
+src-tauri/icons/android/
+src-tauri/icons/ios/
+src-tauri/icons/Square*Logo.png
+src-tauri/icons/StoreLogo.png
