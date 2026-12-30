@@ -96,7 +96,11 @@ test("project tabs switch by keyboard and restore each worktree draft and diff p
   await page.keyboard.press("Alt+1");
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
   await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("branchdesk.workspace"))?.activePath)).toBe("/trees/main");
+  await expect.poll(()=>page.evaluate(()=>{
+    const saved=JSON.parse(localStorage.getItem("branchdesk.workspace"));
+    const project=saved?.groups.flatMap(group=>group.projects).find(item=>item.path==="/trees/main");
+    return {path:saved?.activePath,message:project?.context?.message};
+  })).toEqual({path:"/trees/main",message:"main draft"});
   await page.reload();
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
   await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);

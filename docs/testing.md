@@ -205,20 +205,29 @@ and a Codex `Stop` hook. Open the project as trusted in Codex and review the hoo
 with `/hooks` in the CLI where available. New or changed hooks require trust
 before Codex runs them.
 
-Run `pnpm validate:app` from the repository root. It runs the Playwright suite
-and saves example workspace screenshots under
+Run the affected specs first with `pnpm exec playwright test <spec-path> ...`.
+Resolve failures and inspect the changed flows, then assign one owner to run
+`pnpm validate:app` from the repository root for the final revision. It runs
+the full Playwright suite and saves example workspace screenshots under
 `.branchdesk/validation/screenshots`. Inspect the affected flows and screenshots,
 then run `pnpm validate:review -- "describe what you inspected"`. The local
 report is tied to the current application files and screenshot contents.
-Changes invalidate the report. The hook requests validation once when app
-changes lack current evidence and reports an unresolved blocker if continuation
-cannot complete it.
+Changes invalidate the report. The hook compares application files at the start
+and end of each turn, so pre-existing edits alone do not trigger validation.
+It requests validation once for new changes without current evidence and reports
+an unresolved blocker if continuation cannot complete it.
+
+Set `BRANCHDESK_TEST_WORKERS` to a positive integer to override the default of
+two workers for `pnpm validate:app`. When comparing counts, run the full
+suite sequentially on the same revision and browser and check that all tests
+passed in both runs. The validation report records the worker count.
 
 Use the browser channel configured in Playwright. On Windows, an installed Edge
 can be selected with `PLAYWRIGHT_CHANNEL=msedge`. Set
 `BRANCHDESK_TEST_PORT` if the default port is busy. Native WebView and IPC
-changes still require the appropriate Tauri checks. Screenshots of the example
-workspace alone cannot verify every changed flow.
+changes still require the appropriate Tauri checks. Run tests that mutate Git
+in disposable repositories with local bare remotes when needed. Screenshots of
+the example workspace alone cannot verify every changed flow.
 
 ### Project removal and changes layout
 
