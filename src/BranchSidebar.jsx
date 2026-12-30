@@ -1,8 +1,9 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
-import {GitBranch,Tag,Search,Plus,ChevronDown,ChevronRight,Cloud,Check,House,Folder,FolderOpen,FolderTree} from "lucide-react";
+import {GitBranch,Tag,Search,Plus,ChevronDown,ChevronRight,Cloud,Check,House,Folder,FolderOpen,FolderTree,History} from "lucide-react";
 import {request} from "./api";
 import {readStored,writeStored} from "./workspace";
 import {referenceTree} from "./referenceTree";
+import {recentBranches} from "./recentBranches";
 
 const groups=[
   {id:"branch",label:"Local branches",tab:"Local",Icon:GitBranch},
@@ -40,6 +41,18 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
   const [collapsed,setCollapsed]=useState({});
   const [directories,setDirectories]=useState(()=>readStored("branchdesk.groupBranches",true));
   const [closedDirectories,setClosedDirectories]=useState({});
+  const [showRecent,setShowRecent]=useState(()=>readStored("branchdesk.showRecent",true));
+  const [recent,setRecent]=useState({key:"",names:[]});
+  const recentKey=repo.demo?"demo:":"repo:"+repo.path;
+  useEffect(()=>{
+    const stored=readStored("branchdesk.recentBranches",{});
+    const names=recentBranches(stored[recentKey]||[],repo.branch,repo.branches);
+    writeStored("branchdesk.recentBranches",{...stored,[recentKey]:names});
+    setRecent({key:recentKey,names});
+  },[recentKey,repo.branch,repo.branches]);
+  function toggleRecent(){
+    setShowRecent(old=>{writeStored("branchdesk.showRecent",!old);return !old;});
+  }
   const listRef=useRef(null);
   useLayoutEffect(()=>{if(listRef.current)listRef.current.scrollTop=0;},[query,filter,directories]);
   function toggleDirectories(){
@@ -59,8 +72,21 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
   },[repo.path,repo.demo,repo.historyKey,repo.branches]);
   const values=useMemo(()=>({branch:repo.branches,remote:remotes,tag:tags}),[repo.branches,remotes,tags]);
   const matches=name=>name.toLowerCase().includes(query.trim().toLowerCase());
+  function renderReference(id,Icon,{name,label=name},isRecent=false) {
+    return <button key={name} aria-label={isRecent?"Recent branch "+name:name}
+      aria-description={id==="branch"&&name===repo.branch?"Checked out":undefined}
+      className={"branch-item "+(selection?.kind===id&&selection.name===name?"selected-reference ":"")+(id==="branch"&&name===repo.branch?"active-branch":"")}
+      aria-current={selection?.kind===id&&selection.name===name?"true":undefined}
+      title={id==="branch"&&name===repo.branch?name+" (checked out)":name}
+      aria-haspopup="menu" onContextMenu={e=>onMenu(e,name,false,id)} onKeyDown={e=>onKeys(e,name,id)}
+      onClick={()=>onSelect(name,id)}>{primaryRank(name,id)<2?<House size={15} className="primary-branch-icon"/>:<Icon size={15}/>}<span>{label}</span>
+      {id==="branch"&&name===repo.branch&&<span className="current-branch-badge"><Check size={11}/> Current</span>}
+    </button>;
+  }
+  const recentNames=recent.key===recentKey?recent.names.filter(matches):[];
   return <section className="branch-browser" aria-label="Branches and tags">
     <div className="section-label">REFERENCES <span className="reference-tools">
+      <button className="icon-btn" title="Show recent branches" aria-label="Show recent branches" aria-pressed={showRecent} onClick={toggleRecent}><History size={15}/></button>
       <button className="icon-btn" title="Group by directory" aria-label="Group by directory" aria-pressed={directories} onClick={toggleDirectories}><FolderTree size={15}/></button>
       <button className="icon-btn" title="Create branch" onClick={onCreate}><Plus size={15}/></button>
     </span></div>
@@ -72,18 +98,16 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
       {groups.map(g=><button key={g.id} aria-pressed={filter===g.id} onClick={()=>setFilter(g.id)}>{g.tab}</button>)}
     </div>
     <div className="branch-browser-list" ref={listRef}>
+      {showRecent&&(filter==="all"||filter==="branch")&&recentNames.length>0&&<div className="reference-tree-group">
+        <button className="reference-group" aria-expanded={!collapsed.recent} onClick={()=>setCollapsed(old=>({...old,recent:!old.recent}))}>
+          {collapsed.recent?<ChevronRight size={13}/>:<ChevronDown size={13}/>}<History size={13}/> Recent branches <span>{recentNames.length}</span>
+        </button>
+        {!collapsed.recent&&<div className="reference-tree-items">{recentNames.map(name=>renderReference("branch",GitBranch,{name},true))}</div>}
+      </div>}
       {groups.filter(g=>filter==="all"||filter===g.id).map(({id,label,Icon})=>{
         const items=values[id].filter(matches).sort((a,b)=>primaryRank(a,id)-primaryRank(b,id)),open=!collapsed[id];
         const error=errors[id==="tag"?"tag_list":id==="remote"?"remote_list":""];
-        const renderItem=({name,label=name})=><button key={name} aria-label={name}
-          aria-description={id==="branch"&&name===repo.branch?"Checked out":undefined}
-          className={"branch-item "+(selection?.kind===id&&selection.name===name?"selected-reference ":"")+(id==="branch"&&name===repo.branch?"active-branch":"")}
-          aria-current={selection?.kind===id&&selection.name===name?"true":undefined}
-          title={id==="branch"&&name===repo.branch?name+" (checked out)":name}
-          aria-haspopup="menu" onContextMenu={e=>onMenu(e,name,false,id)} onKeyDown={e=>onKeys(e,name,id)}
-          onClick={()=>onSelect(name,id)}>{primaryRank(name,id)<2?<House size={15} className="primary-branch-icon"/>:<Icon size={15}/>}<span>{label}</span>
-          {id==="branch"&&name===repo.branch&&<span className="current-branch-badge"><Check size={11}/> Current</span>}
-        </button>;
+        const renderItem=entry=>renderReference(id,Icon,entry);
         return <div key={id} className="reference-tree-group">
           <button className="reference-group" aria-expanded={open} onClick={()=>setCollapsed(old=>({...old,[id]:!old[id]}))}>
             {open?<ChevronDown size={13}/>:<ChevronRight size={13}/>}<Icon size={13}/> {label} <span>{items.length}</span>
