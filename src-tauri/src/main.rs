@@ -3,6 +3,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 mod history_actions;
 mod partial;
+mod repo_tools;
 mod revisions;
 mod stashes;
 use std::{
@@ -128,6 +129,15 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "worktree_list" => repo_tools::worktrees(&repo),
+        "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" => {
+            repo_tools::worktree_action(&repo, action, a, v)
+        }
+        "reflog" => repo_tools::reflog(&repo),
+        "recover_branch" => repo_tools::recover_branch(&repo, a, v),
+        "blame" => repo_tools::blame(&repo, a),
+        "tag_list" => repo_tools::tags(&repo),
+        "tag_create" | "tag_delete" => repo_tools::tag_action(&repo, action, a, v),
         "cherry_pick" | "revert" | "amend" | "undo" | "continue" | "abort" => {
             history_actions::run(&repo, action, a)
         }
@@ -161,7 +171,13 @@ fn execute(
                 .to_string();
             let refs = optional_git(
                 &repo,
-                &["for-each-ref", "--format=%(refname)%09%(objectname)", "refs/heads", "refs/remotes", "refs/tags"],
+                &[
+                    "for-each-ref",
+                    "--format=%(refname)%09%(objectname)",
+                    "refs/heads",
+                    "refs/remotes",
+                    "refs/tags",
+                ],
             );
             // Include all log-visible refs so external commits and fetches invalidate history.
             let mut history_hasher = std::collections::hash_map::DefaultHasher::new();
@@ -170,9 +186,10 @@ fn execute(
                 optional_git(&repo, &["rev-parse", "--verify", "HEAD"]).hash(&mut history_hasher);
             }
             let history_key = history_hasher.finish().to_string();
-            let branches: Vec<&str> = refs.lines().filter_map(|line|
-                line.split_once('\t')?.0.strip_prefix("refs/heads/")
-            ).collect();
+            let branches: Vec<&str> = refs
+                .lines()
+                .filter_map(|line| line.split_once('\t')?.0.strip_prefix("refs/heads/"))
+                .collect();
             let remotes = optional_git(&repo, &["remote"]);
             let remote_details: Vec<Value> = remotes
                 .lines()
@@ -838,5 +855,61 @@ mod tests {
             "main\n"
         );
         assert_eq!(f.call("status", None, None).unwrap()["inProgress"], "");
+    }
+    #[test]
+    fn worktrees_respect_locks_and_dirty_files() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        git(&f.repo, &["branch", "feature"]).unwrap();
+        let location = f.dir.join("linked tree");
+        let p = location.to_str().unwrap();
+        assert!(f
+            .call("worktree_add", Some("relative"), Some("feature"))
+            .is_err());
+        let list = f.call("worktree_add", Some(p), Some("feature")).unwrap();
+        let listed = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["branch"] == "feature")
+            .unwrap();
+        let listed_path = listed["path"].as_str().unwrap();
+        f.call("worktree_lock", Some(listed_path), None).unwrap();
+        assert!(f.call("worktree_remove", Some(listed_path), None).is_err());
+        f.call("worktree_unlock", Some(listed_path), None).unwrap();
+        fs::write(location.join("file.txt"), "dirty\n").unwrap();
+        assert!(f.call("worktree_remove", Some(listed_path), None).is_err());
+        git(&location, &["restore", "file.txt"]).unwrap();
+        f.call("worktree_remove", Some(listed_path), None).unwrap();
+        assert!(!location.exists());
+    }
+    #[test]
+    fn tags_reflog_recovery_and_blame() {
+        let f = Fixture::new();
+        f.write("file.txt", "first\nsecond\n");
+        f.commit("base");
+        let log = f.call("reflog", None, None).unwrap();
+        let hash = log[0]["hash"].as_str().unwrap();
+        f.call("recover_branch", Some("recovered"), Some(hash))
+            .unwrap();
+        assert!(f
+            .call("recover_branch", Some("bad name"), Some(hash))
+            .is_err());
+        let tags = f.call("tag_create", Some("v1"), Some(hash)).unwrap();
+        assert_eq!(tags[0]["name"], "v1");
+        assert!(f.call("tag_create", Some("--bad"), None).is_err());
+        assert_eq!(
+            f.call("tag_delete", Some("v1"), None)
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        let lines = f.call("blame", Some("file.txt"), None).unwrap();
+        assert_eq!(lines[1]["text"], "second");
+        assert_eq!(lines[1]["line"], 2);
+        assert!(f.call("blame", Some("../outside"), None).is_err());
     }
 }

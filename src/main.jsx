@@ -11,6 +11,7 @@ import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
 import StashManager from "./StashManager";
+import RepositoryTools from "./RepositoryTools";
 import {demoPatch,demoApply} from "./partial";
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -284,6 +285,7 @@ function App() {
           <button className={"nav-item "+(page==="history"?"current":"")} onClick={()=>setPage("history")}><History size={17}/> <span>Git log</span></button>
           <button className={"nav-item "+(page==="branches"?"current":"")} onClick={()=>setPage("branches")}><GitBranch size={17}/> <span>Branches</span></button>
           <button className={"nav-item "+(page==="stashes"?"current":"")} onClick={()=>setPage("stashes")}><Layers3 size={17}/> <span>Stashes</span></button>
+          <button className={"nav-item "+(page==="tools"?"current":"")} onClick={()=>setPage("tools")}><GitFork size={17}/> <span>Repository tools</span></button>
         </div>
         <div className="side-section branch-section"><div className="section-label">LOCAL BRANCHES <button className="icon-btn" title="Create branch" onClick={()=>{setPage("branches");setMenu("newbranch")}}><Plus size={15}/></button></div>
           {repo.branches.map(b=><button key={b} className={"branch-item "+(b===repo.branch?"active-branch":"")} onClick={()=>{setPage("branches");}}><GitBranch size={15}/><span>{b}</span>{b===repo.branch&&<span className="branch-indicator"/>}</button>)}
@@ -341,7 +343,7 @@ function App() {
                 <DiffView content={content} mode={mode}/></div>}
             </section>
           </div>
-        </>:page==="stashes"?<StashManager repo={repo} onChanged={()=>refresh()}/>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
+        </>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={()=>refresh()}/>:page==="stashes"?<StashManager repo={repo} onChanged={()=>refresh()}/>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
           <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         page==="compare"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Compare branches</h1><p>{repo.branch} → {compareTarget}</p>
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>

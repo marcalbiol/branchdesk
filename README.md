@@ -9,7 +9,10 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Remote workspace tabs grouped by hosting namespace, with multiple local projects per tab.
 - Per-project context for the selected file, view, draft commit message and panel state.
 - Clone a remote repository, open an existing local repository or add a Git remote.
-- Review staged and unstaged changes in split or inline views.
+- Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.
+- Inspect commits and compare branches. Create, inspect, apply, pop and drop stashes.
+- Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
+- Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
 - Stage and unstage files, commit, fetch, fast-forward pull and push.
 - Create, switch and merge branches. Browse recent commits with a branch graph.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
@@ -17,7 +20,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.
 - Search actions with Ctrl+K or Cmd+K.
 
-This is an early development release. Partial staging, interactive rebase, binary merge resolution and hosting-provider pull request integration are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
+This is an early development release. Interactive rebase, advanced binary merge resolution and hosting-provider pull request integration are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
 
 ## Requirements
 

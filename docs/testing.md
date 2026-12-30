@@ -22,6 +22,9 @@
 | Workspaces | HTTPS/SSH grouping, multiple projects/remotes, draft restoration, mocked IPC switching | Deleted/moved clones, duplicate names, concurrent switching, restart in native app |
 | Settings | Theme, density, diff default, refresh selection, persistence and reset | Native restart, high contrast, keyboard-only navigation, scaling |
 | History | Real log, graph parent layout, history navigation | Large histories, octopus merges, tag navigation, pagination |
+| Revisions and staging | Root commit inspection, branch comparison, selected lines, stale patch rejection, renderer navigation | Large files, additional encodings and rename edge cases |
+| Stashes and history actions | Stash apply/pop, stale references, cherry-pick conflict abort, published-head guard, confirmation UI | Hook failures, interrupted revert and continuation on each platform |
+| Repository tools | Worktree lock and dirty removal refusal, tag creation/deletion, reflog recovery, blame and path validation, mocked UI | Concurrent changes, unavailable worktrees and large blame output |
 | Distribution | CI frontend build and Rust tests | Native installer smoke tests, signatures, update path |
 
 ## Native E2E plan
@@ -41,3 +44,5 @@ Run fast Node and renderer suites on each pull request. Run Rust tests on Linux 
 ## Limits
 
 The existing Playwright suite runs in a browser and does not prove native IPC or installer behavior. Tests cover known cases and cannot establish exhaustive correctness. Unsupported conflict types and unimplemented features remain explicit gaps.
+
+Set BRANCHDESK_TEST_PORT to use a separate Playwright server port when another development server is running.
