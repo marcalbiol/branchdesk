@@ -131,8 +131,28 @@ steps subject to a comparison budget. Over-budget regions are marked as incomple
 The preview reports unverified line counts and hides uncertain rows. Demo
 patch construction rejects such results. Desktop selection uses Git's own
 hunks and validates the expected patch before applying selected lines. The full line model stays in memory.
-Rendering assumes 21 px rows. Browser find only sees mounted text. Folding,
-desktop interaction with large partial patches and native latency remain open.
+Rendering assumes 21 px rows. Browser find only sees mounted text. The Windows
+release check below covers folding and interaction with large partial patches.
+General native latency measurement remains part of PERF-00.
+
+### Windows release · large diff and partial staging
+
+With WebView2 and the Tauri prerequisites installed, run from the project root.
+
+```powershell
+node node_modules/@tauri-apps/cli/tauri.js build --no-bundle --config tests/desktop/tauri.perf.json
+node tests/desktop/large-diff.mjs
+```
+
+The test starts the release app with an isolated WebView profile and a temporary
+Git repository. It uses a local debugging endpoint and a test-only zoom
+permission. It checks 50k sparse and 1k dense lines, real zoom, folding,
+keyboard selection, stale patch rejection, the index and the worktree.
+It samples JS heap after forced GC and sums process-tree working sets and
+private bytes for at least 60 seconds. Results and screenshots are written to
+`.branchdesk/validation/MAR-16/`. The working-set sum can include shared pages
+more than once. This test does not measure OS display scaling or prove the
+absence of long-term leaks.
 
 ### Repeatable regression checks
 

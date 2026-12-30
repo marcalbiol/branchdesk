@@ -1,0 +1,24 @@
+{
+  "identifier": "org.branchdesk.perfcheck",
+  "productName": "Branchdesk Performance Check",
+  "app": {
+    "security": {
+      "capabilities": [
+        "main",
+        {
+          "identifier": "perf-zoom",
+          "windows": ["main"],
+          "permissions": ["core:webview:allow-set-webview-zoom"]
+        }
+      ]
+    },
+    "windows": [{
+      "title": "Branchdesk Performance Check",
+      "width": 1440,
+      "height": 900,
+      "minWidth": 900,
+      "minHeight": 620,
+      "zoomHotkeysEnabled": true
+    }]
+  }
+}
