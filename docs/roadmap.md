@@ -19,5 +19,8 @@ For each increment, define acceptance criteria, add tests, implement, run the re
 | 9 | GitHub integration | Pull requests, reviews, Actions, issues and account selection. Use explicit authentication and mocked API tests; test rate limits and permission failures. |
 | 10 | File review | Read-only previews for text, images and PDFs where supported; metadata and safe external-open option for other formats. Compare revisions when supported. Test size limits, malformed files, binary data and path traversal. |
 | 11 | Workspace polish | Resizable panels, contextual menus, favorites, graph filters, keyboard shortcuts, operation log and per-remote sync. Test persistence and keyboard access. |
+| 12 | Integrated terminal | Open interactive PTY sessions in the active project, with tabs, shell selection and safe session cleanup. Test I/O, resize, lifecycle and UI on supported platforms. |
 
 Auto-fetch is available in Settings for the active repository, with an opt-in interval in minutes. Native desktop E2E and installer validation remain separate release gates described in `docs/testing.md`.
+
+The terminal is prioritized for the next work session. See [the daily TODO](todo-2026-12-30.md) for the proposed implementation and validation steps.
