@@ -45,6 +45,11 @@
 .history-filter-select { flex:0 1 auto; }
 .history-filter-select select { min-width:60px; max-width:120px; padding:0; border:0; outline:0; color:inherit; background:transparent; font:inherit; }
 .history-filter-clear { flex:0 0 auto; color:var(--muted); }
+.history-context-dismiss { position:fixed; inset:0; z-index:1390; width:100vw; height:100vh; padding:0!important; border:0!important; background:transparent!important; }
+.history-context-menu { position:fixed; z-index:1400; display:grid; min-width:190px; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--surface); box-shadow:0 12px 30px #0006; }
+.history-context-menu button { padding:7px 10px; text-align:left; color:inherit; background:transparent; }
+.history-context-menu button:hover,.history-context-menu button:focus-visible { background:var(--accent-bg); }
+.history-context-separator { height:1px; margin:4px 2px; background:var(--border); }
 .branch-commits > .history-list-window:not(.panel-floating) {
   flex: 1;
   min-height: 0;
