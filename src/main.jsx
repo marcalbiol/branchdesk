@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useState,useRef,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
-import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, FileCode2, FileJson, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen } from "lucide-react";
+import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
@@ -34,6 +34,7 @@ import {changeStarts,reviewShortcuts} from "./reviewNavigation";
 import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
 import WorkspaceHome from "./WorkspaceHome";
+import FileTypeIcon from "./FileTypeIcon";
 import {demoPatch,demoApply} from "./partial";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -60,10 +61,6 @@ function pageChangeGroups(groups,page) {
     offset+=files.length;
     return from<to?[[dir,files.slice(from,to)]]:[];
   });
-}
-function FileIcon({path,size=16}) {
-  if(path?.endsWith(".json")) return <FileJson size={size} className="json-icon"/>;
-  return <span className={"file-type "+(path?.endsWith(".ts")?"ts":"generic")} style={{fontSize:size-3}}>{path?.endsWith(".ts")?"TS":<FileCode2 size={size}/>}</span>;
 }
 function Highlight({text=""}) {
   const tokens=text.split(/(\/\/.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:import|from|export|class|async|private|constructor|return|if|throw|new|const|true|false|number|string|await|function)\b|\b\d+\b)/g);
@@ -770,7 +767,7 @@ function App() {
                 {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
                   {!folderClosed[dir]&&files.map(c=><div key={c.path} className={"file-row "+(selected===c.path?"selected ":"")+(c.conflict?"conflicted":"")} onClick={()=>{setSelected(c.path);setScope(scope)}}>
-                    <FileIcon path={c.path}/><span className="file-name">{shortName(c.path)}</span>
+                    <FileTypeIcon path={c.path}/><span className="file-name">{shortName(c.path)}</span>
                     {c.conflict?<button className="pencil-btn" title="Edit and resolve conflict" onClick={e=>{e.stopPropagation();openMerge(c.path)}}><Pencil size={15}/></button>:
                     <><span className={"file-status "+((c.work==="?"||c.index==="A")?"added":"")}>{c.work==="?"?"A":c.work!==" "?c.work:c.index}</span>
                     <button className="row-action" title={scope==="staged"?"Unstage file":"Stage file"} onClick={e=>{e.stopPropagation();operation(scope==="staged"?"unstage":"stage",c.path)}}>{scope==="staged"?<Minus size={14}/>:<Plus size={14}/>}</button></>}
@@ -789,7 +786,7 @@ function App() {
             </PanelWindow>
             <ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>
             <PanelWindow id="changes-diff" title="Working tree diff" className="diff-panel">
-              <div className="diff-head"><div className="diff-file"><FileIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
+              <div className="diff-head"><div className="diff-file"><FileTypeIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
                 <ReviewSteps label="File" index={reviewFileIndex} count={reviewFiles.length} shortcut={reviewShortcuts.file}
                   onStep={index=>setSelected(reviewFiles[index].path)}/>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
