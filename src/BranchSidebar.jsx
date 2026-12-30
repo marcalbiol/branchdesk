@@ -76,14 +76,15 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
   const values=useMemo(()=>({branch:repo.branches,remote:remotes,tag:tags}),[repo.branches,remotes,tags]);
   const matches=name=>name.toLowerCase().includes(query.trim().toLowerCase());
   function renderReference(id,Icon,{name,label=name},isRecent=false) {
+    const current=id==="branch"&&name===repo.branch;
     return <button key={name} aria-label={isRecent?"Recent branch "+name:name}
-      aria-description={id==="branch"&&name===repo.branch?"Checked out":undefined}
-      className={"branch-item "+(selection?.kind===id&&selection.name===name?"selected-reference ":"")+(id==="branch"&&name===repo.branch?"active-branch":"")}
+      aria-description={current?"Checked out":undefined}
+      className={"branch-item "+(selection?.kind===id&&selection.name===name?"selected-reference ":"")+(current?"active-branch":"")}
       aria-current={selection?.kind===id&&selection.name===name?"true":undefined}
-      title={id==="branch"&&name===repo.branch?name+" (checked out)":name}
+      title={current?name+" (checked out)":name}
       aria-haspopup="menu" onContextMenu={e=>onMenu(e,name,false,id)} onKeyDown={e=>onKeys(e,name,id)}
-      onClick={()=>onSelect(name,id)}>{primaryRank(name,id)<2?<House size={15} className="primary-branch-icon"/>:<Icon size={15}/>}<span>{label}</span>
-      {id==="branch"&&name===repo.branch&&<span className="current-branch-badge"><Check size={11}/> Current</span>}
+      onClick={()=>onSelect(name,id)}>{primaryRank(name,id)<2?<House size={15} className={"primary-branch-icon"+(current?" current-branch-icon":"")}/>:<Icon size={15} className={current?"current-branch-icon":undefined}/>}<span>{label}</span>
+      {current&&<span className="current-branch-badge"><Check size={11}/> Current</span>}
     </button>;
   }
   const recentNames=recent.key===recentKey?recent.names.filter(matches):[];

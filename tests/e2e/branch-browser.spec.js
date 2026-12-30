@@ -20,6 +20,19 @@ test("recent branches track checkout, not history selection, and can be hidden",
   await expect(toggle).toHaveAttribute("aria-pressed","false");
 });
 
+test("the checked-out branch icon has an accent in both themes",async({page})=>{
+  await page.goto("/");
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  const current=browser.locator(".branch-item.active-branch");
+  await expect(current).toHaveCount(1);
+  await expect(current.locator(".current-branch-icon")).toBeVisible();
+  await page.getByTitle("Settings").click();
+  const settings=page.getByRole("dialog",{name:"Settings"});
+  await settings.getByLabel("Theme").selectOption("light");
+  await settings.getByRole("button",{name:"Done"}).click();
+  await expect(current.locator(".current-branch-icon")).toBeVisible();
+});
+
 test("directory grouping can be folded, searched and switched to a flat list",async({page})=>{
   await page.goto("/");
   const browser=page.getByRole("region",{name:"Branches and tags"});
