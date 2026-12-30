@@ -37,16 +37,14 @@
 }
 
 .branch-history-header button { padding: 4px 8px; }
-.branch-history-header input {
-  flex: 1 0 100%;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: inherit;
-  font: inherit;
-}
+.history-filter-bar { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; }
+.history-filter-search,.history-filter-select { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 7px; border:1px solid var(--border); border-radius:5px; color:var(--muted); background:var(--bg); }
+.history-filter-search { flex:1 1 180px; }
+.history-filter-search input { flex:1; width:100%; min-width:30px; padding:0; border:0; outline:0; background:transparent; color:inherit; font:inherit; }
+.history-filter-search button { display:flex; padding:1px; border:0; color:var(--muted); background:transparent; }
+.history-filter-select { flex:0 1 auto; }
+.history-filter-select select { min-width:60px; max-width:120px; padding:0; border:0; outline:0; color:inherit; background:transparent; font:inherit; }
+.history-filter-clear { flex:0 0 auto; color:var(--muted); }
 .branch-commits > .history-list-window:not(.panel-floating) {
   flex: 1;
   min-height: 0;
