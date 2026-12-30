@@ -59,6 +59,9 @@
 .commit-revision-body {display:flex;min-height:250px;max-height:65vh;overflow:hidden}
 .commit-revision-body .revision-files {overflow:auto;min-width:180px;max-width:35%}
 .commit-revision-body .revision-diff {flex:1;overflow:auto;min-width:0}
+.commit-compare-dialog {width:min(1100px,96vw);max-height:92vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:14px}
+.commit-compare-dialog>header {display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.commit-compare-dialog>header>div {flex:1;min-width:0;overflow-wrap:anywhere}
 .history-context-dismiss { position:fixed; inset:0; z-index:1390; width:100vw; height:100vh; padding:0!important; border:0!important; background:transparent!important; }
 .history-context-menu { position:fixed; z-index:1400; display:grid; min-width:190px; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--surface); box-shadow:0 12px 30px #0006; }
 .history-context-menu button { padding:7px 10px; text-align:left; color:inherit; background:transparent; }

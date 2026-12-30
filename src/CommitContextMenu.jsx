@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {save} from "@tauri-apps/plugin-dialog";
 import {request,isDesktop} from "./api";
 
-export default function CommitContextMenu({repo,commit,position,onClose,onAction,onNavigate,onInspect}) {
+export default function CommitContextMenu({repo,commit,position,onClose,onAction,onNavigate,onInspect,onCompare}) {
   const menu=useRef(null);
   const [coords,setCoords]=useState(position),[dialog,setDialog]=useState(""),[choices,setChoices]=useState([]);
   const [name,setName]=useState(""),[mode,setMode]=useState("keep"),[allow,setAllow]=useState(false);
@@ -57,6 +57,7 @@ export default function CommitContextMenu({repo,commit,position,onClose,onAction
     {!dialog&&<><button className="history-context-dismiss" aria-label="Close commit actions" onClick={onClose}/>
       <div ref={menu} className="history-context-menu commit-context-menu" role="menu" aria-label={`Actions for ${commit.subject}`}
         style={{left:coords.x,top:coords.y}}>
+        {onCompare&&<button role="menuitem" onClick={act(onCompare)}>Compare Versions</button>}
         <button role="menuitem" onClick={copy}>Copy Revision Number</button>
         <button role="menuitem" onClick={patch} disabled={busy}>Create Patch…</button>
         <button role="menuitem" onClick={act(()=>onAction?.("cherry_pick",commit.hash))}>Cherry-pick</button>

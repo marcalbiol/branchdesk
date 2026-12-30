@@ -6,6 +6,7 @@ import {readStored,writeStored} from "./workspace";
 import {request} from "./api";
 import CommitContextMenu from "./CommitContextMenu";
 import CommitRevisionView from "./CommitRevisionView";
+import CommitCompareDialog from "./CommitCompareDialog";
 import "./branch-history.css";
 
 export default function CommitHistoryLayout({repo,title,entries,selected,onSelect,renderLog,renderDiff,
@@ -17,6 +18,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const [resultKey,setResultKey]=useState(""),[searchError,setSearchError]=useState(""),[searchBusy,setSearchBusy]=useState(false);
   const [resultSelected,setResultSelected]=useState(0),[resultMore,setResultMore]=useState(false);
   const [detached,setDetached]=useState(null),[inspection,setInspection]=useState(null);
+  const [secondary,setSecondary]=useState(null),[comparison,setComparison]=useState(null);
   const generation=useRef(0),search=useRef(null);
   const filters={text:query.trim(),author:author.trim(),age,reference,path:path.trim()};
   const filtered=!!(filters.text||filters.author||age!=="all"||reference!==initialReference||filters.path);
@@ -29,7 +31,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
 
   useEffect(()=>{
     const id=++generation.current;
-    setContext(null);setDetached(null);setInspection(null);setResultSelected(0);setSearchError("");setResults(null);setResultMore(false);
+    setContext(null);setDetached(null);setInspection(null);setSecondary(null);setResultSelected(0);setSearchError("");setResults(null);setResultMore(false);
     if(!remote){setSearchBusy(false);return;}
     setSearchBusy(true);
     const timer=setTimeout(()=>{
@@ -68,12 +70,19 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const visibleEntries=matches.map(({commit})=>commit);
   const selectedMatch=remote?resultSelected:matches.findIndex(({index})=>index===selected);
   const visibleIndex=selectedMatch<0&&matches.length?0:selectedMatch;
-  const selectVisible=index=>{
+  const selectVisible=(index,event)=>{
     if(!matches[index])return;
+    if((event?.shiftKey||event?.ctrlKey||event?.metaKey)&&index!==visibleIndex){
+      setSecondary(index);return;
+    }
+    setSecondary(null);
     setDetached(null);
     if(remote)setResultSelected(index);else onSelect(matches[index].index);
   };
   const commit=detached||visibleEntries[visibleIndex];
+  const pair=secondary!==null&&visibleEntries[secondary]&&commit&&!detached?
+    [commit.hash,visibleEntries[secondary].hash]:null;
+  function compare(){if(pair)setComparison(pair);}
   function navigateCommit(c){
     const index=visibleEntries.findIndex(row=>row.hash===c.hash);
     if(index>=0)selectVisible(index);else setDetached(c);
@@ -102,6 +111,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
         <h2 title={title}>{title}</h2>
         {onBack&&<button className="secondary" onClick={onBack}>Back to branches</button>}
         {onShowAll&&<button className="secondary" onClick={onShowAll}>All branches</button>}
+        {pair&&<button className="secondary" onClick={compare}>Compare versions</button>}
         {(remote?resultMore:more)&&<button className="secondary" disabled={remote?searchBusy:busy}
           onClick={remote?loadSearchPage:onLoadMore}>Load more commits</button>}
         <div className="history-filter-bar" role="group" aria-label="Filter commit history">
@@ -128,15 +138,18 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
         remote&&searchError?<p className="empty-list" role="alert">{searchError}</p>:
         filtered&&!matches.length?<p className="empty-list" role="status">No matching commits.</p>:
         renderLog(visibleEntries,visibleIndex,selectVisible,(event,index)=>{
-          event.preventDefault();selectVisible(index);
+          event.preventDefault();
+          if(!pair||index!==visibleIndex&&index!==secondary)selectVisible(index);
           setContext({x:Math.min(event.clientX,window.innerWidth-220),y:Math.min(event.clientY,window.innerHeight-145),commit:visibleEntries[index]});
-        })}
+        },secondary)}
       {error&&<p className="empty-list" role="alert">{error}</p>}
       {detached&&<button className="secondary" onClick={()=>setDetached(null)}>Return to history</button>}
       {context&&<CommitContextMenu repo={repo} commit={context.commit} position={context}
         onClose={()=>setContext(null)} onAction={onAction} onNavigate={navigateCommit}
+        onCompare={pair?compare:null}
         onInspect={(kind,hash)=>setInspection({kind,hash})}/>}
       {inspection&&<CommitRevisionView repo={repo} {...inspection} renderDiff={renderDiff} onClose={()=>setInspection(null)}/>}
+      {comparison&&<CommitCompareDialog repo={repo} base={comparison[0]} target={comparison[1]} renderDiff={renderDiff} onClose={()=>setComparison(null)}/>}
     </div>
     <ResizeHandle label="Resize commit inspector" value={inspectorWidth} min={220} max={520} direction={-1}
       onChange={width=>{setInspectorWidth(width);writeStored("branchdesk.commitInspectorWidth",width);}}/>
