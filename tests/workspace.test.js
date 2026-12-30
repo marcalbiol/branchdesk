@@ -31,3 +31,18 @@ test("auto-fetch is opt-in and rejects invalid intervals",()=>{
   for(const minutes of ["",0,-1,1441,Infinity,"bad"])
     assert.equal(fetchIntervalMs({autoFetch:true,autoFetchMinutes:minutes}),0);
 });
+
+test("summary cache is bounded, path-specific and excludes private data",async()=>{
+  const {rememberSummary}=await import("../src/workspace.js");
+  const cache=new Map();
+  const put=(path,branch)=>rememberSummary(cache,{
+    name:"shared",path,branch,changes:[{path:"private"}],remoteDetails:[{url:"secret"}]
+  });
+  for(let i=0;i<8;i++)put("/trees/"+i,"main");
+  put("/trees/0","updated");
+  put("/trees/8","other");
+  assert.equal(cache.size,8);
+  assert.equal(cache.has("/trees/1"),false);
+  assert.deepEqual(cache.get("/trees/0"),{name:"shared",branch:"updated",count:1});
+  assert.equal(cache.get("/trees/8").branch,"other");
+});

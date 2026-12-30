@@ -10,6 +10,7 @@ export function patchHunks(patch) {
 }
 export function demoPatch(before,after) {
   const rows=diffRows(before,after);
+  if(rows.some(r=>r.kind==="omitted"))throw Error("Incomplete diff. Line selection unavailable.");
   const body=[];
   for(const r of rows){
     if(r.kind==="same")body.push(" "+r.left);

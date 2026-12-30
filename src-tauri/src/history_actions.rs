@@ -7,6 +7,10 @@ pub fn in_progress(repo: &Path) -> String {
     if dir.trim().is_empty() {
         return String::new();
     }
+    operation_at(Path::new(dir.trim()))
+}
+
+pub fn operation_at(dir: &Path) -> String {
     for (name, marker) in [
         ("rebase", "rebase-merge"),
         ("rebase", "rebase-apply"),
@@ -14,7 +18,7 @@ pub fn in_progress(repo: &Path) -> String {
         ("revert", "REVERT_HEAD"),
         ("merge", "MERGE_HEAD"),
     ] {
-        if Path::new(dir.trim()).join(marker).exists() {
+        if dir.join(marker).exists() {
             return name.into();
         }
     }

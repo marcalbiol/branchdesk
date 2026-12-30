@@ -34,3 +34,7 @@ The longer-term goal is a single workspace for repositories hosted on GitHub, Bi
 - Store secrets in the operating system credential store. Keep secrets out of logs and shared project configuration.
 - Show process status and output, support stopping processes, and require explicit execution of project commands.
 - Cover provider permission failures and process lifecycle with integration tests, followed by real-repository E2E coverage.
+
+## Product and performance follow-up · 2026-12-30
+
+See [competitive/product analysis and performance audit](product-analysis-2026-12-30.md) for user-reported pain points, code-level findings, benchmark evidence and proposed performance budgets. The current native E2E milestone remains first. The prioritized P0–P3 task backlog is appended to the [daily TODO](todo-2026-12-30.md): performance and state correctness, custom workspaces/worktrees, project execution profiles, multi-provider adapters, then optional CLI/agent workflows. Branchdesk remains a lightweight Git and project execution workspace, not a general code editor or language-indexing IDE.

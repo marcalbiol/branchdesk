@@ -6,7 +6,7 @@ import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop} from "./api";
 import {diffRows} from "./diff";
 import {layoutGraph} from "./graph";
-import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,saveContext,fetchIntervalMs} from "./workspace";
+import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,saveContext,fetchIntervalMs,rememberSummary} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
@@ -32,8 +32,43 @@ function Highlight({text=""}) {
 }
 function DiffView({content,mode}) {
   const rows=useMemo(()=>diffRows(content.original,content.modified),[content]);
+  const omitted=useMemo(()=>rows.find(r=>r.kind==="omitted"),[rows]);
+  const display=useMemo(()=>mode==="split"?rows:rows.flatMap(r=>
+    r.kind==="same"||r.kind==="omitted"?[r]:[
+      ...(r.left!==undefined?[{left:r.left,ln:r.ln}]:[]),
+      ...(r.right!==undefined?[{right:r.right,rn:r.rn}]:[])
+    ]),[rows,mode]);
+  const root=useRef(null);
+  const [windowRows,setWindowRows]=useState([0,100]);
+  const large=display.length>500;
+  React.useLayoutEffect(()=>{
+    const viewport=root.current?.parentElement;
+    if(!viewport)return;
+    viewport.scrollTop=0;
+    if(!large)return;
+    function update(){
+      // Both layouts use the fixed 21px line height in style.css.
+      const top=Math.floor(viewport.scrollTop/21);
+      const start=Math.max(0,top-16),end=top+Math.ceil(viewport.clientHeight/21)+16;
+      setWindowRows(old=>old[0]===start&&old[1]===end?old:[start,end]);
+    }
+    update();
+    const observer=new ResizeObserver(update);
+    observer.observe(viewport);
+    viewport.addEventListener("scroll",update);
+    return ()=>{observer.disconnect();viewport.removeEventListener("scroll",update);};
+  },[display,large]);
+  const [start,end]=large?windowRows:[0,display.length];
+  const visible=display.slice(start,end);
+  const style=large?{paddingTop:start*21,paddingBottom:Math.max(0,display.length-end)*21}:undefined;
+  if(omitted)return <div className="empty-diff" role="status">
+    Partial diff. Comparison limit reached. The middle section ({omitted.oldCount} original and {omitted.newCount} modified lines) is unverified.
+    {rows[0]!==omitted&&<div>Matching prefix: {rows.indexOf(omitted)} lines</div>}
+    {rows.at(-1)!==omitted&&<div>Matching suffix: {rows.length-rows.indexOf(omitted)-1} lines</div>}
+  </div>;
   if(!rows.length) return <div className="empty-diff">No text changes to display.</div>;
-  if(mode==="inline") return <div className="unified">{rows.flatMap((r,i)=>{
+  if(mode==="inline") return <div className="unified" ref={root} style={style}>{visible.flatMap((r,index)=>{
+    const i=start+index;
     const line=(text,n,kind,key)=> <div className={"unified-line "+kind} key={key}><span className="line-no">{n}</span><span className="sign">{kind==="add"?"+":kind==="remove"?"−":""}</span><code><Highlight text={text}/></code></div>;
     return r.kind==="same"?[line(r.right,r.rn,"same",i+"s")]:[
       ...(r.left!==undefined?[line(r.left,r.ln,"remove",i+"l")]:[]),
@@ -41,16 +76,31 @@ function DiffView({content,mode}) {
   })}</div>;
   const cell=(text,num,kind)=> <div className={"diff-cell "+(text===undefined?"blank":kind)}>
     <span className="line-no">{num??""}</span><code><Highlight text={text??""}/></code></div>;
-  return <div className="split-diff">{rows.map((r,i)=><div className="diff-row" key={i}>
+  return <div className="split-diff" ref={root} style={style}>{visible.map((r,i)=><div className="diff-row" key={start+i}>
     {cell(r.left,r.ln,r.kind==="same"?"same":"remove")}
     {cell(r.right,r.rn,r.kind==="same"?"same":"add")}
   </div>)}</div>;
+}
+function inScope(change,scope) {
+  return scope==="staged"
+    ? change.index!==" "&&change.index!=="?"&&!change.conflict
+    : change.work!==" "||change.index==="?"||change.conflict;
 }
 function App() {
   const [settings,setSettings]=useState(()=>({...DEFAULT_SETTINGS,...readStored("branchdesk.settings",{})}));
   const [workspace,setWorkspace]=useState(()=>readStored("branchdesk.workspace",EMPTY_WORKSPACE));
   const [dialog,setDialog]=useState("");
-  const activePath=useRef("");
+  // A failed open keeps the current session usable. Each successful open
+  // gets a fresh identity, even when returning to the same worktree.
+  const openSequence=useRef(0);
+  const activeSession=useRef(null);
+  const historySequence=useRef(0);
+  const contentSequence=useRef(0);
+  const session=activeSession.current;
+  const [opening,setOpening]=useState(null);
+  const summaries=useRef(new Map());
+  const openTask=useRef(null);
+  const isCurrent=()=>session===activeSession.current;
   const autoFetchTask=useRef(null);
   const refreshTask=useRef(null);
   const latest=useRef(null);
@@ -81,13 +131,14 @@ function App() {
   const [partial,setPartial]=useState(null);
   const [demoIndex,setDemoIndex]=useState({});
   const [repos,setRepos]=useState(()=>{try{return JSON.parse(localStorage.getItem("branchdesk.repos")||"[]")}catch{return []}});
-  latest.current={repo,selected,scope};
+
   const conflictCount=repo.changes.filter(c=>c.conflict).length;
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
   const selectedChange=repo.changes.find(c=>c.path===selected);
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page,mode,message,logOpen,folderClosed});
+  latest.current={repo,selected,scope,workspace,context,refreshAfterWrite,session};
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
     const key=e=>{
@@ -111,61 +162,115 @@ function App() {
   },[]);
   function flash(s){setNotice(s); }
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),4500);return()=>clearTimeout(t)},[notice]);
+  async function readHistory(path,owner) {
+    const sequence=++historySequence.current;
+    const history=await request(path,"log").catch(()=>[]);
+    if(activeSession.current===owner&&historySequence.current===sequence)setLog(history);
+  }
   async function refresh(r=repo) {
-    if(r.demo) return;
-    if(refreshTask.current?.path===r.path)return refreshTask.current.promise;
-    const promise=(async()=>{
+    if(r.demo||!isCurrent()) return;
+    if(refreshTask.current?.session===session)return refreshTask.current.promise;
+    const task={session};
+    const valid=()=>isCurrent()&&refreshTask.current===task;
+    refreshTask.current=task;
+    task.promise=(async()=>{
       const state=await request(r.path,"status");
-      if(activePath.current!==r.path)return;
+      if(!valid())return;
+      rememberSummary(summaries.current,state);
       const previous=latest.current.repo;
       const next={...state,demo:false};
       const unchanged=JSON.stringify(previous)===JSON.stringify(next);
       if(!unchanged)setRepo(next);
       if(!state.historyKey||state.historyKey!==previous.historyKey) {
-        const history=await request(r.path,"log").catch(()=>[]);
-        if(activePath.current===r.path)setLog(history);
+        await readHistory(r.path,session);
+        if(!valid())return;
       }
       const current=latest.current;
-      const visible=state.changes.filter(c=>current.scope==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);
+      const visible=state.changes.filter(c=>inScope(c,current.scope));
       if(!visible.some(c=>c.path===current.selected))setSelected(visible[0]?.path||"");
       else if(unchanged&&!visible.find(c=>c.path===current.selected)?.conflict) {
         // File contents can change while the Git status remains the same.
         const {selected:file,scope:tab}=current;
+        const sequence=++contentSequence.current;
         const c=await request(r.path,"content",file,tab==="staged"?"staged":"work");
-        if(activePath.current===r.path&&latest.current.selected===file&&latest.current.scope===tab)
+        if(valid()&&sequence===contentSequence.current&&latest.current.selected===file&&latest.current.scope===tab)
           setContent(old=>old.original===c.original&&old.modified===c.modified?old:c);
       }
       return state;
     })();
-    refreshTask.current={path:r.path,promise};
-    try{return await promise;}finally{if(refreshTask.current?.promise===promise)refreshTask.current=null;}
+    try{return await task.promise;}
+    catch(e){if(valid()){summaries.current.delete(r.path);throw e;}}
+    finally{if(refreshTask.current===task)refreshTask.current=null;}
+  }
+  // A status read started before the write cannot confirm its result.
+  function refreshAfterWrite(){
+    if(repo.demo)return Promise.resolve();
+    summaries.current.delete(repo.path);
+    if(!isCurrent()){
+      // The write may have completed after the same worktree was reopened.
+      const current=latest.current;
+      if(!current.repo.demo&&current.repo.path===repo.path&&current.session===activeSession.current)
+        return current.refreshAfterWrite();
+      return Promise.resolve();
+    }
+    refreshTask.current=null;
+    return refresh();
   }
   async function openRepo(path,groupId) {
     setMenu(""); if(!path)return;
+    const pending=openTask.current;
+    if(pending?.path===path&&pending.groupId===groupId)return pending.promise;
+    const sequence=++openSequence.current;
+    const summary=summaries.current.get(path);
+    setOpening({name:summary?.name||path.split(/[\\/]/).pop(),summary});
+    const promise=loadRepo(path,groupId,sequence);
+    openTask.current={path,groupId,promise};
+    try {await promise;}
+    finally {if(openTask.current?.promise===promise)openTask.current=null;}
+  }
+  async function loadRepo(path,groupId,sequence) {
     try {
       const state=await request(path,"open");
-      const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
+      if(sequence!==openSequence.current)return;
+      const from=latest.current;
+      const saved=from.repo.demo?from.workspace:saveContext(from.workspace,from.repo.path,from.context());
       const registered=registerProject(saved,state);
       if(groupId&&registered.groups.some(g=>g.id===groupId&&g.projects.some(p=>p.path===state.path)))registered.activeGroup=groupId;
       const ctx=registered.groups.flatMap(g=>g.projects).find(p=>p.path===state.path)?.context||{};
-      activePath.current=state.path;
-      setWorkspace(registered);setRepo({...state,demo:false});setSelected(ctx.selected||state.changes[0]?.path||"");
+      activeSession.current=sequence;
+      openTask.current=null;
+      rememberSummary(summaries.current,state);
+      setHistorySelected(0);setCompareTarget("");setHistoryAction(null);setRebaseOpen(false);
+      setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
+      setPartial(null);setMerge(null);setOpening(null);
+      const visible=state.changes.filter(c=>inScope(c,ctx.scope));
+      const selectedPath=visible.find(c=>c.path===ctx.selected)?.path||visible[0]?.path||"";
+      setWorkspace(registered);setRepo({...state,demo:false});setSelected(selectedPath);
       setScope(ctx.scope||"work");setPage(ctx.page||"changes");setMode(ctx.mode||settings.diffMode);
       setMessage(ctx.message||"");setLogOpen(ctx.logOpen??true);setFolderClosed(ctx.folderClosed||{});
-      const history=await request(state.path,"log").catch(()=>[]);
-      if(activePath.current===state.path)setLog(history);
       const next=[state.path,...repos.filter(p=>p!==state.path)];setRepos(next);localStorage.setItem("branchdesk.repos",JSON.stringify(next));
       flash("Repository opened");
-    } catch(e){flash(String(e))}
+      await readHistory(state.path,sequence);
+    } catch(e){
+      if(sequence===openSequence.current){
+        summaries.current.delete(path);
+        setOpening(null);
+        flash(String(e));
+      }
+    }
   }
   function showDemo() {
+    ++openSequence.current;
+    openTask.current=null;
+    setHistorySelected(0);setCompareTarget("");setHistoryAction(null);setRebaseOpen(false);
+    activeSession.current=null;setOpening(null);setPartial(null);setMerge(null);
     if(!repo.demo)setWorkspace(w=>({...saveContext(w,repo.path,context()),activeGroup:"",activePath:""}));
-    activePath.current="";setRepo(createDemo());setDemoIndex({});setLog(demoLog);setSelected("src/services/auth.service.ts");
+    setRepo(createDemo());setDemoIndex({});setLog(demoLog);setSelected("src/services/auth.service.ts");
     setScope("work");setPage("changes");setMessage("");setMode(settings.diffMode);setFolderClosed({});
   }
   async function addRemote(name,url) {
     await request(repo.path,"remote_add",name,url);
-    await openRepo(repo.path);
+    if(isCurrent())await openRepo(repo.path);
   }
   async function chooseRepo() {
     setMenu("");
@@ -174,6 +279,7 @@ function App() {
   }
   async function operation(action,arg="") {
     if(busy)return;
+    if(!repo.demo)summaries.current.delete(repo.path);
     setBusy(true);setMenu("");
     try {
       if(repo.demo) {
@@ -195,7 +301,8 @@ function App() {
         } else {flash("Demo operation completed");return;}
       } else {
         await request(repo.path,action,arg);
-        const state=await refresh();
+        const state=await refreshAfterWrite();
+        if(!isCurrent())return;
         if(state&&(action==="stage_all"||action==="unstage_all")){
           const stage=action==="stage_all";setScope(stage?"staged":"work");
           setSelected(state.changes.find(c=>stage?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?")?.path||"");
@@ -203,17 +310,24 @@ function App() {
         if(action==="commit")setMessage("");
       }
       flash(action==="commit"?"Commit created":action==="stage"?"File staged":action==="unstage"?"File unstaged":"Operation completed");
-    } catch(e){if(!repo.demo)await refresh().catch(()=>{});flash(String(e))} finally {setBusy(false)}
+    } catch(e){if(!repo.demo)await refreshAfterWrite().catch(()=>{});if(isCurrent())flash(String(e))} finally {setBusy(false)}
   }
+  // Clear the previous file or scope before painting the new diff header.
+  React.useLayoutEffect(()=>{
+    ++contentSequence.current;
+    if(!repo.demo)setContent({original:"",modified:""});
+  },[session,repo.demo,selected,scope]);
   useEffect(()=>{
     let live=true;
+    const sequence=++contentSequence.current;
+    const valid=()=>live&&isCurrent()&&sequence===contentSequence.current;
     if(!selected || !selectedChange){setContent({original:"",modified:""});return;}
     if(repo.demo){
       const source=demoContents[selected]||{original:"",modified:""};
       const index=demoIndex[selected]??(selectedChange.index!==" "&&selectedChange.index!=="?"?source.modified:source.original);
       setContent(scope==="staged"?{original:source.original,modified:index}:{original:index,modified:source.modified});return;
     }
-    request(repo.path,"content",selected,scope==="staged"?"staged":"work").then(c=>{if(live)setContent(c)}).catch(e=>{if(live)flash(String(e))});
+    request(repo.path,"content",selected,scope==="staged"?"staged":"work").then(c=>{if(valid())setContent(c)}).catch(e=>{if(valid())flash(String(e))});
     return()=>{live=false};
   },[selected,scope,repo,demoIndex]);
   useEffect(()=>{
@@ -228,16 +342,16 @@ function App() {
     if(!settings.refreshSeconds)return;
     const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
     return()=>clearInterval(timer);
-  },[repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
+  },[session,repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
   autoFetchTask.current=async()=>{
     const current=repo;
     if(current.demo||busy||merge||!current.remotes.length)return;
     setBusy(true);
     try {
       await request(current.path,"fetch");
-      if(activePath.current===current.path){await refresh(current);setFetchStatus({path:current.path,time:Date.now()});}
+      if(isCurrent()){await refreshAfterWrite();if(isCurrent())setFetchStatus({path:current.path,time:Date.now()});}
     } catch(e) {
-      if(activePath.current===current.path)setFetchStatus({path:current.path,error:String(e),time:Date.now()});
+      if(isCurrent())setFetchStatus({path:current.path,error:String(e),time:Date.now()});
     } finally {setBusy(false);}
   };
   const fetchMs=fetchIntervalMs(settings);
@@ -248,14 +362,14 @@ function App() {
   },[fetchMs,repo.path,repo.demo,repo.remotes.length,busy,merge]);
   async function openMerge(path) {
     setSelected(path);
-    try {const data=repo.demo?demoConflict:await request(repo.path,"conflict",path);setMerge({path,data});}
+    try {const data=repo.demo?demoConflict:await request(repo.path,"conflict",path);if(isCurrent())setMerge({path,data});}
     catch(e){flash(String(e))}
   }
   async function saveMerge(result) {
     setBusy(true);
     try {
       if(repo.demo) setRepo(r=>({...r,changes:r.changes.map(c=>c.path===merge.path?{...c,index:"M",work:" ",conflict:false}:c)}));
-      else {await request(repo.path,"resolve",merge.path,JSON.stringify({expected:merge.data.current,snapshot:merge.data.snapshot,...(typeof result==="string"?{result}:result)}));await refresh();}
+      else {await request(repo.path,"resolve",merge.path,JSON.stringify({expected:merge.data.current,snapshot:merge.data.snapshot,...(typeof result==="string"?{result}:result)}));await refreshAfterWrite();}
       setMerge(null);flash("Conflict resolved and staged");
     }catch(e){flash(String(e))}finally{setBusy(false)}
   }
@@ -264,9 +378,10 @@ function App() {
       const staged=scope==="staged";
       const patch=repo.demo?demoPatch(staged?content.modified:content.original,staged?content.original:content.modified):
         (await request(repo.path,"partial_diff",selected,staged?"staged":"work")).patch;
+      if(!isCurrent()||latest.current.selected!==selected||latest.current.scope!==scope)return;
       if(!patch.includes("@@ ")){flash("No selectable text hunks.");return;}
       setPartial({file:selected,patch,staged});
-    }catch(e){flash(String(e));}
+    }catch(e){if(isCurrent())flash(String(e));}
   }
   async function applyPartial(lines) {
     setBusy(true);
@@ -280,7 +395,7 @@ function App() {
           .filter(c=>c.index!==" "||c.work!==" ")}));
       }else {
         await request(repo.path,"partial_apply",partial.file,JSON.stringify({staged:partial.staged,expected:partial.patch,lines}));
-        await refresh();
+        await refreshAfterWrite();
       }
       setPartial(null);flash("Selected lines updated");
     }catch(e){flash(String(e));}finally{setBusy(false);}
@@ -289,13 +404,11 @@ function App() {
   function confirmHistory(action,arg="") {setAmendMessage("");setHistoryAction({action,arg});}
   const groups=useMemo(()=>{
     const out={};repo.changes.forEach(c=>{
-      const staged=c.index!==" "&&c.index!=="?"&&!c.conflict;
-      if(scope==="staged"&&!staged)return;
-      if(scope==="work"&&c.index!=="?"&&c.work===" "&&!c.conflict)return;
+      if(!inScope(c,scope))return;
       const dir=folderName(c.path)||"Root";(out[dir]??=[]).push(c);
     });return Object.entries(out);
   },[repo,scope]);
-  function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>s==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);setSelected(c?.path||"");}
+  function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>inScope(c,s));setSelected(c?.path||"");}
   function workspaceAction(id) {
     if(id==="terminal"){setTerminalOpened(true);setTerminalVisible(true);setTerminalRequest(n=>n+1);}
     else if(id==="commit"){
@@ -326,7 +439,11 @@ function App() {
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
     <header className="titlebar">
       <div className="brand"><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></div>
-      <div className="title-center"><span className="title-dot"/> Git workspace</div>
+      <div className="title-center"><span className="title-dot"/>
+        {opening?<span className="opening-summary" role="status">Opening {opening.name}…
+          {opening.summary&&` Last seen: ${opening.summary.branch||"detached HEAD"} · ${opening.summary.count} changed`}
+        </span>:"Git workspace"}
+      </div>
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
     </header>
@@ -336,7 +453,7 @@ function App() {
       <span className="remote-caption">REMOTES</span>
       <button className={repo.demo?"remote-tab active":"remote-tab"} onClick={showDemo}><GitFork size={15}/> Example</button>
       {workspace.groups.map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"remote-tab active":"remote-tab"}
-        onClick={()=>{if(!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
+        onClick={()=>{if(!opening&&!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
         <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
       <button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
     </div>
@@ -351,7 +468,7 @@ function App() {
         </div>
         {!repo.demo&&activeGroup&&<div className="side-section project-section"><div className="section-label">PROJECTS
           <button className="icon-btn" title="Connect another project" onClick={()=>setDialog("connect")}><Plus size={15}/></button></div>
-          {activeGroup.projects.map(p=><button key={p.path} className={"branch-item "+(p.path===repo.path?"active-branch":"")} onClick={()=>{if(p.path!==repo.path)openRepo(p.path,activeGroup.id);}}>
+          {activeGroup.projects.map(p=><button key={p.path} className={"branch-item "+(p.path===repo.path?"active-branch":"")} onClick={()=>{if(opening||p.path!==repo.path)openRepo(p.path,activeGroup.id);}}>
             <Folder size={15}/><span>{p.name}</span>{p.path===repo.path&&<span className="branch-indicator"/>}</button>)}
         </div>}
         <div className="side-section"><div className="section-label">NAVIGATION</div>
@@ -412,7 +529,7 @@ function App() {
                 <DiffView content={content} mode={mode}/></div>}
             </section>
           </div>
-        </>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={()=>refresh()}/>:page==="stashes"?<StashManager repo={repo} onChanged={()=>refresh()}/>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
+        </>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite}/>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
           <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         page==="compare"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Compare branches</h1><p>{repo.branch} → {compareTarget}</p>
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
@@ -435,7 +552,7 @@ function App() {
       {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
-    {rebaseOpen&&<RebaseDialog repo={repo} onClose={()=>setRebaseOpen(false)} onChanged={async()=>{await refresh();setPage("changes");}}/>}
+    {rebaseOpen&&<RebaseDialog repo={repo} onClose={()=>setRebaseOpen(false)} onChanged={async()=>{await refreshAfterWrite();setPage("changes");}}/>}
     {historyAction&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirm history operation">
       <h2>Confirm {historyAction.action.replace("_"," ")}</h2>
       <p>{historyAction.action==="abort"?"Abort the current Git operation? Resolution edits may be discarded.":historyAction.action==="undo"?"Move HEAD back one commit and keep its changes staged. Remote-tracking commits are protected.":historyAction.action==="amend"?"Replace the last commit with the staged changes and a new message. Remote-tracking commits are protected.":"Git will apply this operation to the current branch. Conflicts may require resolution."}</p>

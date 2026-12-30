@@ -98,3 +98,4 @@
 .special-conflict { flex: 1; padding: 24px; }
 .special-conflict p { margin: 12px 0; color: var(--muted); }
 .special-conflict button { margin-right: 8px; }
+.opening-summary{max-width:36vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

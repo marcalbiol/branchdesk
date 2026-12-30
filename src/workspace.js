@@ -54,3 +54,10 @@ export function removeProject(workspace,path) {
   return {...workspace,groups:workspace.groups.map(g=>({...g,projects:g.projects.filter(p=>p.path!==path)})).filter(g=>g.projects.length),
     activePath:workspace.activePath===path?"":workspace.activePath};
 }
+
+// Display only while reopening. Never use cached metadata to enable Git actions.
+export function rememberSummary(cache,state) {
+  cache.delete(state.path);
+  cache.set(state.path,{name:state.name,branch:state.branch,count:state.changes.length});
+  if(cache.size>8)cache.delete(cache.keys().next().value);
+}

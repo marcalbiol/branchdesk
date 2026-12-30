@@ -30,7 +30,7 @@ fn locate(name: &str) -> Option<PathBuf> {
     })
 }
 fn profiles() -> Vec<(String, &'static str, PathBuf)> {
-    let mut list = Vec::new();
+    let mut list: Vec<(String, &'static str, PathBuf)> = Vec::new();
     #[cfg(windows)]
     {
         let system = env::var_os("SystemRoot").map(PathBuf::from);

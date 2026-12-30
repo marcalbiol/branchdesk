@@ -16,10 +16,57 @@ export function diffRows(before="", after="") {
   for(let i=0;i<end;i++)rows.push(same(a[a.length-end+i],a.length-end+i+1,b.length-end+i+1));
   return rows;
 }
+// Myers frontier for sparse edits. Store matched runs, not copies of the input.
+// Cap both trace size and comparisons for unrelated files with repeated lines.
+function sparseRows(a,b) {
+  const limit=256;
+  if(Math.abs(a.length-b.length)>limit)return null;
+  let previous=new Map(), budget=4*(a.length+b.length)+250000;
+  for(let d=0;d<=limit;d++){
+    const next=new Map();
+    for(let k=-d;k<=d;k+=2){
+      const del=previous.get(k-1), ins=previous.get(k+1);
+      const parent=!del||ins&&del.x<ins.x?ins:del;
+      let x=d===0?0:parent.x+Number(parent===del);
+      let y=x-k;
+      const start=x;
+      while(x<a.length&&y<b.length&&a[x]===b[y]){
+        if(--budget<0)return null;
+        x++;y++;
+      }
+      const run={start,x,k,parent};
+      if(x===a.length&&y===b.length){
+        const runs=[],rows=[];
+        for(let r=run;r;r=r.parent)if(r.start<r.x)runs.push(r);
+        let i=0,j=0;
+        function changes(toLeft,toRight){
+          while(i<toLeft||j<toRight){
+            const row={kind:"change"};
+            if(i<toLeft){row.left=a[i];row.ln=++i;}
+            if(j<toRight){row.right=b[j];row.rn=++j;}
+            rows.push(row);
+          }
+        }
+        for(const r of runs.reverse()){
+          changes(r.start,r.start-r.k);
+          while(i<r.x)rows.push({left:a[i],right:b[j],ln:++i,rn:++j,kind:"same"});
+        }
+        changes(a.length,b.length);
+        return rows;
+      }
+      next.set(k,run);
+    }
+    previous=next;
+  }
+  return null;
+}
 function middleRows(a,b) {
-  if(a.length*b.length>250000) return [
+  if(!a.length||!b.length) return [
     ...a.map((text,i)=>({left:text,ln:i+1,kind:"remove"})),
     ...b.map((text,i)=>({right:text,rn:i+1,kind:"add"}))
+  ];
+  if(a.length*b.length>250000) return sparseRows(a,b) ?? [
+    {kind:"omitted",oldCount:a.length,newCount:b.length}
   ];
   const dp=Array.from({length:a.length+1},()=>new Uint32Array(b.length+1));
   for(let i=a.length-1;i>=0;i--) for(let j=b.length-1;j>=0;j--)

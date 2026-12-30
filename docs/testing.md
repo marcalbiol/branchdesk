@@ -56,3 +56,100 @@ Set BRANCHDESK_TEST_PORT to use a separate Playwright server port when another d
 Rust integration tests exercise linear rebase plans, recovery references, rejection of stale or dirty plans, conflict abort, binary selection, modify/delete and rename/delete resolution. A PTY smoke test exercises real input and resizing. The terminal and rebase UI still need native Tauri E2E coverage.
 
 The next E2E milestone uses pinned public GitHub repositories and disposable local clones and bare remotes. Keep network-dependent tests separate from offline tests. Do not push to public repositories. Replace simulated renderer IPC in real-workflow tests as described in the [daily TODO](todo-2026-12-30.md).
+
+## Desktop smoke
+
+Run from the root with Node 24, Git, pnpm 11.25 and a frozen install.
+
+- `node tests/desktop/git.mjs` is offline. It tests the fixture and Git CLI independently of Branchdesk.
+- `node tests/desktop/git.mjs --online` fetches Branchdesk at 149f2dc41f669b4e2ea6bee6241514b11a7497dc over HTTPS. This step requires GitHub and fails on network errors. The full ancestry allows a new bare remote to accept the fixture. The source is never configured as a push target. Both paths use fresh directories, local identity, disabled hooks and file-only transport for all pushes.
+- `pnpm test:native` runs the Rust adapter tests. Browser tests still use demo data or simulated IPC, including the 50k scroll test.
+- `node tests/desktop/smoke.mjs` targets the real desktop renderer via the WebDriver HTTP API. The only setup in web storage is the temporary repository for session restore. It checks the visible changed file, stages through the toolbar, verifies the index, commits through the form and verifies HEAD and clean status. The file picker and physical keyboard are separate manual checks.
+
+### Windows checklist
+
+Start with the [v4 Windows guide](windows-p0.md) for clean worktree setup, safe return, test data and manual checks. The summary below assumes that isolated checkout.
+
+Use a disposable Windows account or VM with an empty profile, Git, Rust MSVC,
+Visual Studio C++ build tools, WebView2, Node and pnpm. Put matching
+msedgedriver.exe on PATH. Close other test sessions. Use the default Cargo
+target location. In PowerShell from the repository root run each command
+only after the previous one succeeds.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm test
+node tests/desktop/git.mjs
+pnpm test:native
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm build
+cargo install tauri-driver --locked
+pnpm exec tauri build --no-bundle --config tests/desktop/tauri.test.json
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+$env:GIT_ALLOW_PROTOCOL = 'file'
+tauri-driver --native-driver (Get-Command msedgedriver.exe).Source
+```
+
+In a second PowerShell at the same root run `node tests/desktop/smoke.mjs`.
+Stop the driver with Ctrl+C and discard the test profile after the run.
+For Linux use WebKitGTK 4.1 development files, WebKitWebDriver on PATH, a
+graphical session and an isolated user. Use the same build command and run
+`GIT_ALLOW_PROTOCOL=file tauri-driver` then the same Node command. Both driver
+paths await validation. Do not run against a personal profile.
+
+- [ ] Verify actual folder picker, index and commit with Git, then restart.
+- [ ] In a disposable clone reject stale conflict edits, abort merge and rebase, check HEAD and worktree. Exercise rejected push only against a local bare remote.
+- [ ] Confirm PTY Unicode, resizing and close. Check 100% and 150% scaling, compact mode, horizontal scroll and staging just one distant edit. Check binary handling.
+- [ ] Switch A → B → A with delayed reads. Check drafts, selected worktree, content and index after external edits.
+
+### Diff benchmark
+
+Run `node scripts/diff-bench.mjs`. One warm-up and ten samples per size measure
+diffRows only. The bounded Myers search handles up to 256 insertion/deletion
+steps subject to a comparison budget. Over-budget regions are marked as incomplete.
+The preview reports unverified line counts and hides uncertain rows. Demo
+patch construction rejects such results. Desktop selection uses Git's own
+hunks and validates the expected patch before applying selected lines. The full line model stays in memory.
+Rendering assumes 21 px rows. Browser find only sees mounted text. Folding,
+desktop interaction with large partial patches and native latency remain open.
+
+### Repeatable regression checks
+
+- `node --test tests/large-diff.test.js` checks sparse, repeated, dense and pure insertion cases. The dense case exceeds the edit budget while retaining matching interior lines.
+- `pnpm exec playwright test large.spec.js switch.spec.js --repeat-each=2` uses simulated IPC. Verify marked partial previews and no highlighted guesses. The switch tests explicitly hold responses and release them after newer actions. They cover late open, status, history, initial and refreshed content, draft restoration and a refresh superseding opening history.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml partial_staging_uses_real_hunks` checks the real adapter against 50k sparse and 1k dense files. Only edit 10 may enter the index. The worktree must keep every edit and replaying the selection must fail.
+- On Windows, repeat those two files through Select lines and inspect `git diff --cached` and `git diff`. Use two worktrees with the same relative filename and different contents. Check the final project, draft, diff and log after A → B → A and after a failed open. Confirm no obsolete patch dialog appears.
+
+### P0 v3 status and worktree checks
+
+Run the manual benchmark outside other suites. It is ignored by default.
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml benchmark_status -- --ignored --nocapture
+cargo test --locked --manifest-path src-tauri/Cargo.toml status_
+pnpm exec playwright test switch.spec.js large.spec.js --repeat-each=2
+```
+
+The benchmark creates disposable repositories with three local remotes, a new
+file, 10 or 3,000 tracked files and 2 or 2,000 extra branches. It measures
+the Rust status entry point after warm-up. The regression test checks the
+command count for ordinary fetch URLs. Detached HEAD and unusual remote
+formats can require additional calls. Compare distributions on the same
+host. Do not use elapsed milliseconds as a CI threshold.
+
+On Windows use a disposable clone and a linked worktree with different
+branches and a common relative filename. Record the version of Git.
+
+1. Edit and stage a file, edit it again, then add an untracked file externally.
+   Compare the UI with `git status --porcelain=v1 --untracked-files=all`.
+2. Change the local upstream or detach HEAD. Compare `git branch --show-current`
+   and, when configured, `git rev-list --left-right --count HEAD...@{upstream}`
+   (quote the last argument in PowerShell). Set a separate push URL on a
+   temporary remote. Compare fetch metadata with `git remote get-url origin`.
+3. Switch A → B → A. The pending summary is advisory. Verify independent
+   drafts and content. Rename a disposable checkout while it is closed,
+   reopen it and confirm the failure does not replace the current project.
+4. Refresh while staging, then compare the visible index to `git diff --cached`.
+   Repeat with a slow repository. The automated renderer test controls IPC
+   order explicitly. The desktop timing still needs verification.

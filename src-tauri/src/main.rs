@@ -16,8 +16,18 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[cfg(test)]
+thread_local! {
+    static GIT_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    #[cfg(test)]
+    GIT_CALLS.set(GIT_CALLS.get() + 1);
     let mut command = Command::new("git");
+    if args == ["remote", "-v"] {
+        command.env("LC_ALL", "C");
+    }
     if args.first() == Some(&"status") {
         // Background status checks should not rewrite the index.
         command.env("GIT_OPTIONAL_LOCKS", "0");
@@ -122,13 +132,72 @@ fn changes(repo: &Path) -> Result<Vec<Change>, String> {
 fn optional_git(repo: &Path, args: &[&str]) -> String {
     git(repo, args).unwrap_or_default()
 }
+// Use only fetch URLs. Unknown formats (including translated markers and
+// partial-clone annotations) fall back to Git's per-remote lookup.
+fn remote_metadata(repo: &Path) -> (Vec<String>, Vec<Value>) {
+    if let Ok(output) = git(repo, &["remote", "-v"]) {
+        let mut names = Vec::new();
+        let mut details = Vec::new();
+        let mut valid = true;
+        for line in output.lines() {
+            let Some((name, value)) = line.split_once('\t') else {
+                valid = false;
+                break;
+            };
+            if let Some(url) = value.strip_suffix(" (fetch)") {
+                if url.contains('\t') || url.contains(" [") || url.trim().is_empty() {
+                    valid = false;
+                    break;
+                }
+                if names.last().map(String::as_str) != Some(name) {
+                    names.push(name.to_string());
+                    details.push(json!({"name":name,"url":url.trim()}));
+                }
+            } else if !value.ends_with(" (push)") || names.last().map(String::as_str) != Some(name)
+            {
+                valid = false;
+                break;
+            }
+        }
+        if valid {
+            return (names, details);
+        }
+    }
+    let names: Vec<String> = optional_git(repo, &["remote"])
+        .lines()
+        .map(String::from)
+        .collect();
+    let details = names
+        .iter()
+        .filter_map(|name| {
+            let url = optional_git(repo, &["remote", "get-url", name]);
+            (!url.trim().is_empty()).then(|| json!({"name":name,"url":url.trim()}))
+        })
+        .collect();
+    (names, details)
+}
+
 fn execute(
     path: &str,
     action: &str,
     arg: Option<&str>,
     value: Option<&str>,
 ) -> Result<Value, String> {
-    let repo = root(&path)?;
+    // Ask Git for both paths together. A linked worktree has its own
+    // operation markers, which may live outside the checkout.
+    let (repo, git_dir) = if matches!(action, "open" | "status") {
+        let paths = git(
+            Path::new(path),
+            &["rev-parse", "--show-toplevel", "--absolute-git-dir"],
+        )?;
+        let mut lines = paths.lines();
+        match (lines.next(), lines.next(), lines.next()) {
+            (Some(top), Some(dir), None) => (PathBuf::from(top), Some(PathBuf::from(dir))),
+            _ => (root(path)?, None), // Embedded newline in a path.
+        }
+    } else {
+        (root(path)?, None)
+    };
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
@@ -174,10 +243,10 @@ fn execute(
             let branch = optional_git(&repo, &["branch", "--show-current"])
                 .trim()
                 .to_string();
-            let refs = optional_git(
+            let refs = git(
                 &repo,
                 &["for-each-ref", "--format=%(refname)%09%(objectname)"],
-            );
+            )?;
             // Include all log-visible refs so external commits and fetches invalidate history.
             let mut history_hasher = std::collections::hash_map::DefaultHasher::new();
             refs.hash(&mut history_hasher);
@@ -189,26 +258,19 @@ fn execute(
                 .lines()
                 .filter_map(|line| line.split_once('\t')?.0.strip_prefix("refs/heads/"))
                 .collect();
-            let remotes = optional_git(&repo, &["remote"]);
-            let remote_details: Vec<Value> = remotes
-                .lines()
-                .filter_map(|name| {
-                    let url = optional_git(&repo, &["remote", "get-url", name]);
-                    if url.trim().is_empty() {
-                        None
-                    } else {
-                        Some(json!({"name":name,"url":url.trim()}))
-                    }
-                })
-                .collect();
+            let operation = git_dir
+                .as_deref()
+                .map(history_actions::operation_at)
+                .unwrap_or_else(|| history_actions::in_progress(&repo));
+            let (remotes, remote_details) = remote_metadata(&repo);
             let upstream = optional_git(
                 &repo,
                 &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
             );
             Ok(
                 json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
-                    "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes.lines().collect::<Vec<_>>(),"remoteDetails":remote_details,
-                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"inProgress":history_actions::in_progress(&repo)}),
+                    "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes,"remoteDetails":remote_details,
+                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"inProgress":operation}),
             )
         }
         "content" => {
@@ -254,12 +316,45 @@ fn execute(
             }
             Ok(json!(true))
         }
-        "stage" => {
-            git(&repo, &["add", "--", a])?;
-            Ok(json!(true))
-        }
-        "unstage" => {
-            git(&repo, &["reset", "-q", "--", a])?;
+        "stage" | "unstage" => {
+            // A menu action can outlive its status snapshot. Don't resolve a
+            // newly conflicted file or expand a filename as a Git pattern.
+            let path = Path::new(a);
+            if a.is_empty()
+                || path
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                return Err("Invalid file path".into());
+            }
+            let entries = run(
+                &repo,
+                &["--literal-pathspecs", "ls-files", "--stage", "-z", "--", a],
+            )?;
+            for row in entries.split(|b| *b == 0).filter(|row| !row.is_empty()) {
+                let (meta, name) = std::str::from_utf8(row)
+                    .map_err(|_| "Invalid index entry")?
+                    .split_once('\t')
+                    .ok_or("Invalid index entry")?;
+                if name != a {
+                    return Err("Path now contains other files. Refresh first.".into());
+                }
+                if !meta.ends_with(" 0") {
+                    return Err("Resolve the conflict before updating this file.".into());
+                }
+            }
+            // A stale file path can have become a directory. Preserve tracked gitlinks.
+            if action == "stage"
+                && fs::symlink_metadata(repo.join(path)).is_ok_and(|m| m.is_dir())
+                && !entries.starts_with(b"160000 ")
+            {
+                return Err("Path is now a directory. Refresh first.".into());
+            }
+            if action == "stage" {
+                git(&repo, &["--literal-pathspecs", "add", "--", a])?;
+            } else {
+                git(&repo, &["--literal-pathspecs", "reset", "-q", "--", a])?;
+            }
             Ok(json!(true))
         }
         "commit" => {
@@ -493,6 +588,154 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "manual disposable status benchmark"]
+    fn benchmark_status() {
+        for (files, refs) in [(10, 2), (3000, 2000)] {
+            let f = Fixture::new();
+            for i in 0..files {
+                f.write(&format!("file-{i}.txt"), "base\n");
+            }
+            git(&f.repo, &["add", "-A"]).unwrap();
+            git(&f.repo, &["commit", "-m", "base"]).unwrap();
+            let head = git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+            // Use Git's batch interface so setup does not dominate the run.
+            let mut child = Command::new("git")
+                .arg("-C")
+                .arg(&f.repo)
+                .args(["update-ref", "--stdin"])
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap();
+            {
+                use std::io::Write;
+                let mut input = child.stdin.take().unwrap();
+                for i in 0..refs {
+                    writeln!(input, "create refs/heads/topic-{i} {}", head.trim()).unwrap();
+                }
+            }
+            assert!(child.wait().unwrap().success());
+            for name in ["origin", "other", "third"] {
+                git(&f.repo, &["remote", "add", name, "../local.git"]).unwrap();
+            }
+            f.write("new.txt", "new");
+            f.call("status", None, None).unwrap();
+            let mut times = vec![];
+            for _ in 0..20 {
+                GIT_CALLS.set(0);
+                let start = std::time::Instant::now();
+                let result = f.call("status", None, None).unwrap();
+                times.push(start.elapsed().as_micros());
+                assert_eq!(result["changes"][0]["path"], "new.txt");
+                assert_eq!(result["branches"].as_array().unwrap().len(), refs + 1);
+            }
+            times.sort();
+            println!(
+                "files={files} refs={refs} calls={} median_us={} p95_us={}",
+                GIT_CALLS.get(),
+                (times[9] + times[10]) / 2,
+                times[18]
+            );
+        }
+    }
+
+    #[test]
+    fn status_tracks_external_changes_and_batches_metadata() {
+        let f = Fixture::new();
+        let cli = |args: &[&str]| git(&f.repo, args).unwrap().trim().to_string();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        cli(&["branch", "tracking"]);
+        cli(&["branch", "--set-upstream-to=tracking"]);
+        for name in ["origin", "other", "third"] {
+            cli(&["remote", "add", name, "../a path.git"]);
+        }
+        cli(&["remote", "set-url", "--push", "origin", "../push.git"]);
+        cli(&["remote", "set-url", "--add", "origin", "../second.git"]);
+        f.write("file.txt", "index\n");
+        cli(&["add", "file.txt"]);
+        f.write("file.txt", "worktree\n");
+        f.write("new.txt", "untracked");
+        GIT_CALLS.set(0);
+        let status = f.call("status", None, None).unwrap();
+        let count = GIT_CALLS.get();
+        assert_eq!(status["branch"], cli(&["branch", "--show-current"]));
+        assert_eq!(status["aheadBehind"], "0\t0");
+        assert_eq!(status["remotes"], json!(["origin", "other", "third"]));
+        assert_eq!(
+            status["remoteDetails"][0]["url"],
+            cli(&["remote", "get-url", "origin"])
+        );
+        let porcelain = status["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| {
+                format!(
+                    "{}{} {}",
+                    c["index"].as_str().unwrap(),
+                    c["work"].as_str().unwrap(),
+                    c["path"].as_str().unwrap()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            porcelain,
+            cli(&["status", "--porcelain=v1", "--untracked-files=all"])
+        );
+        cli(&["commit", "-m", "external"]);
+        cli(&["remote", "set-url", "other", "../new.git"]);
+        cli(&["branch", "external"]);
+        let next = f.call("status", None, None).unwrap();
+        assert_eq!(next["remoteDetails"][1]["url"], "../new.git");
+        assert_eq!(
+            next["aheadBehind"],
+            cli(&["rev-list", "--left-right", "--count", "HEAD...@{upstream}"])
+        );
+        assert_ne!(next["historyKey"], status["historyKey"]);
+        assert!(next["branches"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("external")));
+        cli(&["switch", "--detach", "HEAD"]);
+        let detached = f.call("status", None, None).unwrap();
+        assert_eq!(detached["branch"], "");
+        assert_eq!(detached["aheadBehind"], "");
+        assert!(count <= 6, "status launched {count} Git commands");
+    }
+
+    #[test]
+    fn status_keeps_linked_worktrees_and_upstreams_separate() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let other = f.dir.join("other");
+        let path = other.to_str().unwrap();
+        git(&f.repo, &["worktree", "add", "-b", "topic", path]).unwrap();
+        git(&other, &["branch", "--set-upstream-to=main"]).unwrap();
+        f.write("file.txt", "external\n");
+        f.commit("ahead");
+        fs::write(other.join("new.txt"), "other").unwrap();
+        let dir = git(&other, &["rev-parse", "--absolute-git-dir"]).unwrap();
+        fs::write(
+            Path::new(dir.trim()).join("MERGE_HEAD"),
+            git(&other, &["rev-parse", "HEAD"]).unwrap(),
+        )
+        .unwrap();
+        let status = execute(path, "status", None, None).unwrap();
+        assert_eq!(status["inProgress"], "merge");
+        assert_eq!(status["branch"], "topic");
+        assert_eq!(status["aheadBehind"], "0\t1");
+        assert_eq!(status["changes"][0]["path"], "new.txt");
+        let main = f.call("status", None, None).unwrap();
+        assert_eq!(main["inProgress"], "");
+        assert_eq!(main["branch"], "main");
+        assert_eq!(main["aheadBehind"], "");
+        assert_eq!(main["changes"], json!([]));
+    }
+
+    #[test]
     fn history_key_changes_only_when_refs_change() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");
@@ -510,6 +753,60 @@ mod tests {
             f.call("status", None, None).unwrap()["historyKey"],
             detached
         );
+    }
+
+    #[test]
+    fn stale_single_file_stage_cannot_add_a_replacement_directory() {
+        let f = Fixture::new();
+        f.write("file.txt", "original\n");
+        f.commit("base");
+        fs::remove_file(f.repo.join("file.txt")).unwrap();
+        fs::create_dir(f.repo.join("file.txt")).unwrap();
+        f.write("file.txt/child", "unrelated\n");
+        assert!(f.call("stage", Some("file.txt"), None).is_err());
+        assert_eq!(git(&f.repo, &["ls-files"]).unwrap(), "file.txt\n");
+    }
+
+    #[test]
+    fn single_file_stage_and_unstage_are_literal() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("[ab].txt", "selected\n");
+        f.write("a.txt", "unrelated\n");
+        f.call("stage", Some("[ab].txt"), None).unwrap();
+        let staged = || git(&f.repo, &["diff", "--cached", "--name-only"]).unwrap();
+        assert_eq!(staged(), "[ab].txt\n");
+        git(&f.repo, &["add", "--", "a.txt"]).unwrap();
+        f.call("unstage", Some("[ab].txt"), None).unwrap();
+        assert_eq!(staged(), "a.txt\n");
+        assert_eq!(
+            fs::read_to_string(f.repo.join("[ab].txt")).unwrap(),
+            "selected\n"
+        );
+    }
+
+    #[test]
+    fn stale_single_file_actions_cannot_clear_unmerged_stages() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        f.write("file.txt", "other\n");
+        f.commit("other");
+        f.call("switch", Some("main"), None).unwrap();
+        f.write("file.txt", "ours\n");
+        f.commit("ours");
+        assert!(f.call("merge", Some("feature"), None).is_err());
+        let stages = || git(&f.repo, &["ls-files", "-u"]).unwrap();
+        let before = stages();
+        assert_eq!(before.lines().count(), 3);
+        let contents = fs::read(f.repo.join("file.txt")).unwrap();
+        for action in ["stage", "unstage", "stage_all", "unstage_all"] {
+            assert!(f.call(action, Some("file.txt"), None).is_err(), "{action}");
+            assert_eq!(stages(), before);
+            assert_eq!(fs::read(f.repo.join("file.txt")).unwrap(), contents);
+        }
     }
 
     #[test]
@@ -789,6 +1086,56 @@ mod tests {
             git(&f.repo, &["show", ":file.txt"]).unwrap(),
             "one\ntwo\nthree\nfour\n"
         );
+    }
+    #[test]
+    fn partial_staging_uses_real_hunks_for_sparse_and_dense_edits() {
+        for (size, dense) in [(50_000, false), (1_000, true)] {
+            let f = Fixture::new();
+            let base = (0..size).map(|i| format!("line {i}\n")).collect::<String>();
+            let changed = (0..size)
+                .map(|i| {
+                    if i == 10 || i == size - 10 || (dense && i % 2 == 0) {
+                        format!("edit {i}\n")
+                    } else {
+                        format!("line {i}\n")
+                    }
+                })
+                .collect::<String>();
+            f.write("file.txt", &base);
+            f.commit("base");
+            f.write("file.txt", &changed);
+            let patch = partial::diff(&f.repo, "file.txt", false).unwrap();
+            let lines: Vec<_> = patch
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| matches!(*line, "-line 10" | "+edit 10"))
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(lines.len(), 2);
+            let selection = json!({"staged":false,"expected":patch,"lines":lines});
+            partial::apply(&f.repo, "file.txt", selection.clone()).unwrap();
+            assert!(partial::apply(&f.repo, "file.txt", selection).is_err());
+            assert_eq!(
+                git(&f.repo, &["show", ":file.txt"]).unwrap(),
+                base.replace("line 10\n", "edit 10\n")
+            );
+            let reverse = partial::diff(&f.repo, "file.txt", true).unwrap();
+            let undo: Vec<_> = reverse
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| matches!(*line, "-edit 10" | "+line 10"))
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(undo.len(), 2);
+            let selection = json!({"staged":true,"expected":reverse,"lines":undo});
+            partial::apply(&f.repo, "file.txt", selection.clone()).unwrap();
+            assert!(partial::apply(&f.repo, "file.txt", selection).is_err());
+            assert_eq!(git(&f.repo, &["show", ":file.txt"]).unwrap(), base);
+            assert_eq!(
+                fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+                changed
+            );
+        }
     }
     #[test]
     fn partial_staging_handles_separate_hunks_and_missing_final_newline() {

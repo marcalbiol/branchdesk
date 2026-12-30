@@ -97,3 +97,15 @@ The top toolbar provides access to commits, branches, history, stashes and remot
 synchronization. **More** contains repository, refresh and bulk staging actions.
 The changes view suggests the next step based on conflicts and staged files.
 Remote actions run only when explicitly selected (unless automatic fetch is enabled).
+
+### Large diffs and desktop validation
+
+Large text diffs with sparse edits retain matching runs. Split and inline views
+render a scrolling window above 500 display rows. Run `node scripts/diff-bench.mjs`
+for row counts and calculation times. See [testing](docs/testing.md#desktop-smoke)
+for isolated Git fixtures, limits and the Windows WebDriver smoke test.
+
+During a repository switch the title bar can show the last known branch and
+change count for the requested worktree. The previous project stays active
+until Git confirms the new checkout. These summaries are memory-only and
+limited to eight paths. See [status benchmarks](docs/testing.md#p0-v3-status-and-worktree-checks).
