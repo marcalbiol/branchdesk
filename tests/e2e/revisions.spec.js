@@ -6,7 +6,8 @@ test("inspect a commit and compare a branch",async({page})=>{
   await expect(page.locator(".revision-inspector .panel-title")).toContainText("Commit changes");
   await expect(page.locator(".revision-diff .split-diff")).toBeVisible();
   await page.getByRole("button",{name:"Branches",exact:true}).click();
-  await page.locator(".branch-card").filter({hasText:"main"}).getByRole("button",{name:"Compare"}).click();
+  await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+  await page.getByRole("menuitem",{name:"Compare with current"}).click();
   await expect(page.getByRole("heading",{name:"Compare branches"})).toBeVisible();
   await expect(page.locator(".revision-diff .split-diff")).toBeVisible();
   await page.getByRole("button",{name:"Back to branches"}).click();

@@ -2,6 +2,8 @@
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 
+`tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout. Native tests verify remote reference listing and validated history requests for tags and remote branches.
+
 The partial staging dialog windows large patches. `tests/patch-window.test.js` checks row offsets and focus order, and `tests/e2e/partial-large.spec.js` checks bounded DOM size, keyboard navigation and hunk selection with mocked IPC.
 
 `tests/diff-fold.test.js` checks context folding and line preservation. `tests/e2e/diff-fold.spec.js` exercises folding and expansion in split and inline views.

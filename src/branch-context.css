@@ -26,7 +26,9 @@
 .branch-context button { padding: 5px 8px; min-height: 25px; gap: 9px; }
 .branch-context button:focus-visible { background: #393b48; outline-offset: -2px; }
 .branch-context .danger-action { color: #ef9aab; }
+.branch-context[data-theme=light] { background: #f5f6fa; color: #303445; border-color: #c8cbd6; }
 .branch-context[data-theme=light] .branch-context-title { color: #51368d; }
+.branch-context[data-theme=light] .branch-context-label { color: #596173; }
 .branch-context[data-theme=light] .danger-action { color: #9c304a; }
 .branch-context[data-theme=light] .branch-context-group { border-color: #d4d7e1; }
 .branch-context[data-theme=light] button:hover,

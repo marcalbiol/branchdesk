@@ -1,0 +1,72 @@
+import {test,expect} from "@playwright/test";
+
+test("compact navigation exposes optional labels and keeps branch browsing separate from checkout",async({page})=>{
+  await page.goto("/");
+  const nav=page.getByRole("navigation",{name:"Workspace navigation"});
+  await expect(nav.getByRole("button",{name:"Branches",exact:true})).toBeVisible();
+  await nav.getByRole("button",{name:"Navigation labels"}).click();
+  await expect(nav.locator(".navigation-labels")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nav.locator(".navigation-labels")).toHaveCount(0);
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  const firstLocal=browser.locator(".reference-tree-items").first().getByRole("button").first();
+  await expect(firstLocal).toHaveAccessibleName("main");
+  await expect(firstLocal.locator(".primary-branch-icon")).toBeVisible();
+  await expect(browser.getByRole("button",{name:"feature/auth-refresh",exact:true})).toContainText("Current");
+  const localGroup=browser.getByRole("button",{name:/Local branches/});
+  await localGroup.click();
+  await expect(localGroup).toHaveAttribute("aria-expanded","false");
+  await expect(browser.getByRole("button",{name:"main",exact:true})).toHaveCount(0);
+  await localGroup.click();
+  await browser.getByRole("button",{name:"Remote",exact:true}).click();
+  await browser.getByRole("button",{name:"origin/main",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Reference history"})).toContainText("Remote branch · origin/main");
+  await browser.getByRole("button",{name:"All",exact:true}).click();
+  await browser.getByLabel("Search branches or tags").fill("main");
+  await expect(browser.getByRole("button",{name:"main",exact:true})).toBeVisible();
+  await expect(browser.getByRole("button",{name:"develop",exact:true})).toHaveCount(0);
+  await browser.getByRole("button",{name:"main",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Branches"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Reference history"})).toContainText("Branch · main");
+  await expect(page.locator(".statusbar")).toContainText("feature/auth-refresh");
+  await browser.getByLabel("Search branches or tags").fill("v1");
+  await browser.getByRole("button",{name:"Tags",exact:true}).click();
+  await browser.getByRole("button",{name:"v1.0.0",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Reference history"})).toContainText("Tag · v1.0.0");
+  await browser.getByLabel("Search branches or tags").fill("absent");
+  await expect(browser.getByText("No matching references")).toBeVisible();
+});
+
+test("branch and tag selections request the corresponding history without switching",async({page})=>{
+  await page.addInitScript(()=>{
+    const state={path:"/repos/test",name:"test",branch:"topic",branches:["topic","master","main"],remotes:[],changes:[]};
+    window.refCalls=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return state.path;
+      const {action,arg,value}=args;
+      window.refCalls.push({action,arg,value});
+      if(action==="tag_list")return [{name:"v2",hash:"abc"}];
+      if(action==="remote_list")return ["origin/topic"];
+      if(action==="log"||action==="log_page")return [];
+      if(action==="branch_log"||action==="tag_log"||action==="remote_log")return [{hash:"abcdef123456",parents:"",subject:action+":"+arg,author:"Test",date:"Today"}];
+      if(action==="revision_files")return {base:"",target:arg,files:[]};
+      return state;
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  await expect(browser.locator(".reference-tree-items").first().getByRole("button").first()).toHaveAccessibleName("main");
+  await expect(browser.getByRole("button",{name:"master",exact:true}).locator(".primary-branch-icon")).toBeVisible();
+  await browser.getByRole("button",{name:"topic",exact:true}).click();
+  await expect(page.locator(".log-subject").first()).toHaveText("branch_log:topic");
+  await browser.getByRole("button",{name:"v2",exact:true}).click();
+  await expect(page.locator(".log-subject").first()).toHaveText("tag_log:v2");
+  await browser.getByRole("button",{name:"origin/topic",exact:true}).click({button:"right"});
+  await page.getByRole("menuitem",{name:"View reference history"}).click();
+  await expect(page.locator(".log-subject").first()).toHaveText("remote_log:origin/topic");
+  const calls=await page.evaluate(()=>window.refCalls);
+  expect(calls).toContainEqual({action:"tag_log",arg:"v2",value:"0"});
+  expect(calls.some(c=>c.action==="switch")).toBe(false);
+});

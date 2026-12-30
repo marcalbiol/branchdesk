@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 
 test("branch context menu supports pointer and keyboard navigation",async({page})=>{
   await page.goto("/");
-  const branch=page.locator(".branch-section").getByRole("button",{name:"main",exact:true});
+  const branch=page.locator(".branch-browser").getByRole("button",{name:"main",exact:true});
   await branch.click({button:"right"});
   const menu=page.getByRole("menu",{name:"Branch actions for main"});
   await expect(menu).toBeVisible();
@@ -17,7 +17,7 @@ test("branch context menu supports pointer and keyboard navigation",async({page}
   await menu.getByRole("menuitem",{name:"View branch history"}).click();
   await expect(page.getByRole("heading",{name:"Branch history"})).toBeVisible();
   await page.getByRole("button",{name:"Back to branches"}).click();
-  await page.locator(".branch-card").filter({hasText:"main"}).click({button:"right"});
+  await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem",{name:"Compare with current"}).click();
   await expect(page.getByRole("heading",{name:"Compare branches"})).toBeVisible();
@@ -44,7 +44,7 @@ test("branch dialogs target the selected branch and retain errors",async({page})
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.locator(".repo-picker")).toContainText("test");
-  const topic=page.locator(".branch-section").getByRole("button",{name:"topic",exact:true});
+  const topic=page.locator(".branch-browser").getByRole("button",{name:"topic",exact:true});
   await topic.click({button:"right"});
   let menu=page.getByRole("menu",{name:"Branch actions for topic"});
   await expect(menu.getByRole("menuitem",{name:/Publish/})).toBeEnabled();

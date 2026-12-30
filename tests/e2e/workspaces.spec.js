@@ -154,7 +154,7 @@ test("disconnect projects without deleting repositories and restore their regist
   await expect(page.locator(".repo-picker")).toContainText(/Example|Branch desk/);
   await expect(page.locator(".project-section")).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/beta");
-  expect(await page.evaluate(()=>window.gitActions.every(a=>["open","log","content"].includes(a)))).toBe(true);
+  expect(await page.evaluate(()=>window.gitActions.every(a=>["open","log","content","tag_list","remote_list"].includes(a)))).toBe(true);
   await connect();
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();

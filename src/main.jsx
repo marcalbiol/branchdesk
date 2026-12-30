@@ -19,6 +19,8 @@ import OperationLogs from "./OperationLogs";
 import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
 import BranchHistory from "./BranchHistory";
+import BranchSidebar from "./BranchSidebar";
+import WorkspaceNavigation from "./WorkspaceNavigation";
 import {FileText} from "lucide-react";
 import {demoPatch,demoApply} from "./partial";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
@@ -28,6 +30,7 @@ import "./scrollbars.css";
 import "./diff-fold.css";
 import "./history-list.css";
 import "./branch-context.css";
+import "./branch-browser.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
@@ -160,6 +163,11 @@ function App() {
   const [compareTarget,setCompareTarget]=useState("");
   const [branchMenu,setBranchMenu]=useState(null),[branchDialog,setBranchDialog]=useState(null);
   const [branchHistory,setBranchHistory]=useState("");
+  const [reference,setReference]=useState(null);
+  const selectedReference=reference&&(reference.kind!=="branch"||repo.branches.includes(reference.name))?reference:
+    (repo.branch||repo.branches[0])?{name:repo.branch||repo.branches[0],kind:"branch"}:null;
+  useEffect(()=>{setReference(null);},[repo.path,repo.demo]);
+  function selectReference(name,kind){setReference({name,kind});setPage("branches");}
   const branchTrigger=useRef(null);
   const [partial,setPartial]=useState(null);
   const [demoIndex,setDemoIndex]=useState({});
@@ -465,26 +473,27 @@ function App() {
     }catch(e){flash(String(e));}finally{setBusy(false);}
   }
   function toggleMenu(n){setMenu(m=>m===n?"":n)}
-  function openBranchMenu(e,branch,keyboard=false) {
+  function openBranchMenu(e,branch,keyboard=false,kind="branch") {
     e.preventDefault();e.stopPropagation();
     const el=e.currentTarget,rect=el.getBoundingClientRect();
     branchTrigger.current=el;
-    setMenu("");setBranchMenu({branch,x:keyboard?rect.left+12:e.clientX,y:keyboard?rect.bottom:e.clientY});
+    setMenu("");setBranchMenu({branch,kind,x:keyboard?rect.left+12:e.clientX,y:keyboard?rect.bottom:e.clientY});
   }
-  function branchKeys(e,branch) {
-    if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))openBranchMenu(e,branch,true);
+  function branchKeys(e,branch,kind="branch") {
+    if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))openBranchMenu(e,branch,true,kind);
   }
   function closeBranchMenu(restore=false) {
     setBranchMenu(null);
     if(restore)branchTrigger.current?.focus();
   }
-  function branchAction(id,branch,info) {
+  function branchAction(id,branch,info,kind="branch") {
     closeBranchMenu();
-    if(id==="history"){setBranchHistory(branch);setPage("branchHistory");}
+    if(id==="history"&&kind!=="branch"){selectReference(branch,kind);}
+    else if(id==="history"){setReference({name:branch,kind:"branch"});setBranchHistory(branch);setPage("branchHistory");}
     else if(id==="compare"){setCompareTarget(branch);setPage("compare");}
     else if(id==="copy"){
       if(!navigator.clipboard){flash("Clipboard is unavailable.");return;}
-      navigator.clipboard.writeText(branch).then(()=>flash("Branch name copied")).catch(e=>flash(String(e)));
+      navigator.clipboard.writeText(branch).then(()=>flash("Reference name copied")).catch(e=>flash(String(e)));
     }
     else if(id==="checkout"){operation("switch",branch).then(()=>setPage("changes"));}
     else if(id==="merge")setPendingMerge(branch);
@@ -574,19 +583,11 @@ function App() {
               disabled={busy||!!opening} onClick={()=>setProjectToRemove(p)}><X size={14}/></button>
           </div>)}
         </div>}
-        <div className="side-section"><div className="section-label">NAVIGATION</div>
-          <button className={"nav-item "+(page==="changes"?"current":"")} onClick={()=>setPage("changes")}><Layers3 size={17}/> <span>Local changes</span><em>{repo.changes.length}</em></button>
-          <button className={"nav-item "+(page==="history"?"current":"")} onClick={()=>setPage("history")}><History size={17}/> <span>Git log</span></button>
-          <button className={"nav-item "+(page==="branches"?"current":"")} onClick={()=>setPage("branches")}><GitBranch size={17}/> <span>Branches</span></button>
-          <button className={"nav-item "+(page==="stashes"?"current":"")} onClick={()=>setPage("stashes")}><Layers3 size={17}/> <span>Stashes</span></button>
-          <button className={"nav-item "+(page==="tools"?"current":"")} onClick={()=>setPage("tools")}><GitFork size={17}/> <span>Repository tools</span></button>
-          <button className={"nav-item "+(page==="operationLogs"?"current":"")} onClick={()=>setPage("operationLogs")}><FileText size={17}/> <span>Operation logs</span></button>
-        </div>
-        <div className="side-section branch-section"><div className="section-label">LOCAL BRANCHES <button className="icon-btn" title="Create branch" onClick={()=>{setPage("branches");setMenu("newbranch")}}><Plus size={15}/></button></div>
-          {repo.branches.map(b=><button key={b} className={"branch-item "+(b===repo.branch?"active-branch":"")}
-            aria-haspopup="menu" onContextMenu={e=>openBranchMenu(e,b)} onKeyDown={e=>branchKeys(e,b)}
-            onClick={()=>{setPage("branches");}}><GitBranch size={15}/><span>{b}</span>{b===repo.branch&&<span className="branch-indicator"/>}</button>)}
-        </div>
+        <WorkspaceNavigation page={page} onNavigate={workspaceAction}/>
+        <BranchSidebar repo={repo} selection={selectedReference} onSelect={selectReference}
+          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{
+            setPage("branches");requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
+          }}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
       {collapsed&&<button className="expand-side icon-btn" onClick={()=>setCollapsed(false)}><Menu size={18}/></button>}
@@ -640,15 +641,18 @@ function App() {
         page==="compare"?<section className="full-page"><p className="revision-context">{repo.branch} → {compareTarget}</p>
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
           <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
-        <section className="full-page">
-          <button className="secondary back-branches" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}>Interactive rebase</button>
-          <form className="branch-form" onSubmit={e=>{e.preventDefault();const n=new FormData(e.currentTarget).get("branch");if(n)operation("branch",n);e.currentTarget.reset();}}>
-            <input id="new-branch-name" name="branch" placeholder="New branch name" required/><button className="primary"><Plus size={15}/> Create branch</button></form>
-          {repo.branches.map(b=><div className="branch-card" key={b} tabIndex={0} aria-label={"Branch "+b}
-            onContextMenu={e=>openBranchMenu(e,b)} onKeyDown={e=>branchKeys(e,b)}>
-            <GitBranch size={17}/><b>{b}</b>{b===repo.branch?<span className="stat">Current</span>:<div className="branch-actions"><button className="secondary" onClick={()=>{setCompareTarget(b);setPage("compare");}}>Compare</button><button className="secondary" onClick={()=>setPendingMerge(b)}><GitMerge size={14}/> Merge into current</button><button className="secondary" onClick={()=>operation("switch",b)}>Checkout</button></div>}
-            <button className="icon-btn branch-more" title={"Actions for "+b} aria-haspopup="menu"
-              onClick={e=>openBranchMenu(e,b,true)}>⋯</button></div>)}
+        <section className="branch-workspace">
+          <div className="branch-workspace-tools">
+            <form className="branch-form" onSubmit={e=>{e.preventDefault();const n=new FormData(e.currentTarget).get("branch");if(n)operation("branch",n).then(()=>setReference({name:n,kind:"branch"}));e.currentTarget.reset();}}>
+              <input id="new-branch-name" name="branch" placeholder="New branch name" required/><button className="primary" disabled={busy||!!repo.inProgress}><Plus size={15}/> Create branch</button>
+            </form>
+            <button className="secondary" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}>Interactive rebase</button>
+          </div>
+          {selectedReference?<BranchHistory key={repo.path+":"+selectedReference.kind+":"+selectedReference.name}
+            repo={repo} branch={selectedReference.name} kind={selectedReference.kind}
+            renderLog={(entries,selected,onSelect)=><LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>}
+            renderDiff={c=><DiffView content={c} mode="split"/>} onAction={confirmHistory}/>:
+            <p className="branch-empty">No local branches</p>}
         </section>}
         {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}/></Suspense>}
       </main>
@@ -662,7 +666,7 @@ function App() {
         <button className="primary" disabled={busy||!!opening} onClick={()=>disconnectProject(projectToRemove)}>Remove project</button></div>
     </section></div>}
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
-    {branchMenu&&<BranchContextMenu key={repo.path+":"+branchMenu.branch} menu={branchMenu} repo={repo} busy={busy}
+    {branchMenu&&<BranchContextMenu key={repo.path+":"+branchMenu.kind+":"+branchMenu.branch} menu={branchMenu} repo={repo} busy={busy}
       theme={settings.theme} onClose={closeBranchMenu} onAction={branchAction}/>}
     {branchDialog&&<BranchActionDialog key={branchDialog.id+":"+branchDialog.branch} action={branchDialog.id}
       branch={branchDialog.branch} info={branchDialog.info} repo={repo} onClose={()=>setBranchDialog(null)}
