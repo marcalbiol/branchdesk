@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-The user supplied nine WebStorm screenshots covering the Git toolbar, tool-window rail, branch creation, layout arrangement, branch browsing, terminal tabs, file icons, commit search/filtering, and commit context actions. WebStorm was not installed or running in the available desktop inventory on 2026-12-30, so this pass uses those screenshots and JetBrains' current public help pages. A live interaction pass remains open for when WebStorm is available.
+The user supplied WebStorm screenshots covering the Git toolbar, tool-window rail, branch creation, layout arrangement, branch browsing, terminal tabs, file icons, commit search/filtering, and commit context actions. The practical review also used WebStorm 2026.3.2 for Windows in dark mode with Branchdesk on main. The active branch and working tree were left intact.
 
 ## Observed workflows
 
@@ -26,6 +26,16 @@ The user supplied nine WebStorm screenshots covering the Git toolbar, tool-windo
 - [Arrange tool windows](https://www.jetbrains.com/help/webstorm/manipulating-the-tool-windows.html) documents docking, moving, splitting and retaining a custom layout.
 - The [New UI guide](https://www.jetbrains.com/help/webstorm/new-ui.html) describes tool-window icons, toolbar customization and saved layouts.
 
-## Follow-up for a live WebStorm session
+## Practical review and priorities
 
-When available, inspect the installed version and theme, then verify the exact toolbar and context-menu actions against a disposable repository. Record keyboard navigation, disabled states, confirmation behavior, branch/path filters, multi-root behavior, and whether tabs/layout preferences persist after restart. Avoid copying code, artwork or branding. Use the interaction patterns as a usability reference.
+| Reproduction in WebStorm | Finding and follow-up |
+| --- | --- |
+| In Git Log, choose Paths → Select in Tree, select `docs`, then Branch → HEAD. Remove the path. | The branch remains active. Prioritize combined paginated filters and independent clearing in MAR-70. |
+| With both filters active, open a new log tab using + and clear the path in the copy. | The original query remains intact. Independent saved queries are tracked in MAR-76. |
+| Select two commits with Shift+Down, then choose Compare Versions and open a file. | The diff keeps the history visible. MAR-74 tracks the comparison workflow. |
+| Enable Graph Options → First Parent on a HEAD-filtered tab. | The graph shows the integration sequence. MAR-75 tracks this lower-cost review aid. |
+| Right-click a merge, navigate to a parent, then open and cancel Reset. | Parent selection identifies both revisions. Reset names the branch, revision and effects. Prioritize explicit confirmation and parent navigation in MAR-71. |
+| Open the branch selector and Create Branch; inspect the project tree. | Upstream actions, checkout choice and file-type icons inform MAR-63, MAR-65 and MAR-69. |
+| Open Project tool-window options and Window → Layouts. Open two terminal tabs, hide the panel with − and reopen it. | Move/resize controls and named layouts inform MAR-66 and MAR-77. Both terminal tabs survive hiding, as in MAR-68. |
+
+The highest priority is read-only review and safe, explicit Git actions. Named layouts and saved queries are lower priority because they complement existing navigation. The review did not test persistence after restarting WebStorm or save a new layout profile. These remain possible follow-up checks. The notes in Linear MAR-72 contain the original observations.
