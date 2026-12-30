@@ -1,5 +1,25 @@
 import {test,expect} from "@playwright/test";
 
+test("recent branches track checkout, not history selection, and can be hidden",async({page})=>{
+  await page.goto("/");
+  const browser=page.getByRole("region",{name:"Branches and tags"});
+  const group=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Recent branches/})});
+  await expect(group.getByRole("button",{name:"Recent branch feature/auth-refresh"})).toBeVisible();
+  await browser.getByRole("button",{name:"develop",exact:true}).click();
+  await expect(group.getByRole("button",{name:"Recent branch develop"})).toHaveCount(0);
+  await browser.getByRole("button",{name:"main",exact:true}).click({button:"right"});
+  await page.getByRole("menuitem",{name:"Checkout",exact:true}).click();
+  await expect(group.getByRole("button").nth(1)).toHaveAccessibleName("Recent branch main");
+  await expect(group.getByRole("button",{name:"Recent branch feature/auth-refresh"})).toBeVisible();
+  await group.getByRole("button",{name:/^Recent branches/}).click();
+  await expect(group.getByRole("button",{name:"Recent branch main"})).toHaveCount(0);
+  const toggle=browser.getByRole("button",{name:"Show recent branches"});
+  await toggle.click();
+  await expect(group).toHaveCount(0);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed","false");
+});
+
 test("directory grouping can be folded, searched and switched to a flat list",async({page})=>{
   await page.goto("/");
   const browser=page.getByRole("region",{name:"Branches and tags"});
@@ -53,7 +73,8 @@ test("compact navigation exposes optional labels and keeps branch browsing separ
   await page.keyboard.press("Escape");
   await expect(nav.locator(".navigation-labels")).toHaveCount(0);
   const browser=page.getByRole("region",{name:"Branches and tags"});
-  const firstLocal=browser.locator(".reference-tree-items").first().getByRole("button").first();
+  const firstLocal=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})})
+    .locator(".reference-tree-items").getByRole("button").first();
   await expect(firstLocal).toHaveAccessibleName("main");
   await expect(firstLocal.locator(".primary-branch-icon")).toBeVisible();
   await expect(browser.getByRole("button",{name:"feature/auth-refresh",exact:true})).toContainText("Current");
@@ -101,7 +122,8 @@ test("branch and tag selections request the corresponding history without switch
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
-  await expect(browser.locator(".reference-tree-items").first().getByRole("button").first()).toHaveAccessibleName("main");
+  await expect(browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})})
+    .locator(".reference-tree-items").getByRole("button").first()).toHaveAccessibleName("main");
   await expect(browser.getByRole("button",{name:"master",exact:true}).locator(".primary-branch-icon")).toBeVisible();
   await browser.getByRole("button",{name:"topic",exact:true}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("branch_log:topic");
