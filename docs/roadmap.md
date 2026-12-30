@@ -43,6 +43,8 @@ The integrated terminal is available on demand. See [the daily TODO](todo-2026-1
 
 The longer-term goal is a single workspace for repositories hosted on GitHub, Bitbucket and Gitea. Project-specific execution environments are optional and follow the core review workflow.
 
+See the [WebStorm workflow audit](webstorm-workflow-audit.md) for screenshot-based observations, current documentation references, implemented increments and items to verify in a live session.
+
 - Add provider adapters for repository discovery, pull requests and reviews. Support self-hosted endpoints and explicit account selection.
 - Add per-project run configurations for build, test, install and start commands, working directories and environment selection.
 - Store secrets in the operating system credential store. Keep secrets out of logs and shared project configuration.
