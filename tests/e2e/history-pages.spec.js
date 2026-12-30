@@ -60,7 +60,7 @@ test("an old history page cannot append after references refresh",async({page})=
   await expect(page.locator(".history-virtual")).not.toContainText("Stale page");
 });
 
-test("commit history filters loaded commits by text, author and date",async({page})=>{
+test("commit history combines server filters and clears them independently",async({page})=>{
   await page.addInitScript(()=>{
     const path="/tmp/history-filters";
     localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[],activeGroup:"",activePath:path}));
@@ -72,6 +72,11 @@ test("commit history filters loaded commits by text, author and date",async({pag
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd!=="git_request")throw Error(cmd);
       if(args.action==="log")return commits;
+      if(args.action==="history_search"){
+        const f=JSON.parse(args.arg);window.lastHistoryFilter=f;
+        return commits.filter(c=>(!f.text||c.subject.toLowerCase().includes(f.text.toLowerCase()))&&
+          (!f.author||c.author.includes(f.author))&&(f.age==="all"||Date.parse(c.date)>Date.now()-7*86400000));
+      }
       if(args.action==="revision_files")return {base:"",target:args.arg,files:[]};
       return {path,name:"history",branch:"main",branches:["main"],remotes:[],remoteDetails:[],changes:[]};
     }};
@@ -80,13 +85,18 @@ test("commit history filters loaded commits by text, author and date",async({pag
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const list=page.locator(".history-virtual");
   await expect(list.locator(".log-row")).toHaveCount(3);
-  await page.getByLabel("Filter commits by author").selectOption("Ana");
+  await page.getByLabel("Filter commits by author").fill("Ana");
   await expect(list.locator(".log-row")).toHaveCount(2);
-  await page.getByLabel("Search loaded commits").fill("refresh");
+  await page.getByLabel("Search commit history").fill("refresh");
   await expect(list.locator(".log-row")).toHaveCount(1);
   await expect(list).toContainText("Refresh authentication");
-  await page.getByLabel("Search loaded commits").fill("");
-  await page.getByLabel("Filter commits by author").selectOption("");
+  await page.getByLabel("Filter commits by branch").selectOption("HEAD");
+  await page.getByLabel("Filter commits by path").fill("docs");
+  await expect.poll(()=>page.evaluate(()=>window.lastHistoryFilter)).toMatchObject({reference:"HEAD",path:"docs",text:"refresh",author:"Ana"});
+  await page.getByRole("button",{name:"Remove Path filter"}).click();
+  await expect(page.getByLabel("Filter commits by branch")).toHaveValue("HEAD");
+  await page.getByRole("button",{name:"Clear filters"}).click();
+  await expect(page.getByLabel("Filter commits by branch")).toHaveValue("");
   await page.getByLabel("Filter commits by date").selectOption("7d");
   await expect(list.locator(".log-row")).toHaveCount(2);
 });

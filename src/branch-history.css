@@ -45,6 +45,12 @@
 .history-filter-select { flex:0 1 auto; }
 .history-filter-select select { min-width:60px; max-width:120px; padding:0; border:0; outline:0; color:inherit; background:transparent; font:inherit; }
 .history-filter-clear { flex:0 0 auto; color:var(--muted); }
+.history-active-filters {display:flex;flex-wrap:wrap;gap:5px;width:100%}
+.history-active-filters button {border:1px solid var(--border);border-radius:5px;padding:3px 6px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.history-active-filters button:hover {color:var(--text);background:var(--accent-bg)}
+.log-ref-badges {display:flex;gap:3px;overflow:hidden;flex:0 1 auto}
+.log-ref-badges span {display:flex;align-items:center;gap:3px;white-space:nowrap;border:1px solid var(--border);border-radius:4px;padding:1px 4px;color:var(--muted);font-size:10px}
+.log-ref-badges .current {color:var(--accent);border-color:var(--accent)}
 .history-context-dismiss { position:fixed; inset:0; z-index:1390; width:100vw; height:100vh; padding:0!important; border:0!important; background:transparent!important; }
 .history-context-menu { position:fixed; z-index:1400; display:grid; min-width:190px; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--surface); box-shadow:0 12px 30px #0006; }
 .history-context-menu button { padding:7px 10px; text-align:left; color:inherit; background:transparent; }

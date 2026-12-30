@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useState,useRef,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
-import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen } from "lucide-react";
+import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
@@ -889,13 +889,13 @@ function App() {
   </div>;
 }
 function renderHistoryLog(entries,selected,onSelect,onContextMenu){
-  return <LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>;
+  return <LogTable log={entries} selected={selected} onSelect={onSelect} onContextMenu={onContextMenu} virtual/>;
 }
 function renderHistoryDiff(content){
   return <DiffView content={content} mode="split"/>;
 }
 
-function LogTable({log,selected,onSelect,virtual=false}) {
+function LogTable({log,selected,onSelect,onContextMenu,virtual=false}) {
   const graph=useMemo(()=>layoutGraph(log),[log]);
   const colors=["#ad91ff","#58bdb1","#df9c6a","#7baef4","#e78ba9"];
   const viewport=useRef(null),pendingFocus=useRef(null);
@@ -949,7 +949,13 @@ function LogTable({log,selected,onSelect,virtual=false}) {
           {g.edges.map((e,k)=><path key={k} d={`M${12+e.from*13} 0 C${12+e.from*13} 14 ${12+e.to*13} 14 ${12+e.to*13} 28`} fill="none" stroke={colors[e.color%colors.length]} strokeWidth="2"/>)}
           <circle cx={12+g.lane*13} cy="14" r="4.5" fill={colors[g.lane%colors.length]} stroke="#25232e" strokeWidth="2"/>
         </svg></span>
-        <span className="log-subject">{c.subject}</span><span className="log-author">{c.author}</span><span className="log-date" title={c.date}>{formatCommitDate(c.date)}</span><code>{c.hash.slice(0,7)}</code>
+        <span className="log-subject">{c.subject}</span>
+        <span className="log-ref-badges">{(c.refs||"").split(", ").filter(Boolean).map(ref=>{
+          const current=ref.startsWith("HEAD"),tag=ref.includes("refs/tags/"),remote=ref.includes("refs/remotes/");
+          const Icon=current?House:tag?Tag:remote?Cloud:GitBranch;
+          const label=ref.replace("HEAD -> ","").replace("tag: ","").replace(/^refs\/(heads|remotes|tags)\//,"");
+          return <span key={ref} title={ref} className={current?"current":""}><Icon size={12}/>{label}</span>;
+        })}</span><span className="log-author">{c.author}</span><span className="log-date" title={c.date}>{formatCommitDate(c.date)}</span><code>{c.hash.slice(0,7)}</code>
       </button>;
     });
   const list=<div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")} aria-label="Commit history">

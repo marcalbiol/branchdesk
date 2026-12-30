@@ -26,6 +26,7 @@ export default function BranchHistory({repo,branch,kind="branch",renderLog,rende
   }
   const kindLabel=kind==="tag"?"Tag":kind==="remote"?"Remote branch":"Branch";
   return <CommitHistoryLayout repo={repo} title={kindLabel+" · "+branch} entries={entries} selected={selected}
+    initialReference={(kind==="tag"?"refs/tags/":kind==="remote"?"refs/remotes/":"refs/heads/")+branch}
     onSelect={setSelected} renderLog={renderLog} renderDiff={renderDiff} onAction={onAction}
     onBack={onBack} onShowAll={onShowAll} more={more} busy={busy} error={error} onLoadMore={loadMore}/>;
 }
