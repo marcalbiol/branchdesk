@@ -24,10 +24,22 @@ thread_local! {
     static GIT_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+// GUI applications must not open a console window for each Git command.
+fn background_command(program: &str) -> Command {
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     #[cfg(test)]
     GIT_CALLS.set(GIT_CALLS.get() + 1);
-    let mut command = Command::new("git");
+    let mut command = background_command("git");
     if args == ["remote", "-v"] {
         command.env("LC_ALL", "C");
     }
@@ -487,7 +499,7 @@ fn clone_into(url: &str, parent: &Path, name: &str) -> Result<PathBuf, String> {
         Err(e) => return Err(format!("Cannot inspect destination: {e}")),
     }
     // Git creates the destination directory itself.
-    let output = Command::new("git")
+    let output = background_command("git")
         .arg("clone")
         .arg("--")
         .arg(url)
@@ -567,6 +579,30 @@ mod tests {
     };
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_background_process_has_no_console() {
+        if std::env::var_os("BRANCHDESK_CONSOLE_TEST_CHILD").is_some() {
+            #[link(name = "kernel32")]
+            extern "system" {
+                fn GetConsoleWindow() -> *mut std::ffi::c_void;
+            }
+            assert!(unsafe { GetConsoleWindow() }.is_null());
+            return;
+        }
+        let exe = std::env::current_exe().unwrap();
+        let output = background_command(exe.to_str().unwrap())
+            .args([
+                "--exact",
+                "tests::windows_background_process_has_no_console",
+            ])
+            .env("BRANCHDESK_CONSOLE_TEST_CHILD", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output);
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+    }
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
@@ -657,7 +693,7 @@ mod tests {
             git(&f.repo, &["commit", "-m", "base"]).unwrap();
             let head = git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
             // Use Git's batch interface so setup does not dominate the run.
-            let mut child = Command::new("git")
+            let mut child = background_command("git")
                 .arg("-C")
                 .arg(&f.repo)
                 .args(["update-ref", "--stdin"])

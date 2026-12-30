@@ -1,9 +1,9 @@
-use super::{git, history_actions, revisions};
+use super::{background_command, git, history_actions, revisions};
 use serde_json::{json, Value};
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
 };
 
 fn state_dir(repo: &Path) -> Result<PathBuf, String> {
@@ -106,7 +106,7 @@ pub fn editor(args: &[String]) -> Result<(), String> {
 }
 
 fn run_git(repo: &Path, args: &[&str], state: &Path, editor: &str) -> Result<(), String> {
-    let out = Command::new("git")
+    let out = background_command("git")
         .arg("-C")
         .arg(repo)
         .args(args)
