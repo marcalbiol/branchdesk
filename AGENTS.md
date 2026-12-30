@@ -21,10 +21,10 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - After every application change, review the affected flow in the app and run the relevant Playwright or end-to-end tests before marking it complete. For visual changes, inspect the rendered result in the affected theme and window size. Use Tauri desktop validation when the behavior depends on the native WebView or IPC. Record the results and any environment blockers or unverified behavior.
 - Follow the `validate-app` skill for application changes. When subagents are available, delegate the independent review to `ui-validator` and wait for its results before completion. Run `pnpm validate:app`, inspect the affected views, then record the actual review with `pnpm validate:review`. If validation is blocked, report the limitation.
 - For each feature in `docs/roadmap.md`, implement a small increment and add automated tests. Run the relevant tests and the build. Investigate failures, fix the cause and rerun until they pass before committing. Report any environment blocker and leave unverified work explicitly marked.
-- Keep commits focused and push only when the user has authorized publishing. Test history-rewriting operations against disposable repositories, including interrupted operations and recovery.
+- Keep commits focused. Push verified task merges to `origin/main` as described below. Test history-rewriting operations against disposable repositories, including interrupted operations and recovery.
 - Keep lockfiles synchronized. Do not commit generated build outputs, local logs or credentials.
 - Update README and the test strategy when capabilities change.
-- Do not publish, push or create releases unless explicitly requested.
+- Do not create releases or publish to other destinations unless explicitly requested.
 
 ## Linear project tracking
 
@@ -35,9 +35,10 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - Keep issue status and descriptions current as work starts, is blocked or finishes. Record relevant validation results and remaining work; review the backlog against the roadmap and TODOs regularly.
 - If Linear is unavailable, state the blocker and keep pending work documented locally for later synchronization.
 
-## Task branches and local merges
+## Task branches, merges and pushes
 
 - Treat each Linear task as a separate unit of work. Create a dedicated Git branch for it, using the issue identifier in the branch name. Keep unrelated changes and other people's work intact.
 - Implement and commit only that task's changes on its branch. Run the relevant tests and build, follow `validate-app` for application changes, and record the actual validation results in Linear.
-- Every time a task is completed and its tests pass, merge its branch into local `main`. Verify the merged result before closing the Linear issue as Done. Repeat this for every task, including follow-up fixes. Leave blocked or unverified tasks open with the reason recorded.
-- Do not merge unrelated or unverified changes. If the integration working tree has existing changes, preserve them and use a separate worktree or resolve the integration safely. Do not push or publish without explicit authorization.
+- Every time a task is completed and its tests pass, merge its branch into local `main`, verify the merged result, then push `main` to `origin`. Close the Linear issue as Done after the push succeeds. Repeat for every task, including follow-up fixes. This authorizes pushing verified task merges to `origin/main`.
+- Leave blocked or unverified tasks open with the reason recorded. Do not merge unrelated or unverified changes. If the integration working tree has existing changes, preserve them and use a separate worktree or resolve the integration safely.
+- Check the remote state before pushing. If the push is rejected or `main` contains unrelated unpublished changes, preserve the work and report the blocker. Never force-push without explicit authorization.
