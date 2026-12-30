@@ -27,6 +27,8 @@ import ProjectNavbar from "./ProjectNavbar";
 import PanelWindow from "./PanelWindow";
 import ProjectFiles from "./ProjectFiles";
 import ReviewScroll from "./ReviewScroll";
+import ReviewSteps from "./ReviewSteps";
+import {changeStarts,reviewShortcuts} from "./reviewNavigation";
 import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
 import WorkspaceHome from "./WorkspaceHome";
@@ -69,8 +71,40 @@ function DiffView({content,mode}) {
       ...(r.right!==undefined?[{right:r.right,rn:r.rn}]:[])
     ]),[shown,mode]);
   const root=useRef(null);
+  const [changeIndex,setChangeIndex]=useState(-1),moving=useRef(false);
+  const changes=useMemo(()=>changeStarts(display),[display]);
   const [windowRows,setWindowRows]=useState([0,100]);
   const large=display.length>500;
+  React.useLayoutEffect(()=>{setChangeIndex(-1);},[content,mode,folded,expanded]);
+  function changeTop(index) {
+    const node=root.current,viewport=node?.parentElement;
+    if(!node||!viewport)return 0;
+    const offset=node.getBoundingClientRect().top-viewport.getBoundingClientRect().top+viewport.scrollTop;
+    const row=changes[index];
+    if(large)return offset+row*21;
+    const child=node.children[row];
+    return child?child.getBoundingClientRect().top-viewport.getBoundingClientRect().top+viewport.scrollTop:offset;
+  }
+  function goToChange(index) {
+    const viewport=root.current?.parentElement;
+    if(!viewport)return;
+    moving.current=true;setChangeIndex(index);
+    viewport.scrollTop=Math.max(0,changeTop(index)-32);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{moving.current=false;}));
+  }
+  React.useEffect(()=>{
+    const viewport=root.current?.parentElement;
+    if(!viewport)return;
+    const onScroll=()=>{
+      if(moving.current)return;
+      const top=viewport.scrollTop+40;
+      let low=0,high=changes.length;
+      while(low<high){const mid=(low+high)>>>1;if(changeTop(mid)<=top)low=mid+1;else high=mid;}
+      setChangeIndex(low-1);
+    };
+    viewport.addEventListener("scroll",onScroll);
+    return()=>viewport.removeEventListener("scroll",onScroll);
+  },[changes,large]);
   React.useLayoutEffect(()=>{
     if(root.current?.parentElement)root.current.parentElement.scrollTop=0;
   },[content,mode,folded]);
@@ -102,9 +136,10 @@ function DiffView({content,mode}) {
     {rows.at(-1)!==omitted&&<div>Matching suffix: {rows.length-rows.indexOf(omitted)-1} lines</div>}
   </div>;
   if(!rows.length) return <div className="empty-diff">No text changes to display.</div>;
-  const controls=canFold&&<div className="diff-fold-controls"><button aria-pressed={folded} onClick={()=>{
+  const controls=<><ReviewSteps label="Change" index={changeIndex} count={changes.length} onStep={goToChange} shortcut={reviewShortcuts.change}/>
+    {canFold&&<div className="diff-fold-controls"><button aria-pressed={folded} onClick={()=>{
     setFolded(value=>!value);setExpanded(new Set());
-  }}>Fold unchanged</button></div>;
+  }}>Fold unchanged</button></div>}</>;
   const foldRow=r=><button className="diff-fold-row" key={"fold"+r.foldKey} onClick={()=>setExpanded(old=>new Set([...old,r.foldKey]))}>
     Show {r.count} unchanged lines</button>;
   if(mode==="inline") return <>{controls}<div className="unified" ref={root} style={style}>{visible.flatMap((r,index)=>{
@@ -208,7 +243,8 @@ function App() {
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
   const selectedChange=repo.changes.find(c=>c.path===selected);
   const [folderClosed,setFolderClosed]=useState({});
-  const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed});
+  const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed,
+    historyHash:log[historySelected]?.hash||"",compareTarget});
   latest.current={repo,selected,scope,workspace,context,refreshAfterWrite,session};
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
@@ -226,19 +262,26 @@ function App() {
     const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
     const timer=setTimeout(()=>writeStored("branchdesk.workspace",saved),250);
     return()=>clearTimeout(timer);
-  },[workspace,repo.path,repo.demo,selected,scope,page,mode,message,logOpen,folderClosed]);
+  },[workspace,repo.path,repo.demo,selected,scope,page,mode,message,logOpen,folderClosed,historySelected,log,compareTarget]);
   useEffect(()=>{
     if(isDesktop()&&settings.restoreWorkspace&&workspace.activePath)
       openRepo(workspace.activePath,workspace.activeGroup);
   },[]);
   function flash(s){setNotice(s); }
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),4500);return()=>clearTimeout(t)},[notice]);
-  async function readHistory(path,owner) {
+  async function readHistory(path,owner,restoreHash="") {
     const sequence=++historySequence.current;
     historyPageTask.current=null;historyOffset.current=null;setHistoryLoading(false);setHistoryMore(false);
-    const history=await request(path,"log").catch(()=>[]);
+    let history=await request(path,"log").catch(()=>[]);
+    let lastPageSize=history.length;
+    while(restoreHash&&!history.some(c=>c.hash===restoreHash)&&lastPageSize===100&&
+      activeSession.current===owner&&historySequence.current===sequence){
+      const page=await request(path,"log_page",String(history.length)).catch(()=>[]);
+      lastPageSize=page.length;history=[...history,...page];
+    }
     if(activeSession.current===owner&&historySequence.current===sequence){
-      historyOffset.current=history.length;setHistoryMore(history.length===100);setLog(history);
+      historyOffset.current=history.length;setHistoryMore(lastPageSize===100);setLog(history);
+      if(restoreHash){const index=history.findIndex(c=>c.hash===restoreHash);if(index>=0)setHistorySelected(index);}
     }
   }
   async function loadHistoryPage() {
@@ -330,7 +373,7 @@ function App() {
       activeSession.current=sequence;
       openTask.current=null;
       rememberSummary(summaries.current,state);
-      setHistorySelected(0);setCompareTarget("");setHistoryAction(null);setRebaseOpen(false);
+      setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
       const visible=state.changes.filter(c=>inScope(c,ctx.scope));
@@ -340,7 +383,7 @@ function App() {
       setMessage(ctx.message||"");setLogOpen(ctx.logOpen??true);setFolderClosed(ctx.folderClosed||{});
       const next=[state.path,...repos.filter(p=>p!==state.path)];setRepos(next);localStorage.setItem("branchdesk.repos",JSON.stringify(next));
       flash("Repository opened");
-      await readHistory(state.path,sequence);
+      await readHistory(state.path,sequence,ctx.page==="history"?ctx.historyHash:"");
     } catch(e){
       if(sequence===openSequence.current){
         summaries.current.delete(path);
@@ -540,6 +583,8 @@ function App() {
       const dir=folderName(c.path)||"Root";(out[dir]??=[]).push(c);
     });return Object.entries(out);
   },[repo,scope]);
+  const reviewFiles=groups.flatMap(([,files])=>files);
+  const reviewFileIndex=reviewFiles.findIndex(c=>c.path===selected);
   function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>inScope(c,s));setSelected(c?.path||"");}
   function workspaceAction(id,arg) {
     if(id==="closeFiles"){setPage(filesPreviousPage.current||"changes");}
@@ -662,6 +707,8 @@ function App() {
             <ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>
             <PanelWindow id="changes-diff" title="Working tree diff" className="diff-panel">
               <div className="diff-head"><div className="diff-file"><FileIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
+                <ReviewSteps label="File" index={reviewFileIndex} count={reviewFiles.length} shortcut={reviewShortcuts.file}
+                  onStep={index=>setSelected(reviewFiles[index].path)}/>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path"><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
                 {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
@@ -680,7 +727,9 @@ function App() {
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
           onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
           {historyMore&&!repo.demo&&<button className="secondary history-more" disabled={historyLoading} onClick={loadHistoryPage}>{historyLoading?"Loading…":"Load more commits"}</button>}
-          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
+          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory}
+            commitIndex={historySelected} commitCount={log.length} onCommitStep={setHistorySelected}
+            renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         page==="branchHistory"?<BranchHistory repo={repo} branch={branchHistory}
           renderLog={(entries,selected,onSelect)=><LogTable log={entries} selected={selected} onSelect={onSelect} virtual/>}
           renderDiff={c=><DiffView content={c} mode="split"/>} onBack={()=>setPage("branches")} onAction={confirmHistory}/>:

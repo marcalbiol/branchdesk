@@ -3,3 +3,19 @@
 .diff-fold-controls button { padding: 3px 6px; border-radius: 4px; }
 .diff-fold-controls button[aria-pressed=true] { background: var(--accent-bg); }
 .diff-fold-row { display: block; width: 100%; height: 21px; line-height: 21px; text-align: center; background: var(--accent-bg); }
+.review-steps{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;color:var(--muted);font-size:11px;white-space:nowrap}
+.review-steps button{display:grid;place-items:center;width:22px;height:24px;border-radius:4px;color:var(--accent)}
+.review-steps button:hover:not(:disabled){background:var(--accent-bg)}
+.review-steps button:disabled{opacity:.35}
+.diff-scroll>.review-steps,.revision-diff>.review-steps{display:flex;padding:3px 8px;border-bottom:1px solid var(--border);background:var(--surface)}
+.diff-head{height:auto;min-height:42px;flex-wrap:wrap;padding-top:4px;padding-bottom:4px}
+.revision-inspector>.panel-title{flex-wrap:wrap}
+.revision-diff{max-height:min(60vh,700px)}
+@media(max-width:600px){
+  .revision-inspector>.panel-title{height:auto;min-height:42px;padding:6px 8px;gap:4px}
+  .revision-inspector .revision-actions{margin-left:0;flex-wrap:wrap}
+  .revision-body{grid-template-columns:minmax(0,1fr)}
+  .revision-body>.revision-files{grid-column:1;max-height:110px;border-right:0;border-bottom:1px solid var(--border)}
+  .revision-body>.layout-resize{display:none}
+  .revision-body>.revision-diff{grid-column:1;min-height:160px;max-height:45vh}
+}

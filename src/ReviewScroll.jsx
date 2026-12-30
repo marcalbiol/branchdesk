@@ -2,7 +2,7 @@ import React,{useLayoutEffect,useRef} from "react";
 import {readStored,writeStored} from "./workspace";
 
 // Store coordinates only. Each worktree, file and diff scope has its own key.
-export default function ReviewScroll({identity,ready,children}) {
+export default function ReviewScroll({identity,ready,children,className="diff-scroll"}) {
   const element=useRef(null),restored=useRef(false),timer=useRef(null),position=useRef(null);
   const key="branchdesk.reviewScroll:"+JSON.stringify(identity);
   useLayoutEffect(()=>{
@@ -20,5 +20,5 @@ export default function ReviewScroll({identity,ready,children}) {
     clearTimeout(timer.current);
     timer.current=setTimeout(()=>writeStored(key,position.current),150);
   }
-  return <div className="diff-scroll" ref={element} onScroll={scroll}>{children}</div>;
+  return <div className={className} ref={element} onScroll={scroll}>{children}</div>;
 }
