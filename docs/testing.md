@@ -286,3 +286,9 @@ WebView2 debugging endpoint and requires the Windows desktop session.
 The project navbar tests cover dropdown positioning and outside-click dismissal. The panel-window tests cover moving, resizing, docking, persisted geometry and project panes in the renderer.
 
 The visual-navigation tests cover rail navigation with the sidebar collapsed, title-bar actions, and Git status on files and parent folders. The file-tree status unit test covers nested changes and unsaved drafts.
+
+### Windows desktop baseline
+
+The [desktop baseline](desktop-baseline.md) describes the release WebView2
+benchmark for four and twenty projects, including measurement limits,
+reproduction commands and initial performance budgets.
