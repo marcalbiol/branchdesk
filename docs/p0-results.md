@@ -1,5 +1,33 @@
 # Branchdesk · resultados Cloud
 
+## MAR-16 · validación de escritorio en Windows
+
+El 30 de diciembre de 2026 se ejecutó el binario Tauri release con WebView2
+159.0.4402.78 en Windows 10.0.26300, Ryzen 7 7800X3D y aproximadamente 31 GiB
+de RAM. Se usaron repositorios temporales, Git 2.56.0 y Node 24.24.0.
+El identificador y el permiso de zoom pertenecen solo a la configuración de prueba.
+
+- Con 50.000 líneas dispersas se recorrieron Split e Inline, el plegado y la
+  expansión. Se verificó el zoom real de WebView2 al 100 % y 150 % mediante
+  la relación de píxeles observada.
+- El diálogo mantuvo menos de 100 filas montadas. Se comprobó Tab y se
+  seleccionó el primer cambio. Una modificación externa invalidó la selección
+  anterior y dejó el índice intacto. Tras reabrir el diálogo, Git confirmó
+  que solo la primera edición entró en el índice y el árbol conservó ambas.
+- Con 1.000 líneas densas se verificó el aviso de diff incompleto y la
+  apertura del diálogo con filas virtualizadas.
+- En 60 segundos de interacción con el diff disperso y el diálogo se tomaron
+  20 muestras. El heap JS tras GC forzado osciló entre 10.369.708 y
+  10.492.456 bytes. La suma de working sets del proceso y sus descendientes
+  osciló entre 443.514.880 y 461.185.024 bytes. Los bytes privados sumados
+  oscilaron entre 275.693.568 y 361.082.880. La suma de working sets puede
+  contar páginas compartidas más de una vez. Una ejecución corta con GC
+  forzado no descarta fugas a largo plazo.
+
+El informe y las capturas locales se generan en
+`.branchdesk/validation/MAR-16/`. La prueba es reproducible con
+`tests/desktop/tauri.perf.json` y `tests/desktop/large-diff.mjs`.
+
 Base 149f2dc41f669b4e2ea6bee6241514b11a7497dc. Linux, Node 24.24.0, pnpm 11.25.0.
 Aplicar el parche acumulativo una sola vez en una rama limpia de esa revisión.
 Incluye la planificación y sustituye a v1, v2 y v3. No apilar los parches.
