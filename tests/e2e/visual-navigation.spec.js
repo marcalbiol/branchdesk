@@ -18,6 +18,20 @@ test("rail and title context navigate and retain visible change indicators",asyn
   await expect(rail.locator(".navigation-labels")).toBeVisible();
 });
 
+test("workspace navigation order can be changed and survives reload",async({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await page.goto("/");
+  const rail=page.getByRole("navigation",{name:"Workspace navigation"});
+  const icons=rail.locator("button[data-section]");
+  await expect(icons.first()).toHaveAttribute("data-section","files");
+  await page.getByRole("button",{name:"Arrange workspace"}).click();
+  await page.getByRole("button",{name:"Move Project files down"}).click();
+  await expect(icons.first()).toHaveAttribute("data-section","changes");
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("branchdesk.layout")||"{}").navOrder?.[0])).toBe("changes");
+  await page.reload();
+  await expect(rail.locator("button[data-section]").first()).toHaveAttribute("data-section","changes");
+});
+
 test("file tree shows Git status on files and parent folders",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
