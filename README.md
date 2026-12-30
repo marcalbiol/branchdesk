@@ -7,6 +7,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 ## Features
 
 - Workspaces grouped by hosting namespace, with projects listed in the sidebar. A workspace selector appears when multiple groups are available.
+- Browse project files from the folder icon in workspace navigation. Expand directories and select a file for a read-only preview.
 - Per-project context for the selected file, view, draft commit message and panel state.
 - Clone a remote repository or open an existing local repository. Manage Git remotes in **Repository tools → Remotes**.
 - Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.

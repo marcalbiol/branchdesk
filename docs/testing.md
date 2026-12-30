@@ -234,6 +234,13 @@ workspace alone cannot verify every changed flow.
   removal confirmation. The native `remote_configuration_and_url_validation`
   test exercises Git remote operations in a disposable repository.
 
+### Project files
+
+- The project files E2E suite checks folder expansion, keyboard navigation,
+  preview, refresh, visibility and inaccessible or binary files.
+- The native project files test checks path containment, hidden Git metadata
+  and preview limits using a temporary directory.
+
 ### Windows P0 desktop validation
 
 On Windows, build the test-only release configuration and run the WebView2

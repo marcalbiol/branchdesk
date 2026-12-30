@@ -7,6 +7,7 @@ mod branch_actions;
 mod history_actions;
 mod history_page;
 mod partial;
+mod project_files;
 mod rebase;
 mod repo_tools;
 mod revisions;
@@ -216,6 +217,8 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "project_files" => project_files::list(&repo, a),
+        "project_file_preview" => project_files::preview(&repo, a),
         "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
         | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"
         | "branch_rebase" | "branch_reset" | "branch_log" | "tag_log" | "remote_log" | "remote_list" | "branch_fetch"
