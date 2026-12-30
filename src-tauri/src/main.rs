@@ -271,9 +271,10 @@ fn execute(
         "revision_files" => revisions::files(&repo, a, v),
         "revision_content" => {
             let pair: Value = serde_json::from_str(v).map_err(|e| e.to_string())?;
-            revisions::content(
+            revisions::content_paths(
                 &repo,
                 a,
+                pair["basePath"].as_str().unwrap_or(a),
                 pair["base"].as_str().unwrap_or(""),
                 pair["target"].as_str().ok_or("Missing revision")?,
             )
@@ -687,6 +688,29 @@ mod tests {
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
+    }
+
+    #[test]
+    fn compare_divergent_revisions_preserves_renames_and_worktree() {
+        let f = Fixture::new();
+        f.write("file.txt", "original content\n"); f.commit("base");
+        let base = revisions::commit(&f.repo, "HEAD").unwrap();
+        git(&f.repo, &["switch", "-c", "topic"]).unwrap();
+        git(&f.repo, &["mv", "file.txt", "renamed.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "rename"]).unwrap();
+        let target = revisions::commit(&f.repo, "HEAD").unwrap();
+        git(&f.repo, &["switch", "main"]).unwrap();
+        f.write("file.txt", "main change\n"); f.commit("main change");
+        let head = revisions::commit(&f.repo, "HEAD").unwrap();
+        let files = revisions::files(&f.repo, &target, &base).unwrap();
+        assert_eq!(files["files"][0]["oldPath"], "file.txt");
+        assert_eq!(files["files"][0]["path"], "renamed.txt");
+        let diff = revisions::content_paths(&f.repo, "renamed.txt", "file.txt", &base, &target).unwrap();
+        assert_eq!(diff["original"], "original content\n");
+        assert_eq!(diff["modified"], "original content\n");
+        assert_eq!(revisions::commit(&f.repo, "HEAD").unwrap(), head);
+        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(), "main change\n");
+        assert!(revisions::files(&f.repo, "missing-revision", &base).is_err());
     }
 
     #[test]

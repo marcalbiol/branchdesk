@@ -33,7 +33,7 @@ pub fn files(repo: &Path, target: &str, base: &str) -> Result<Value, String> {
                 "diff-tree",
                 "--root",
                 "--no-commit-id",
-                "--no-renames",
+                "--find-renames",
                 "--name-status",
                 "-r",
                 "-z",
@@ -45,7 +45,7 @@ pub fn files(repo: &Path, target: &str, base: &str) -> Result<Value, String> {
             repo,
             &[
                 "diff",
-                "--no-renames",
+                "--find-renames",
                 "--name-status",
                 "-z",
                 &base,
@@ -55,19 +55,32 @@ pub fn files(repo: &Path, target: &str, base: &str) -> Result<Value, String> {
         )?
     };
     let fields: Vec<&[u8]> = raw.split(|b| *b == 0).filter(|f| !f.is_empty()).collect();
-    let files: Vec<Value> = fields.chunks_exact(2).map(|p| {
-        json!({"status":String::from_utf8_lossy(p[0]),"path":String::from_utf8_lossy(p[1])})
-    }).collect();
+    let mut files = Vec::new();
+    let mut i = 0;
+    while i + 1 < fields.len() {
+        let status = String::from_utf8_lossy(fields[i]).into_owned();
+        if status.starts_with('R') || status.starts_with('C') {
+            if i + 2 >= fields.len() { return Err("Invalid rename record".into()); }
+            files.push(json!({"status":status,"oldPath":String::from_utf8_lossy(fields[i+1]),"path":String::from_utf8_lossy(fields[i+2])}));
+            i += 3;
+        } else {
+            files.push(json!({"status":status,"path":String::from_utf8_lossy(fields[i+1])}));
+            i += 2;
+        }
+    }
     Ok(json!({"base":base,"target":target,"files":files}))
 }
 
 pub fn content(repo: &Path, path: &str, base: &str, target: &str) -> Result<Value, String> {
-    if path.is_empty()
-        || Path::new(path).is_absolute()
-        || Path::new(path)
+    content_paths(repo, path, path, base, target)
+}
+
+pub fn content_paths(repo: &Path, path: &str, base_path: &str, base: &str, target: &str) -> Result<Value, String> {
+    let valid = |path: &str| !path.is_empty() && !Path::new(path).is_absolute() && !path.contains(['\\', ':', '\0']) &&
+        Path::new(path)
             .components()
-            .any(|c| !matches!(c, std::path::Component::Normal(_)))
-    {
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    if !valid(path) || !valid(base_path) {
         return Err("Invalid file path".into());
     }
     let target = commit(repo, target)?;
@@ -76,9 +89,9 @@ pub fn content(repo: &Path, path: &str, base: &str, target: &str) -> Result<Valu
     } else {
         commit(repo, base)?
     };
-    let read = |revision: &str| {
-        let spec = if revision.is_empty() { String::new() } else { format!("{revision}:{path}") };
+    let read = |revision: &str, file: &str| {
+        let spec = if revision.is_empty() { String::new() } else { format!("{revision}:{file}") };
         super::blob_preview::from_git(repo, &spec)
     };
-    Ok(super::blob_preview::pair(read(&base)?, read(&target)?))
+    Ok(super::blob_preview::pair(read(&base, base_path)?, read(&target, path)?))
 }

@@ -63,7 +63,8 @@ export default function RevisionInspector({repo,target,base="",renderDiff,onActi
     if(repo.demo){
       setContent({original:"export const enabled = false;\n",modified:"export const enabled = true;\n"});setContentKey(fileKey);return;
     }
-    request(repo.path,"revision_content",file,JSON.stringify({base:detail.base,target:detail.target}))
+    const basePath=detail.files.find(f=>f.path===file)?.oldPath||file;
+    request(repo.path,"revision_content",file,JSON.stringify({base:detail.base,target:detail.target,basePath}))
       .then(c=>{if(live){setContent(c);setContentKey(fileKey);}}).catch(e=>{if(live)setContentError(String(e));});
     return()=>{live=false;};
   },[repo.path,repo.demo,file,detail,detailKey,selectionKey,sideInspector,diffOpen]);
@@ -77,7 +78,7 @@ export default function RevisionInspector({repo,target,base="",renderDiff,onActi
     onKeyDown={sideInspector?event=>{
       if(event.key==="Enter"){event.preventDefault();showDiff(f.path);}
     }:undefined}>
-    <FileCode2 size={15}/><span>{f.path}</span><code>{f.status}</code></button>)}</div>;
+    <FileCode2 size={15}/><span>{f.oldPath?`${f.oldPath} → ${f.path}`:f.path}</span><code>{f.status}</code></button>)}</div>;
   const actions=!base&&target&&onAction&&<div className="revision-actions">
     <button onClick={()=>onAction("cherry_pick",target)}>Cherry-pick</button>
     <button onClick={()=>onAction("revert",target)}>Revert</button>

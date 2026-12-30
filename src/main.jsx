@@ -894,14 +894,14 @@ function App() {
       {actions.filter(([n])=>n.toLowerCase().includes(query.toLowerCase())).map(([n,fn])=><button key={n} onClick={()=>{setPalette(false);fn()}}>{n}<ArrowRight size={14}/></button>)}</div></div>}
   </div>;
 }
-function renderHistoryLog(entries,selected,onSelect,onContextMenu){
-  return <LogTable log={entries} selected={selected} onSelect={onSelect} onContextMenu={onContextMenu} virtual/>;
+function renderHistoryLog(entries,selected,onSelect,onContextMenu,secondary){
+  return <LogTable log={entries} selected={selected} secondary={secondary} onSelect={onSelect} onContextMenu={onContextMenu} virtual/>;
 }
 function renderHistoryDiff(content){
   return <DiffView content={content} mode="split"/>;
 }
 
-function LogTable({log,selected,onSelect,onContextMenu,virtual=false}) {
+function LogTable({log,selected,secondary,onSelect,onContextMenu,virtual=false}) {
   const graph=useMemo(()=>layoutGraph(log),[log]);
   const colors=["#ad91ff","#58bdb1","#df9c6a","#7baef4","#e78ba9"];
   const viewport=useRef(null),pendingFocus=useRef(null);
@@ -936,7 +936,7 @@ function LogTable({log,selected,onSelect,onContextMenu,virtual=false}) {
     if(!virtual||!['ArrowUp','ArrowDown'].includes(event.key))return;
     const next=index+(event.key==='ArrowDown'?1:-1);
     if(next<0||next>=log.length)return;
-    event.preventDefault();onSelect(next);
+    event.preventDefault();onSelect(next,event);
     const element=viewport.current;
     if(next<range[0]||next>=range[1]){
       pendingFocus.current=next;element.scrollTop=next*28;
@@ -948,8 +948,8 @@ function LogTable({log,selected,onSelect,onContextMenu,virtual=false}) {
   const items=log.slice(start,end).map((c,offset)=>{
       const i=start+offset;
       const g=graph[i], width=Math.max(35,g.width*13+12);
-      return <button key={c.hash+i} data-log-index={i} aria-pressed={selected===i} style={virtual?{position:"absolute",top:i*28,left:0}:undefined}
-        className={"log-row "+(selected===i?"log-selected":"")} onKeyDown={e=>navigate(e,i)} onClick={()=>onSelect(i)}
+      return <button key={c.hash+i} data-log-index={i} aria-pressed={selected===i||secondary===i} style={virtual?{position:"absolute",top:i*28,left:0}:undefined}
+        className={"log-row "+(selected===i||secondary===i?"log-selected":"")} onKeyDown={e=>navigate(e,i)} onClick={e=>onSelect(i,e)}
         onContextMenu={e=>onContextMenu?.(e,i)}>
         <span className="graph" style={{width}}><svg width={width} height="28">
           {g.edges.map((e,k)=><path key={k} d={`M${12+e.from*13} 0 C${12+e.from*13} 14 ${12+e.to*13} 14 ${12+e.to*13} 28`} fill="none" stroke={colors[e.color%colors.length]} strokeWidth="2"/>)}
