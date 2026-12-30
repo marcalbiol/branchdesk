@@ -22,6 +22,7 @@ import BranchHistory from "./BranchHistory";
 import BranchSidebar from "./BranchSidebar";
 import WorkspaceNavigation from "./WorkspaceNavigation";
 import ProjectFiles from "./ProjectFiles";
+import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
 import {demoPatch,demoApply} from "./partial";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
@@ -144,6 +145,7 @@ function App() {
   const [content,setContent]=useState(demoContents["src/services/auth.service.ts"]);
   const [scope,setScope]=useState("work");
   const [page,setPage]=useState("changes");
+  const fileDrafts=useFileDrafts();
   const filesPreviousPage=useRef("changes");
   const [mode,setMode]=useState(settings.diffMode);
   const [log,setLog]=useState(demoLog);
@@ -324,6 +326,7 @@ function App() {
   }
   function disconnectProject(project) {
     if(busy||opening)return;
+    if(!fileDrafts.discardProject(project))return;
     const remaining=repos.filter(path=>path!==project.path);
     if(repo.path===project.path&&!repo.demo)showDemo();
     setWorkspace(w=>removeProject(w,project.path));
@@ -639,7 +642,9 @@ function App() {
                 <DiffView content={content} mode={mode}/></div>}
             </section>
           </div>
-        </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
+        </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+          drafts={fileDrafts.drafts} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
+          onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
           onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
           {historyMore&&!repo.demo&&<button className="secondary history-more" disabled={historyLoading} onClick={loadHistoryPage}>{historyLoading?"Loading…":"Load more commits"}</button>}
           <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:

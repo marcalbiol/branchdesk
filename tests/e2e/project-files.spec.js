@@ -10,13 +10,13 @@ test("project files expand, preview, refresh and hide in the example workspace",
   await expect(src).toHaveAttribute("aria-expanded","true");
   await tree.getByRole("treeitem",{name:"services",exact:true}).click();
   await tree.getByRole("treeitem",{name:"auth.service.ts"}).click();
-  await expect(page.locator(".project-file-code")).toContainText("class AuthService");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("AuthService",{timeout:20000});
   await page.getByTitle("Refresh files").click();
-  await expect(page.locator(".project-file-code")).toContainText("class AuthService");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("AuthService",{timeout:20000});
   await page.getByTitle("Close project files").click();
   await expect(tree).toHaveCount(0);
   await page.getByRole("button",{name:"Project files",exact:true}).click();
-  await expect(page.locator(".project-file-code")).toContainText("class AuthService");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("AuthService",{timeout:20000});
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await expect(tree).toHaveCount(0);
 });
@@ -75,11 +75,57 @@ test("file tree selection is kept separate when switching projects",async({page}
   await openRepo();await expect(page.locator(".repo-picker")).toContainText("alpha");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await page.getByRole("treeitem",{name:"alpha.txt"}).click();
-  await expect(page.locator(".project-file-code")).toContainText("alpha contents");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
   await openRepo();await expect(page.locator(".repo-picker")).toContainText("beta");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await expect(page.getByText("Select a file to preview it.")).toBeVisible();
   await page.locator(".project-section").getByRole("button",{name:"alpha",exact:true}).click();
   await expect(page.locator(".repo-picker")).toContainText("alpha");
-  await expect(page.locator(".project-file-code")).toContainText("alpha contents");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
+});
+
+test("editing supports undo, redo, explicit save and external-change errors",async({page})=>{
+  await page.addInitScript(()=>{
+    let content="const value = 1;";
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return "/editor";
+      if(cmd!=="git_request")throw Error("Unexpected "+cmd);
+      if(args.action==="project_files")return {entries:[{name:"file.js",path:"file.js",kind:"file"}],truncated:false};
+      if(args.action==="project_file_preview")return {modified:content};
+      if(args.action==="project_file_save"){
+        const data=JSON.parse(args.value);
+        if(window.forceConflict||data.original!==content)throw Error("File changed on disk. Reload it before saving.");
+        content=data.text;window.savedContent=content;return true;
+      }
+      if(["log","tag_list","remote_list"].includes(args.action))return [];
+      if(args.action==="content")return {original:"",modified:""};
+      return {path:"/editor",name:"editor",branch:"main",branches:["main"],remotes:[],remoteDetails:[],changes:[]};
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".repo-picker")).toContainText("editor");
+  await page.getByRole("button",{name:"Project files",exact:true}).click();
+  await page.getByRole("treeitem",{name:"file.js"}).click();
+  const editor=page.locator(".monaco-editor .inputarea");
+  await expect(editor).toBeAttached({timeout:20000});
+  await page.locator(".monaco-editor .view-lines").click();await page.keyboard.press("Control+End");
+  await page.keyboard.press("ArrowLeft");await page.keyboard.press("Shift+ArrowLeft");await page.keyboard.press("2");
+  const save=page.getByRole("button",{name:"Save",exact:true});
+  await expect(save).toBeEnabled();
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await expect(save).toBeDisabled();
+  await page.getByRole("button",{name:"Redo",exact:true}).click();await expect(save).toBeEnabled();
+  await editor.focus();await page.keyboard.press("Control+f");
+  await expect(page.getByRole("textbox",{name:"Find",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Replace in file"}).click();
+  await page.getByRole("textbox",{name:"Find",exact:true}).fill("2");
+  await page.getByRole("textbox",{name:"Replace",exact:true}).fill("3");
+  await page.getByRole("button",{name:/^Replace All/}).click();
+  await page.keyboard.press("Escape");
+  await page.evaluate(()=>window.forceConflict=true);await save.click();
+  await expect(page.getByText(/File changed on disk/)).toBeVisible();
+  await page.evaluate(()=>window.forceConflict=false);await save.click();await expect(save).toBeDisabled();
+  expect(await page.evaluate(()=>window.savedContent)).toBe("const value = 3;");
 });

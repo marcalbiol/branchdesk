@@ -219,6 +219,7 @@ fn execute(
     match action {
         "project_files" => project_files::list(&repo, a),
         "project_file_preview" => project_files::preview(&repo, a),
+        "project_file_save" => project_files::save(&repo, a, v),
         "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
         | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"
         | "branch_rebase" | "branch_reset" | "branch_log" | "tag_log" | "remote_log" | "remote_list" | "branch_fetch"
