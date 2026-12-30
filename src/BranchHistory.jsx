@@ -31,6 +31,6 @@ export default function BranchHistory({repo,branch,kind="branch",renderLog,rende
     {error&&<p role="alert">{error}</p>}
     {renderLog(entries,selected,setSelected)}
     {more&&<button className="secondary history-more" disabled={busy} onClick={loadMore}>Load more commits</button>}
-    <RevisionInspector repo={repo} target={entries[selected]?.hash||""} renderDiff={renderDiff} onAction={onAction}/>
+    <RevisionInspector repo={repo} target={entries[selected]?.hash||""} renderDiff={renderDiff} onAction={onAction} commitIndex={selected} commitCount={entries.length} onCommitStep={setSelected}/>
   </section>;
 }
