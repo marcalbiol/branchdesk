@@ -11,7 +11,7 @@ const items=[
 export default function WorkspaceNavigation({order,onReorder,page,onNavigate,changes=0,conflicts=0,drafts=0,collapsed,onExpand}) {
   const [labels,setLabels]=useState(false);
   const root=useRef(null),toggle=useRef(null),drag=useRef(null);
-  const ordered=order?order.map(id=>items.find(item=>item[0]===id)).filter(Boolean):items;
+  const ordered=order?[...order.map(id=>items.find(item=>item[0]===id)).filter(Boolean),...items.filter(item=>!order.includes(item[0]))]:items;
   const active=["branchHistory","compare"].includes(page)?"branches":page;
   useEffect(()=>{
     if(!labels)return;
