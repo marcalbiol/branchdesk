@@ -59,6 +59,13 @@
 .commit-revision-body {display:flex;min-height:250px;max-height:65vh;overflow:hidden}
 .commit-revision-body .revision-files {overflow:auto;min-width:180px;max-width:35%}
 .commit-revision-body .revision-diff {flex:1;overflow:auto;min-width:0}
+.saved-history-filters {position:relative}
+.saved-history-filters summary {cursor:pointer;color:var(--muted);padding:5px}
+.saved-history-list {position:absolute;z-index:5;min-width:230px;max-height:45vh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px;display:grid;gap:6px}
+.saved-history-list>div,.saved-history-list form {display:grid;gap:4px;padding:4px}
+.saved-history-list span {display:flex;gap:4px}
+.saved-history-list button {padding:4px;text-align:left;color:var(--text)}
+.saved-history-list small {color:var(--muted)}
 .history-context-dismiss { position:fixed; inset:0; z-index:1390; width:100vw; height:100vh; padding:0!important; border:0!important; background:transparent!important; }
 .history-context-menu { position:fixed; z-index:1400; display:grid; min-width:190px; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--surface); box-shadow:0 12px 30px #0006; }
 .history-context-menu button { padding:7px 10px; text-align:left; color:inherit; background:transparent; }
