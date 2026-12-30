@@ -7,15 +7,20 @@ test.beforeEach(async({page})=>{
     localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
     const held=new Map();
     window.calls={};
+    window.cancelled=[];
+    window.requestIds={};
     window.failNext="";
     window.branches={};
     window.hold=key=>held.set(key,null);
     window.pending=key=>typeof held.get(key)==="function";
     window.release=key=>{held.get(key)();held.delete(key);};
-    window.__TAURI_INTERNALS__={invoke:async(cmd,{path,action,value})=>{
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="cancel_git_reads"){window.cancelled.push(...args.requestIds);return;}
       if(cmd!=="git_request")throw Error(cmd);
+      const {path,action,value,requestId}=args;
       const name=path.split("/").pop();
       const key=name+"-"+action;
+      window.requestIds[key]=requestId;
       window.calls[key]=(window.calls[key]||0)+1;
       const staged=window.staged===path;
       const stale=held.get(key)===null;
@@ -31,6 +36,17 @@ test.beforeEach(async({page})=>{
     }};
   });
   await page.goto("/");
+});
+
+test("switching cancels obsolete native reads and keeps the new diff",async({page})=>{
+  await page.evaluate(()=>window.hold("alpha-content"));
+  await choose(page,"alpha");
+  await waitForRequest(page,"alpha-content");
+  await choose(page,"beta");
+  await expect(page.locator(".diff-scroll")).toContainText("beta content");
+  expect(await page.evaluate(()=>window.cancelled.includes(window.requestIds["alpha-content"]))).toBe(true);
+  await release(page,"alpha-content");
+  await expect(page.locator(".diff-scroll")).toContainText("beta content");
 });
 async function choose(page,name){
   await page.locator(".repo-picker").click();

@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {moveItem} from "./workspaceLayout.js";
 import {ChevronDown,Folder,Plus,X} from "lucide-react";
 
-export default function ProjectNavbar({projects=[],activePath,mode,onProject,onRemove,onConnect,disabled}){
+export default function ProjectNavbar({projects=[],activePath,mode,onProject,onRemove,onConnect,disabled,pending}){
   const [open,setOpen]=useState(false),root=useRef(null),drag=useRef(null),tabs=useRef(null);
   const [order,setOrder]=useState(()=>{
     try {
@@ -28,7 +28,7 @@ export default function ProjectNavbar({projects=[],activePath,mode,onProject,onR
     if(inner.left<outer.left)strip.scrollLeft+=inner.left-outer.left;
     else if(inner.right>outer.right)strip.scrollLeft+=inner.right-outer.right;
   },[activePath,mode,projects]);
-  const select=p=>{setOpen(false);if(p.path!==activePath)onProject(p);};
+  const select=p=>{setOpen(false);if(p.path!==activePath||pending)onProject(p);};
   useEffect(()=>{
     const key=e=>{
       if(disabled||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;

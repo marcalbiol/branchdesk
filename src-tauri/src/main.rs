@@ -8,6 +8,7 @@ mod history_actions;
 mod history_page;
 mod partial;
 mod project_files;
+mod read_cancel;
 mod rebase;
 mod repo_tools;
 mod revisions;
@@ -48,14 +49,13 @@ fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
         // Background status checks should not rewrite the index.
         command.env("GIT_OPTIONAL_LOCKS", "0");
     }
-    let output = command
+    command
         .arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("Cannot launch Git: {e}"))?;
+        .stdin(Stdio::null());
+    let output = read_cancel::output(&mut command)?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() {
@@ -556,12 +556,22 @@ async fn git_request(
     action: String,
     arg: Option<String>,
     value: Option<String>,
+    request_id: Option<String>,
 ) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        execute(&path, &action, arg.as_deref(), value.as_deref())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    // Mutations, including fetch, must finish independently of navigation.
+    let id = request_id.filter(|id| id.len() <= 100 &&
+        matches!(action.as_str(), "open" | "status" | "content" | "log" | "log_page"));
+    let token = id.as_deref().map(read_cancel::register);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let result = read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref()));
+        if read_cancel::is_cancelled(&token) { Err("Git read cancelled".into()) } else { result }
+    }).await.map_err(|e| e.to_string());
+    if let Some(id) = id { read_cancel::finish(&id); }
+    result?
+}
+#[tauri::command]
+fn cancel_git_reads(request_ids: Vec<String>) {
+    read_cancel::cancel(request_ids);
 }
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -583,6 +593,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             git_request,
+            cancel_git_reads,
             clone_repository,
             terminal::terminal_profiles,
             terminal::terminal_start,

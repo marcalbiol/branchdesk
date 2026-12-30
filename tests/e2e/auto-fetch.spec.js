@@ -34,3 +34,32 @@ test("automatic fetch is opt-in and uses the configured interval",async({page})=
   await page.clock.fastForward(120000);
   expect(await page.evaluate(()=>window.fetchCount)).toBe(1);
 });
+
+for(const automatic of [true,false])test("a slow "+(automatic?"automatic":"manual")+" fetch does not block switching projects",async({page})=>{
+  await page.addInitScript(automatic=>{
+    localStorage.setItem("branchdesk.repos",JSON.stringify(["/repos/a","/repos/b"]));
+    localStorage.setItem("branchdesk.settings",JSON.stringify({autoFetch:automatic,autoFetchMinutes:1,refreshSeconds:0}));
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return "/repos/a";
+      if(cmd==="cancel_git_reads")return;
+      if(cmd!=="git_request")throw Error(cmd);
+      if(args.action==="fetch")return new Promise(resolve=>{window.finishFetch=resolve;});
+      if(args.action==="log")return [];
+      const name=args.path.split("/").pop();
+      return {path:args.path,name,branch:"main",branches:["main"],remotes:["origin"],remoteDetails:[],changes:[]};
+    }};
+  },automatic);
+  await page.clock.install();
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".repo-picker")).toContainText("a");
+  if(automatic)await page.clock.fastForward(61000);
+  else await page.getByRole("navigation",{name:"Git actions"}).getByRole("button",{name:"Fetch",exact:true}).click();
+  await page.waitForFunction(()=>typeof window.finishFetch==="function");
+  await page.locator(".repo-picker").click();
+  await page.locator(".repo-dropdown").getByRole("button",{name:"b",exact:true}).click();
+  await expect(page.locator(".repo-picker")).toContainText("b");
+  await page.evaluate(()=>window.finishFetch(true));
+  await expect(page.locator(".repo-picker")).toContainText("b");
+});
