@@ -79,3 +79,19 @@ test("settings stays a standard dialog and project panes can float",async({page}
   await page.getByRole("button",{name:"Dock Project tree"}).click();
   await expect(page.locator(".project-files-tree")).not.toHaveClass(/panel-floating/);
 });
+
+test("arrange workspace menu stays inside the viewport",async({page})=>{
+  await page.setViewportSize({width:540,height:420});
+  await page.goto("/");
+  const trigger=page.getByRole("button",{name:"Arrange workspace"});
+  await trigger.click();
+  const menu=page.getByRole("dialog",{name:"Arrange workspace"});
+  await expect(menu).toBeVisible();
+  const rect=await menu.boundingBox();
+  expect(rect.x).toBeGreaterThanOrEqual(0);
+  expect(rect.y).toBeGreaterThanOrEqual(0);
+  expect(rect.x+rect.width).toBeLessThanOrEqual(540);
+  expect(rect.y+rect.height).toBeLessThanOrEqual(420);
+  await menu.getByRole("button",{name:"Move Project files down"}).click();
+  await expect(page.getByRole("navigation",{name:"Workspace navigation"}).locator("button[data-section]").first()).toHaveAttribute("data-section","changes");
+});

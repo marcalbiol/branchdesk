@@ -1,4 +1,5 @@
-import React,{useRef,useState} from "react";
+import React,{useLayoutEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import {ArrowDown,ArrowUp,Columns2,GripVertical,LayoutPanelLeft,RotateCcw} from "lucide-react";
 import {DEFAULT_LAYOUT,moveItem} from "./workspaceLayout.js";
 
@@ -19,20 +20,43 @@ export function ResizeHandle({label,value,min,max,direction=1,onChange}){
 export default function LayoutControls({layout,setLayout,labels}){
   const [open,setOpen]=useState(false);
   const root=useRef(null);
+  const toggle=useRef(null);
+  const popover=useRef(null);
+  const [position,setPosition]=useState({top:8,left:8,maxHeight:"calc(100vh - 16px)"});
   React.useEffect(()=>{
     if(!open)return;
-    const outside=e=>{if(!root.current?.contains(e.target))setOpen(false);};
-    const key=e=>{if(e.key==="Escape")setOpen(false);};
+    const outside=e=>{if(!root.current?.contains(e.target)&&!popover.current?.contains(e.target))setOpen(false);};
+    const key=e=>{if(e.key==="Escape"){setOpen(false);toggle.current?.focus();}};
     document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);
     return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);};
   },[open]);
+  useLayoutEffect(()=>{
+    if(!open)return;
+    function place(){
+      const anchor=root.current?.querySelector("button[aria-label='Arrange workspace']")?.getBoundingClientRect();
+      const menu=popover.current;
+      if(!anchor||!menu)return;
+      const margin=8,gap=6,width=menu.offsetWidth;
+      const height=Math.min(menu.scrollHeight,window.innerHeight-margin*2);
+      const below=window.innerHeight-anchor.bottom-gap-margin;
+      const above=anchor.top-gap-margin;
+      const top=below>=height||below>=above?anchor.bottom+gap:Math.max(margin,anchor.top-height-gap);
+      const maxHeight=Math.max(120,window.innerHeight-top-margin);
+      const left=Math.max(margin,Math.min(window.innerWidth-width-margin,anchor.right-width));
+      setPosition({top,left,maxHeight});
+    }
+    place();
+    window.addEventListener("resize",place);
+    window.addEventListener("scroll",place,true);
+    return()=>{window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true);};
+  },[open,layout.navOrder]);
   function shift(index,delta){
     const target=index+delta;
     if(target>=0&&target<layout.navOrder.length)setLayout(l=>({...l,navOrder:moveItem(l.navOrder,l.navOrder[index],l.navOrder[target])}));
   }
   return <div className="layout-controls" ref={root}>
-    <button className="icon-btn" title="Arrange workspace" aria-label="Arrange workspace" aria-expanded={open} onClick={()=>setOpen(!open)}><LayoutPanelLeft size={17}/></button>
-    {open&&<div className="layout-popover dropdown" role="dialog" aria-label="Arrange workspace">
+    <button ref={toggle} className="icon-btn" title="Arrange workspace" aria-label="Arrange workspace" aria-expanded={open} onClick={()=>setOpen(!open)}><LayoutPanelLeft size={17}/></button>
+    {open&&createPortal(<div className="layout-popover dropdown" ref={popover} style={position} role="dialog" aria-label="Arrange workspace">
       <strong>Arrange workspace</strong>
       <button onClick={()=>setLayout(l=>({...l,filesSide:l.filesSide==="left"?"right":"left"}))}><Columns2 size={15}/> Swap changes and diff panels</button>
       <span className="layout-caption">Navigation order</span>
@@ -40,6 +64,6 @@ export default function LayoutControls({layout,setLayout,labels}){
         <button aria-label={"Move "+labels[id]+" up"} disabled={!i} onClick={()=>shift(i,-1)}><ArrowUp size={14}/></button>
         <button aria-label={"Move "+labels[id]+" down"} disabled={i===layout.navOrder.length-1} onClick={()=>shift(i,1)}><ArrowDown size={14}/></button></div>)}
       <button onClick={()=>setLayout({...DEFAULT_LAYOUT,navOrder:[...DEFAULT_LAYOUT.navOrder]})}><RotateCcw size={15}/> Reset layout</button>
-    </div>}
+    </div>,document.body)}
   </div>;
 }
