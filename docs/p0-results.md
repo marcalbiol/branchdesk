@@ -1,5 +1,41 @@
 # Branchdesk · resultados Cloud
 
+## MAR-14 · validación Windows
+
+El 30 de diciembre de 2026 se ejecutó el release Tauri con WebView2
+159.0.4402.78, Windows 10.0.26300, Ryzen 7 7800X3D, 16 procesadores lógicos,
+31,1 GiB de RAM, Git 2.56.0.windows.4 y Node 24.24.0. Se usaron perfiles
+WebView2 y repositorios temporales, incluidos dos worktrees enlazados.
+
+- A → B → A conservó los cambios y borradores de cada worktree. El staging
+  modificó solo el índice de A y el commit se comprobó contra HEAD y el árbol
+  limpio. Se rechazó una resolución obsoleta, se preparó la resolución nueva
+  y se abortaron un merge y un rebase.
+- Se verificaron el inicio del PTY, el redimensionado y la confirmación de
+  cierre. La prueba Rust de PTY verificó también entrada y redimensionado.
+- Se inspeccionaron Split e Inline con zoom real de WebView2 al 100 % y
+  150 %. La relación de píxeles observada fue 1 y 1,5. No se modificó ni se
+  verificó la escala física de pantalla de Windows.
+- En 20 alternancias la mediana fue 425,33 ms y p95 440,91 ms. La medida
+  incluye la interacción y las aserciones de Playwright. Tras 60 s de
+  reposo, el grupo de siete procesos pasó de 533.159.936 a 504.651.776 bytes
+  de working set y de 425.611.264 a 360.103.936 bytes privados. La CPU
+  acumulada aumentó 0,516 s, equivalente al 0,86 % de un núcleo. El working
+  set agregado puede contar páginas compartidas varias veces.
+- La primera repetición agotó el tiempo de apertura de A. Se corrigió la
+  creación de consolas de procesos Git en MAR-47 y el recorrido completo pasó
+  después. La relación causal exacta con aquel timeout no se estableció.
+- Pasaron 32 pruebas JS, 49 E2E, 40 pruebas Rust y el smoke Git local.
+  El benchmark Rust manual pasó por separado. El build release fue correcto.
+  Se abrió el selector nativo de carpetas. La herramienta de inspección no
+  pudo activar su diálogo modal para completar la selección. La selección
+  nativa y la escala física quedan para MAR-48.
+
+El ensayo reproducible está en `tests/desktop/windows-p0.mjs`. Las muestras
+y capturas locales se guardan en `.branchdesk/validation/MAR-14/`.
+La guía usa WebView2 mediante CDP y un perfil aislado. El smoke anterior con
+tauri-driver y msedgedriver no se ejecutó en este equipo.
+
 ## MAR-16 · validación de escritorio en Windows
 
 El 30 de diciembre de 2026 se ejecutó el binario Tauri release con WebView2

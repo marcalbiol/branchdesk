@@ -225,3 +225,28 @@ workspace alone cannot verify every changed flow.
 - The workspace layout test checks that Local changes fills the available
   height and that Git log remains accessible from Navigation. Inspect dark and
   light themes and narrow windows during visual review.
+
+### Windows P0 desktop validation
+
+On Windows, build the test-only release configuration and run the WebView2
+checks from the repository root.
+
+```powershell
+node node_modules/@tauri-apps/cli/tauri.js build --no-bundle --config tests/desktop/tauri.p0.json
+node tests/desktop/windows-p0.mjs
+```
+
+The script uses a disposable profile, two linked worktrees and a separate
+conflict repository. It checks project switching, drafts, real staging and
+commit, stale conflict rejection, merge and rebase abort, terminal startup,
+resize and close confirmation. The native Rust test
+`real_pty_accepts_input_and_resize` checks PTY input and resizing.
+The test-only configuration enables WebView zoom for the 100% and 150%
+checks. This does not change Windows display scaling or verify physical DPI.
+
+The script records 20 switch samples and a 60-second idle process-group
+measurement in `.branchdesk/validation/MAR-14/results.json`, with screenshots
+at both zoom levels. Process working sets may count shared pages more than
+once. Latency includes the Playwright interaction and assertions. Run without
+other workloads for comparable measurements. The test uses a loopback
+WebView2 debugging endpoint and requires the Windows desktop session.

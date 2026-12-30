@@ -1,0 +1,21 @@
+{
+  "identifier": "org.branchdesk.p0check",
+  "productName": "Branchdesk P0 Check",
+  "app": {
+    "security": {
+      "capabilities": ["main", {
+        "identifier": "p0-zoom",
+        "windows": ["main"],
+        "permissions": ["core:webview:allow-set-webview-zoom"]
+      }]
+    },
+    "windows": [{
+      "title": "Branchdesk P0 Check",
+      "width": 1440,
+      "height": 900,
+      "minWidth": 900,
+      "minHeight": 620,
+      "zoomHotkeysEnabled": true
+    }]
+  }
+}
