@@ -7,6 +7,7 @@ export default defineConfig({
     trace:"retain-on-failure"},
   webServer:{
     command:"node node_modules/vite/bin/vite.js --host 127.0.0.1 --port "+port,
+    env:{VITE_BRANCHDESK_TEST_EXAMPLE:"1"},
     url:"http://127.0.0.1:"+port,
     reuseExistingServer:process.env.BRANCHDESK_REUSE_TEST_SERVER==="1" && !process.env.CI,
     timeout:30000

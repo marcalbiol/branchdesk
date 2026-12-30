@@ -24,6 +24,7 @@ import WorkspaceNavigation from "./WorkspaceNavigation";
 import ProjectFiles from "./ProjectFiles";
 import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
+import WorkspaceHome from "./WorkspaceHome";
 import {demoPatch,demoApply} from "./partial";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -142,6 +143,7 @@ function App() {
   const latest=useRef(null);
   const [fetchStatus,setFetchStatus]=useState(null);
   const [repo,setRepo]=useState(createDemo);
+  const [home,setHome]=useState(()=>import.meta.env.VITE_BRANCHDESK_TEST_EXAMPLE !== "1" || new URLSearchParams(location.search).has("home"));
   const [selected,setSelected]=useState("src/services/auth.service.ts");
   const [content,setContent]=useState(demoContents["src/services/auth.service.ts"]);
   const [scope,setScope]=useState("work");
@@ -324,7 +326,7 @@ function App() {
       setPartial(null);setMerge(null);setOpening(null);
       const visible=state.changes.filter(c=>inScope(c,ctx.scope));
       const selectedPath=visible.find(c=>c.path===ctx.selected)?.path||visible[0]?.path||"";
-      setWorkspace(registered);setRepo({...state,demo:false});setSelected(selectedPath);
+      setWorkspace(registered);setRepo({...state,demo:false});setHome(false);setSelected(selectedPath);
       setScope(ctx.scope||"work");setPage(ctx.page||"changes");setMode(ctx.mode||settings.diffMode);
       setMessage(ctx.message||"");setLogOpen(ctx.logOpen??true);setFolderClosed(ctx.folderClosed||{});
       const next=[state.path,...repos.filter(p=>p!==state.path)];setRepos(next);localStorage.setItem("branchdesk.repos",JSON.stringify(next));
@@ -342,7 +344,7 @@ function App() {
     if(busy||opening)return;
     if(!fileDrafts.discardProject(project))return;
     const remaining=repos.filter(path=>path!==project.path);
-    if(repo.path===project.path&&!repo.demo)showDemo();
+    if(repo.path===project.path&&!repo.demo)showHome();
     setWorkspace(w=>removeProject(w,project.path));
     setRepos(remaining);
     writeStored("branchdesk.repos",remaining);
@@ -350,7 +352,8 @@ function App() {
     setProjectToRemove(null);
     flash("Project disconnected. Local files were kept.");
   }
-  function showDemo() {
+  function showHome() {
+    setHome(true);setMenu("");
     ++openSequence.current;
     ++historySequence.current;historyPageTask.current=null;setHistoryMore(false);setHistoryLoading(false);
     openTask.current=null;
@@ -568,9 +571,9 @@ function App() {
   const activeGroup=workspace.groups.find(g=>g.id===workspace.activeGroup);
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
     <header className="titlebar">
-      <div className="brand"><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></div>
+      <button className="brand" title="Workspace home" onClick={showHome}><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></button>
       <div className="title-center">
-        {opening?<span className="opening-summary" role="status">Opening {opening.name}…
+        {home ? <span>Workspace home</span> : opening?<span className="opening-summary" role="status">Opening {opening.name}…
           {opening.summary&&` Last seen: ${opening.summary.branch||"detached HEAD"} · ${opening.summary.count} changed`}
         </span>:<div className="title-context">
           <span className="context-project" title={repo.name}><Folder size={15}/> {repo.name}</span>
@@ -585,11 +588,13 @@ function App() {
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
     </header>
+    {home ? <WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
+      onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/> : <>
     <WorkspaceToolbar repo={repo} busy={busy} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}/>
     {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
       <span className="workspace-caption">WORKSPACES</span>
-      <button className={repo.demo?"workspace-tab active":"workspace-tab"} onClick={showDemo}><GitFork size={15}/> Example</button>
+      <button className="workspace-tab" onClick={showHome}><FolderOpen size={15}/> Home</button>
       {workspace.groups.map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"workspace-tab active":"workspace-tab"}
         onClick={()=>{if(!opening&&!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
         <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
@@ -606,7 +611,7 @@ function App() {
           <button className="repo-picker" onClick={()=>toggleMenu("repo")}><div className="repo-icon"><Folder size={19}/></div><span className="repo-text"><b>{repo.name}</b><small>{repo.demo?"Example repository":"Local repository"}</small></span><ChevronsUpDown size={15}/></button>
           {menu==="repo"&&<div className="dropdown repo-dropdown"><button onClick={chooseRepo}><FolderOpen size={15}/> Open repository…</button>
             {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
-            <button onClick={showDemo}>Example repository</button></div>}
+            <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
         {!repo.demo&&activeGroup&&<div className="side-section project-section"><div className="section-label">PROJECTS
           <button className="icon-btn" title="Connect another project" onClick={()=>setDialog("connect")}><Plus size={15}/></button></div>
@@ -695,6 +700,7 @@ function App() {
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span>
       {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
+    </>}
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">
       <h2>Remove project</h2><p>Remove <b>{projectToRemove.name}</b> from Branchdesk? Its files and Git repository will remain on disk.</p>
       <div><button className="secondary" onClick={()=>setProjectToRemove(null)}>Cancel</button>
