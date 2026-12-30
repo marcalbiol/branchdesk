@@ -85,7 +85,9 @@ try {
   write(join(large, "large.txt"), Array.from({ length: 5000 }, (_, i) => i % 10 ? "line " + i : "changed " + i).join("\n") + "\n");
   const debug = await port(), start = performance.now();
   child = spawn(exe, [], { env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + debug }, stdio: "ignore" });
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + debug }, stdio: ["ignore", "ignore", "pipe"] });
+  child.stderr.on("data", data => process.stderr.write(data));
+  child.on("exit", (code, signal) => console.log("Desktop exited", code, signal));
   for (let i = 0; i < 120 && !browser; i++) {
     try { browser = await chromium.connectOverCDP("http://127.0.0.1:" + debug, { timeout: 1000 }); }
     catch { if (child.exitCode !== null) throw Error("App exited " + child.exitCode); await sleep(500); }
@@ -93,6 +95,8 @@ try {
   assert(browser, "WebView2 connection failed");
   result.machine.webview = await browser.version();
   const page = browser.contexts()[0].pages()[0];
+  page.on("crash", () => console.error("WebView page crashed"));
+  browser.on("disconnected", () => console.log("WebView disconnected"));
   page.setDefaultTimeout(15000);
   await page.locator(".brand").waitFor({ timeout: 30000 });
   result.startupToHomeMs = performance.now() - start;
