@@ -31,10 +31,17 @@ test("validation follows app changes and rejects stale evidence", () => {
     assert.deepEqual(state.changed, ["src/app.js"]);
     assert.equal(stop(false).decision, "block");
     assert.ok(stop(true).systemMessage);
+    const readOnlyTurn = {session_id:"test-session", turn_id:"read-only"};
+    hook("start", readOnlyTurn);
+    writeFileSync(path.join(root, "README.md"), "Documentation only");
+    assert.deepEqual(hook("stop", readOnlyTurn), {});
     const report = {status:"reviewed", fingerprint:state.fingerprint, review:"Inspected the changed view", screenshotsHash:"images"};
     assert.equal(isValidated(state, report, "images"), true);
     assert.equal(isValidated(state, report, "other"), false);
     writeFileSync(file, "changed again");
+    assert.equal(hook("stop", readOnlyTurn).decision, "block");
+    hook("start", readOnlyTurn);
+    assert.ok(hook("stop", {...readOnlyTurn, stop_hook_active:true}).systemMessage);
     assert.equal(isValidated(snapshot(root), report, "images"), false);
     git("add", "src/app.js");
     git("commit", "-m", "second");

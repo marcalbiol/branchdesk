@@ -53,25 +53,34 @@ function main(mode, args) {
   const root = execFileSync("git", ["rev-parse","--show-toplevel"], {encoding:"utf8"}).trim();
   const loc = locations(root);
   const state = snapshot(root);
-  const report = readReport(loc.report);
-  let screenshotsHash = null;
-  try { screenshotsHash = screenshotDigest(loc.screenshots); } catch {}
   if (mode === "start") {
     const event = hookEvent();
     const file = turnFile(loc, event);
     if (file) {
       mkdirSync(path.dirname(file), {recursive:true});
-      writeFileSync(file, JSON.stringify({fingerprint:state.fingerprint, dirty:!!state.changed.length}));
+      try {
+        writeFileSync(file, JSON.stringify({fingerprint:state.fingerprint}), {flag:"wx"});
+      } catch (error) {
+        // A follow-up prompt in the same turn must keep the original snapshot.
+        if (error.code !== "EEXIST") throw error;
+      }
     }
     process.stdout.write("{}");
     return;
   }
+
+  const report = readReport(loc.report);
+  let screenshotsHash = null;
+  try { screenshotsHash = screenshotDigest(loc.screenshots); } catch {}
+
   if (mode === "stop") {
     const event = hookEvent();
     const file = turnFile(loc, event);
     const baseline = file ? readReport(file) : null;
-    const changedDuringTurn = baseline && (baseline.fingerprint !== state.fingerprint || baseline.dirty);
-    if ((!state.changed.length && !changedDuringTurn) || isValidated(state, report, screenshotsHash)) {
+    const needsValidation = baseline?.fingerprint
+      ? baseline.fingerprint !== state.fingerprint
+      : state.changed.length > 0;
+    if (!needsValidation || isValidated(state, report, screenshotsHash)) {
       process.stdout.write("{}");
       return;
     }
@@ -85,15 +94,19 @@ function main(mode, args) {
   mkdirSync(loc.dir, {recursive:true});
   const save = data => writeFileSync(loc.report, JSON.stringify(data, null, 2) + "\n");
   if (mode === "run") {
-    save({status:"running", fingerprint:state.fingerprint});
+    const workers = Number(process.env.BRANCHDESK_TEST_WORKERS ?? "2");
+    if (!Number.isSafeInteger(workers) || workers < 1)
+      throw Error("BRANCHDESK_TEST_WORKERS must be a positive integer.");
     const cli = require.resolve("@playwright/test/cli");
-    const result = spawnSync(process.execPath, [cli,"test","--workers=2","--output",path.join(loc.dir,"playwright-results")], {
+    const evidence = {fingerprint:state.fingerprint, workers};
+    save({status:"running", ...evidence});
+    const result = spawnSync(process.execPath, [cli,"test","--workers",String(workers),"--output",path.join(loc.dir,"playwright-results")], {
       cwd:root, stdio:"inherit",
       env:{...process.env, BRANCHDESK_CAPTURE_VISUAL:"1"}
     });
     if (result.error || result.status !== 0) throw Error("Playwright failed: " + (result.error?.message || result.status));
     if (snapshot(root).fingerprint !== state.fingerprint) throw Error("App files changed during validation; rerun.");
-    save({status:"tests-passed", fingerprint:state.fingerprint,
+    save({status:"tests-passed", ...evidence,
       screenshotsHash:screenshotDigest(loc.screenshots), time:new Date().toISOString()});
     console.log("Tests passed. Inspect screenshots in .branchdesk/validation/screenshots and the affected flows, then run pnpm validate:review -- \"your review\".");
   } else if (mode === "review") {

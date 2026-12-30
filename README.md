@@ -103,8 +103,9 @@ pnpm build
 The Node suite covers diff parsing, graph layout, workspace grouping and file watching. Rust tests use disposable Git repositories and local bare remotes. Playwright exercises the renderer and mocked Tauri calls. Native WebDriver coverage is planned separately.
 
 Codex validation uses the project-local `ui-validator` agent, the
-`validate-app` skill and a trusted lifecycle hook. Run `pnpm validate:app`,
-inspect the affected views, then record the review with `pnpm validate:review`.
+`validate-app` skill and a trusted lifecycle hook. Start with the affected
+Playwright specs, then run `pnpm validate:app` for the full suite at the end.
+Inspect the affected views and record the review with `pnpm validate:review`.
 See [the testing strategy](docs/testing.md#codex-application-validation) for setup and limitations.
 
 See [the test strategy](docs/testing.md) for the coverage matrix and remaining scenarios.
