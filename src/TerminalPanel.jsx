@@ -1,0 +1,107 @@
+import React,{useEffect,useRef,useState} from "react";
+import {Terminal as XTerminal} from "@xterm/xterm";
+import {FitAddon} from "@xterm/addon-fit";
+import {invoke} from "@tauri-apps/api/core";
+import {listen} from "@tauri-apps/api/event";
+import {Plus, X, Terminal as TerminalIcon, ChevronDown} from "lucide-react";
+import "@xterm/xterm/css/xterm.css";
+import "./terminal.css";
+
+function TerminalView({tab,active,handlers,onStatus}) {
+  const host=useRef(null),term=useRef(null),fit=useRef(null),started=useRef(false),queue=useRef(Promise.resolve());
+  useEffect(()=>{
+    let live=true;
+    const t=new XTerminal({cursorBlink:true,scrollback:3000,fontSize:13,theme:{background:"#17191f",foreground:"#d7dbe5"}});
+    const addon=new FitAddon();t.loadAddon(addon);t.open(host.current);term.current=t;fit.current=addon;
+    try{if(active)addon.fit();}catch{}
+    handlers.current.set(tab.id,bytes=>t.write(Uint8Array.from(bytes)));
+    const input=t.onData(data=>{
+      if(!started.current)return;
+      queue.current=queue.current.catch(()=>{}).then(async()=>{
+        for(let i=0;i<data.length;i+=4096)await invoke("terminal_write",{id:tab.id,data:data.slice(i,i+4096)});
+      }).catch(e=>{if(live)t.writeln("\r\n"+String(e));});
+    });
+    const resize=t.onResize(({rows,cols})=>{
+      if(started.current)invoke("terminal_resize",{id:tab.id,rows,cols}).catch(()=>{});
+    });
+    const observer=new ResizeObserver(()=>{try{if(host.current?.clientWidth&&host.current?.clientHeight)addon.fit();}catch{}});
+    observer.observe(host.current);
+    started.current=true;
+    invoke("terminal_start",{id:tab.id,path:tab.path,shell:tab.shell,rows:t.rows,cols:t.cols}).then(()=>{
+      if(!live){invoke("terminal_close",{id:tab.id}).catch(()=>{});return;}
+      started.current=true;
+      invoke("terminal_resize",{id:tab.id,rows:t.rows,cols:t.cols}).catch(()=>{});
+    }).catch(e=>{started.current=false;if(live){t.writeln("Unable to start terminal: "+String(e));onStatus(tab.id,"failed");}});
+    return()=>{
+      live=false;handlers.current.delete(tab.id);observer.disconnect();input.dispose();resize.dispose();t.dispose();
+      if(started.current)invoke("terminal_close",{id:tab.id}).catch(()=>{});
+      started.current=false;
+    };
+  },[tab.id]);
+  useEffect(()=>{if(active&&term.current){try{fit.current.fit();term.current.focus();}catch{}}},[active]);
+  return <div className="terminal-view" style={{display:active?"block":"none"}} ref={host}/>;
+}
+
+export default function TerminalPanel({repo,visible,openRequest,onHide}) {
+  const [profiles,setProfiles]=useState([]),[ready,setReady]=useState(false),[error,setError]=useState("");
+  const [tabs,setTabs]=useState([]),[active,setActive]=useState(""),[shell,setShell]=useState("");
+  const [closing,setClosing]=useState(""),[height,setHeight]=useState(280);
+  const handlers=useRef(new Map()),tabsRef=useRef([]),lastRequest=useRef(0);
+  tabsRef.current=tabs;
+  const status=(id,value)=>setTabs(list=>list.map(t=>t.id===id?{...t,status:value}:t));
+  useEffect(()=>{
+    let live=true,unlisten=[];
+    Promise.all([
+      listen("terminal-output",e=>handlers.current.get(e.payload.id)?.(e.payload.data)),
+      listen("terminal-exit",e=>status(e.payload.id,"exited"+(e.payload.code==null?"":" ("+e.payload.code+")"))),
+      invoke("terminal_profiles")
+    ]).then(([a,b,p])=>{
+      if(!live){a();b();return;}
+      unlisten=[a,b];setProfiles(p);
+      let saved="";try{saved=localStorage.getItem("branchdesk.terminalShell")||"";}catch{}
+      setShell(p.find(x=>x.id===saved)?.id||p[0]?.id||"");setReady(true);
+    }).catch(e=>{if(live)setError(String(e));});
+    return()=>{live=false;unlisten.forEach(f=>f());};
+  },[]);
+  function create() {
+    if(repo.demo||!shell)return;
+    const id=crypto.randomUUID();
+    setTabs(list=>[...list,{id,path:repo.path,name:repo.name,shell,status:"running"}]);setActive(id);
+  }
+  useEffect(()=>{
+    if(!visible||!ready||!openRequest||lastRequest.current===openRequest)return;
+    lastRequest.current=openRequest;
+    const existing=tabsRef.current.find(t=>t.path===repo.path&&t.status==="running");
+    if(existing)setActive(existing.id);else create();
+  },[visible,ready,openRequest,repo.path,shell]);
+  function close(id) {
+    const list=tabsRef.current.filter(t=>t.id!==id);
+    setTabs(list);if(active===id)setActive(list.at(-1)?.id||"");setClosing("");
+  }
+  function drag(e) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const start=e.clientY,initial=height;
+    const move=ev=>setHeight(Math.max(160,Math.min(window.innerHeight*0.7,initial+start-ev.clientY)));
+    const end=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);};
+    window.addEventListener("pointermove",move);window.addEventListener("pointerup",end);
+  }
+  return <section className="terminal-panel" style={{display:visible?"flex":"none",height}} aria-label="Integrated terminal">
+    <div className="terminal-resize" onPointerDown={drag} title="Resize terminal"/>
+    <header className="terminal-header"><TerminalIcon size={16}/><b>Terminal</b>
+      <div className="terminal-tabs">{tabs.map(t=><div key={t.id} className={active===t.id?"terminal-tab active":"terminal-tab"}>
+        <button title={t.path} onClick={()=>setActive(t.id)}>{t.name} · {t.shell}</button>
+        <button aria-label={"Close terminal "+t.name} onClick={()=>t.status==="running"?setClosing(t.id):close(t.id)}><X size={13}/></button>
+      </div>)}</div>
+      <select aria-label="Terminal shell" value={shell} onChange={e=>{setShell(e.target.value);try{localStorage.setItem("branchdesk.terminalShell",e.target.value);}catch{}}}>{profiles.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
+      <button className="icon-btn" title="New terminal" disabled={repo.demo||!shell} onClick={create}><Plus size={16}/></button>
+      <button className="icon-btn" title="Hide terminal" onClick={onHide}><ChevronDown size={16}/></button>
+    </header>
+    {closing&&<div className="terminal-confirm" role="alertdialog" aria-label="Close terminal"><span>Close this terminal and stop its running processes?</span>
+      <button className="secondary" onClick={()=>setClosing("")}>Cancel</button><button className="primary" onClick={()=>close(closing)}>Close terminal</button></div>}
+    <div className="terminal-body">
+      {tabs.map(t=><TerminalView key={t.id} tab={t} active={visible&&active===t.id} handlers={handlers} onStatus={status}/>)}
+      {!tabs.length&&<p>{error|| (repo.demo?"Open a local repository to start a terminal.":profiles.length?"Select New terminal to start a session.":"No supported shell found.")}</p>}
+      {tabs.find(t=>t.id===active&&t.status!=="running")&&<div className="terminal-exit">{tabs.find(t=>t.id===active)?.status}</div>}
+    </div>
+  </section>;
+}

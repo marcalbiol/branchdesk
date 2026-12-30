@@ -3,7 +3,7 @@ import React, {useEffect, useRef} from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, CloudDownload, GitBranch, GitCommitHorizontal,
   History, Layers3, FolderOpen, RefreshCw, ListPlus, ListMinus, MoreHorizontal,
-  Settings2, CircleHelp, Wrench
+  Settings2, CircleHelp, Wrench, Terminal
 } from "lucide-react";
 
 export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction}) {
@@ -25,6 +25,7 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
     ["branches","Manage branches",GitBranch,false,"Create, compare, or switch branches"],
     ["history","Browse history",History,false,"Inspect commit history"],
     ["stashes","Manage stashes",Layers3,false,"Save and restore uncommitted changes"],
+    ["terminal","Terminal",Terminal,repo.demo,"Open a terminal in the active project"],
   ];
   const sync=[
     ["fetch","Fetch",CloudDownload,busy,"Download remote references"],

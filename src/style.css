@@ -86,3 +86,15 @@
 
 .blame-line { display: grid; grid-template-columns: 80px 130px 50px minmax(200px,1fr); gap: 12px; padding: 3px 8px; }
 .confirm-dialog select { display: block; width: 100%; margin: 8px 0; padding: 8px; color: inherit; background: var(--panel, #25232e); }
+
+.rebase-dialog { width: min(850px, 94vw); max-height: 85vh; overflow: auto; }
+.rebase-list { max-height: 45vh; overflow: auto; }
+.rebase-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid #5555; }
+.rebase-row span { flex: 1; }
+.rebase-row select { width: auto; }
+.rebase-row input { flex-basis: 100%; }
+
+.merge-panes.with-base { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.special-conflict { flex: 1; padding: 24px; }
+.special-conflict p { margin: 12px 0; color: var(--muted); }
+.special-conflict button { margin-right: 8px; }

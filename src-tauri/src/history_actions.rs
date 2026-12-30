@@ -64,6 +64,9 @@ pub fn run(repo: &Path, action: &str, arg: &str) -> Result<Value, String> {
             if !["merge", "cherry-pick", "revert", "rebase"].contains(&op.as_str()) {
                 return Err("No supported Git operation is in progress.".into());
             }
+            if op == "rebase" && super::rebase::finish(repo, action == "abort")? {
+                return Ok(json!(true));
+            }
             let flag = if action == "continue" {
                 "--continue"
             } else {

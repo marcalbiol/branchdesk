@@ -24,3 +24,13 @@ For each increment, define acceptance criteria, add tests, implement, run the re
 Auto-fetch is available in Settings for the active repository, with an opt-in interval in minutes. Native desktop E2E and installer validation remain separate release gates described in `docs/testing.md`.
 
 The terminal is prioritized for the next work session. See [the daily TODO](todo-2026-12-30.md) for the proposed implementation and validation steps.
+
+## Multi-provider project workspace
+
+The longer-term goal is a single workspace for repositories hosted on GitHub, Bitbucket and Gitea, with project-specific execution environments.
+
+- Add provider adapters for repository discovery, pull requests and reviews. Support self-hosted endpoints and explicit account selection.
+- Add per-project run configurations for build, test, install and start commands, working directories and environment selection.
+- Store secrets in the operating system credential store. Keep secrets out of logs and shared project configuration.
+- Show process status and output, support stopping processes, and require explicit execution of project commands.
+- Cover provider permission failures and process lifecycle with integration tests, followed by real-repository E2E coverage.

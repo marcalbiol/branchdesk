@@ -19,8 +19,11 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Configure theme, density, default diff view, refresh interval and session restoration.
 - Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.
 - Search actions with Ctrl+K or Cmd+K.
+- Interactive rebase for linear histories, with plan preview, published-history warning and recovery references.
+- Resolve text, binary and modify/delete conflicts. Inspect the merge base and navigate conflicted files.
+- Open an integrated terminal in the active repository, with tabs, shell selection and Ctrl+backtick. Commands run with the current user's permissions.
 
-This is an early development release. Interactive rebase, advanced binary merge resolution and hosting-provider pull request integration are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
+This is an early development release. Hosting-provider pull request integration and project run configurations are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
 
 ## Requirements
 

@@ -50,3 +50,9 @@ and bulk staging. Native tests verify that staging and unstaging all files
 preserves working-tree contents in disposable repositories.
 
 Set BRANCHDESK_TEST_PORT to use a separate Playwright server port when another development server is running.
+
+## Rebase, conflicts and terminal
+
+Rust integration tests exercise linear rebase plans, recovery references, rejection of stale or dirty plans, conflict abort, binary selection, modify/delete and rename/delete resolution. A PTY smoke test exercises real input and resizing. The terminal and rebase UI still need native Tauri E2E coverage.
+
+The next E2E milestone uses pinned public GitHub repositories and disposable local clones and bare remotes. Keep network-dependent tests separate from offline tests. Do not push to public repositories. Replace simulated renderer IPC in real-workflow tests as described in the [daily TODO](todo-2026-12-30.md).

@@ -1,11 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use serde::Serialize;
 use serde_json::{json, Value};
+mod conflicts;
 mod history_actions;
 mod partial;
+mod rebase;
 mod repo_tools;
 mod revisions;
 mod stashes;
+mod terminal;
 use std::{
     fs,
     hash::{Hash, Hasher},
@@ -129,6 +132,8 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "rebase_preview" => rebase::preview(&repo, a),
+        "rebase_start" => rebase::start(&repo, serde_json::from_str(v).map_err(|e| e.to_string())?),
         "worktree_list" => repo_tools::worktrees(&repo),
         "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" => {
             repo_tools::worktree_action(&repo, action, a, v)
@@ -232,37 +237,12 @@ fn execute(
             };
             Ok(json!({"original":original,"modified":modified}))
         }
-        "conflict" => {
-            if !changes(&repo)?.iter().any(|c| c.path == a && c.conflict) {
-                return Err("File is no longer in conflict".into());
-            }
-            let base = format!(":1:{a}");
-            let ours = format!(":2:{a}");
-            let theirs = format!(":3:{a}");
-            let current = checked_file(&repo, a)
-                .ok()
-                .and_then(|p| fs::read_to_string(p).ok())
-                .unwrap_or_default();
-            Ok(
-                json!({"base":optional_git(&repo,&["show",&base]),"ours":optional_git(&repo,&["show",&ours]),
-                    "theirs":optional_git(&repo,&["show",&theirs]),"current":current}),
-            )
-        }
-        "resolve" => {
-            let payload: Value = serde_json::from_str(v).map_err(|e| e.to_string())?;
-            if !changes(&repo)?.iter().any(|c| c.path == a && c.conflict) {
-                return Err("File is no longer in conflict".into());
-            }
-            let file = checked_file(&repo, a)?;
-            let current = fs::read_to_string(&file).map_err(|e| e.to_string())?;
-            if payload["expected"].as_str() != Some(current.as_str()) {
-                return Err("File changed externally. Reopen the merge editor.".into());
-            }
-            let result = payload["result"].as_str().ok_or("Missing result")?;
-            fs::write(file, result).map_err(|e| e.to_string())?;
-            git(&repo, &["add", "--", a])?;
-            Ok(json!(true))
-        }
+        "conflict" => conflicts::inspect(&repo, a),
+        "resolve" => conflicts::resolve(
+            &repo,
+            a,
+            serde_json::from_str(v).map_err(|e| e.to_string())?,
+        ),
         "stage_all" | "unstage_all" => {
             if changes(&repo)?.iter().any(|c| c.conflict) {
                 return Err("Resolve conflicts before updating all files.".into());
@@ -421,9 +401,32 @@ async fn git_request(
     .map_err(|e| e.to_string())?
 }
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--branchdesk-editor") {
+        if rebase::editor(&args[1..]).is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
+    use tauri::Manager;
     tauri::Builder::default()
+        .manage(terminal::Terminals::default())
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                let terminals = window.state::<terminal::Terminals>().inner().clone();
+                terminals.close_all();
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![git_request, clone_repository])
+        .invoke_handler(tauri::generate_handler![
+            git_request,
+            clone_repository,
+            terminal::terminal_profiles,
+            terminal::terminal_start,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_close
+        ])
         .run(tauri::generate_context!())
         .expect("error running Branchdesk");
 }
@@ -503,7 +506,10 @@ mod tests {
         git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
         let detached = f.call("status", None, None).unwrap()["historyKey"].clone();
         git(&f.repo, &["switch", "--detach", "HEAD^"]).unwrap();
-        assert_ne!(f.call("status", None, None).unwrap()["historyKey"], detached);
+        assert_ne!(
+            f.call("status", None, None).unwrap()["historyKey"],
+            detached
+        );
     }
 
     #[test]
@@ -518,7 +524,10 @@ mod tests {
         assert_eq!(staged["changes"][0]["index"], "M");
         assert_eq!(staged["changes"][1]["index"], "A");
         f.call("unstage_all", None, None).unwrap();
-        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(), "edited\n");
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "edited\n"
+        );
         assert_eq!(fs::read_to_string(f.repo.join("new.txt")).unwrap(), "new\n");
         let state = f.call("status", None, None).unwrap();
         assert_eq!(state["changes"][0]["index"], " ");
@@ -952,5 +961,171 @@ mod tests {
         assert_eq!(lines[1]["text"], "second");
         assert_eq!(lines[1]["line"], 2);
         assert!(f.call("blame", Some("../outside"), None).is_err());
+    }
+    #[test]
+    fn interactive_rebase_rewords_squashes_and_keeps_backup() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "one\n");
+        f.commit("one");
+        f.write("file.txt", "two\n");
+        f.commit("two");
+        let p = rebase::test_plan(&f.repo, "HEAD~2").unwrap();
+        let commits = p["commits"].as_array().unwrap();
+        let script = f.dir.join("editor.sh");
+        let body = "set -eu\nif [ \"$1\" = sequence ]; then\n  cp \"$BRANCHDESK_REBASE_STATE/todo\" \"$2\"\nelse\n  n=$(cat \"$BRANCHDESK_REBASE_STATE/cursor\")\n  cp \"$BRANCHDESK_REBASE_STATE/message-$n\" \"$2\"\n  echo $((n+1)) > \"$BRANCHDESK_REBASE_STATE/cursor\"\nfi\n";
+        fs::write(&script, body).unwrap();
+        let editor = format!(
+            "sh '{}'",
+            script
+                .to_string_lossy()
+                .replace('\\', "/")
+                .replace('\'', "'\\''")
+        );
+        let payload = json!({"base":p["base"],"head":p["head"],"entries":[
+            {"hash":commits[0]["hash"],"action":"reword","message":"first renamed"},
+            {"hash":commits[1]["hash"],"action":"squash","message":"combined"}
+        ]});
+        rebase::test_start(&f.repo, payload, editor).unwrap();
+        assert_eq!(
+            git(&f.repo, &["log", "-1", "--format=%s"]).unwrap().trim(),
+            "combined"
+        );
+        assert_eq!(
+            git(&f.repo, &["rev-list", "--count", "HEAD"])
+                .unwrap()
+                .trim(),
+            "2"
+        );
+        assert_eq!(
+            revisions::commit(&f.repo, p["backup"].as_str().unwrap()).unwrap(),
+            p["head"]
+        );
+    }
+    #[test]
+    fn interactive_rebase_rejects_stale_dirty_and_published_plans() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "one\n");
+        f.commit("one");
+        let p = rebase::test_plan(&f.repo, "HEAD~1").unwrap();
+        let payload = json!({"base":p["base"],"head":p["head"],"entries":[
+            {"hash":p["commits"][0]["hash"],"action":"pick"}
+        ]});
+        f.write("file.txt", "dirty\n");
+        assert!(rebase::start(&f.repo, payload.clone()).is_err());
+        git(&f.repo, &["restore", "file.txt"]).unwrap();
+        git(&f.repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]).unwrap();
+        assert!(rebase::start(&f.repo, payload.clone()).is_err());
+        let mut stale = payload;
+        stale["allowPublished"] = json!(true);
+        stale["head"] = json!("wrong");
+        assert!(rebase::start(&f.repo, stale).is_err());
+    }
+    #[test]
+    fn binary_conflict_selects_exact_blob_and_rejects_stale_snapshot() {
+        let f = Fixture::new();
+        fs::write(f.repo.join("file.txt"), [0, 1, 2]).unwrap();
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        fs::write(f.repo.join("file.txt"), [0, 3, 4]).unwrap();
+        f.commit("feature");
+        f.call("switch", Some("main"), None).unwrap();
+        fs::write(f.repo.join("file.txt"), [0, 5, 6]).unwrap();
+        f.commit("main");
+        assert!(f.call("merge", Some("feature"), None).is_err());
+        let info = f.call("conflict", Some("file.txt"), None).unwrap();
+        assert_eq!(info["kind"], "binary");
+        fs::write(f.repo.join("file.txt"), [0, 7, 8]).unwrap();
+        let stale = json!({"snapshot":info["snapshot"],"choice":"theirs"}).to_string();
+        assert!(f.call("resolve", Some("file.txt"), Some(&stale)).is_err());
+        let fresh = f.call("conflict", Some("file.txt"), None).unwrap();
+        let resolve = json!({"snapshot":fresh["snapshot"],"choice":"theirs"}).to_string();
+        f.call("resolve", Some("file.txt"), Some(&resolve)).unwrap();
+        assert_eq!(fs::read(f.repo.join("file.txt")).unwrap(), [0, 3, 4]);
+        assert!(
+            !f.call("status", None, None).unwrap()["changes"][0]["conflict"]
+                .as_bool()
+                .unwrap()
+        );
+    }
+    #[test]
+    fn modify_delete_conflict_can_resolve_as_deleted() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        git(&f.repo, &["rm", "file.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "delete"]).unwrap();
+        f.call("switch", Some("main"), None).unwrap();
+        f.write("file.txt", "modified\n");
+        f.commit("modify");
+        assert!(f.call("merge", Some("feature"), None).is_err());
+        let info = f.call("conflict", Some("file.txt"), None).unwrap();
+        assert_eq!(info["kind"], "modify-delete");
+        assert_eq!(info["hasTheirs"], false);
+        let resolve = json!({"snapshot":info["snapshot"],"choice":"theirs"}).to_string();
+        f.call("resolve", Some("file.txt"), Some(&resolve)).unwrap();
+        assert!(!f.repo.join("file.txt").exists());
+    }
+    #[test]
+    fn rename_delete_conflict_can_keep_renamed_file() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        git(&f.repo, &["rm", "file.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "delete"]).unwrap();
+        f.call("switch", Some("main"), None).unwrap();
+        git(&f.repo, &["mv", "file.txt", "renamed.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "rename"]).unwrap();
+        assert!(f.call("merge", Some("feature"), None).is_err());
+        let info = f.call("conflict", Some("renamed.txt"), None).unwrap();
+        let payload = json!({"snapshot":info["snapshot"],"choice":"ours"}).to_string();
+        f.call("resolve", Some("renamed.txt"), Some(&payload))
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(f.repo.join("renamed.txt")).unwrap(),
+            "base\n"
+        );
+        assert!(!f.call("status", None, None).unwrap()["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["conflict"] == true));
+    }
+    #[test]
+    fn interrupted_rebase_can_abort_to_original_head() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "one\n");
+        f.commit("one");
+        f.write("file.txt", "two\n");
+        f.commit("two");
+        let p = rebase::test_plan(&f.repo, "HEAD~2").unwrap();
+        let c = p["commits"].as_array().unwrap();
+        let script = f.dir.join("sequence.sh");
+        fs::write(&script, "cp \"$BRANCHDESK_REBASE_STATE/todo\" \"$2\"\n").unwrap();
+        let editor = format!(
+            "sh '{}'",
+            script
+                .to_string_lossy()
+                .replace('\\', "/")
+                .replace('\'', "'\\''")
+        );
+        let payload = json!({"base":p["base"],"head":p["head"],"entries":[
+            {"hash":c[1]["hash"],"action":"pick"},{"hash":c[0]["hash"],"action":"pick"}
+        ]});
+        assert!(rebase::test_start(&f.repo, payload, editor).is_err());
+        assert_eq!(history_actions::in_progress(&f.repo), "rebase");
+        f.call("abort", None, None).unwrap();
+        assert_eq!(revisions::commit(&f.repo, "HEAD").unwrap(), p["head"]);
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "two\n"
+        );
     }
 }

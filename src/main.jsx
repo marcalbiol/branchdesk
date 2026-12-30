@@ -11,9 +11,11 @@ import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
 import StashManager from "./StashManager";
+import RebaseDialog from "./RebaseDialog";
 import WorkspaceToolbar, {NextAction} from "./WorkspaceToolbar";
 import RepositoryTools from "./RepositoryTools";
 import {demoPatch,demoApply} from "./partial";
+const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
 
@@ -68,6 +70,8 @@ function App() {
   const [merge,setMerge]=useState(null);
   const [pendingMerge,setPendingMerge]=useState("");
   const [historyAction,setHistoryAction]=useState(null);
+  const [rebaseOpen,setRebaseOpen]=useState(false);
+  const [terminalVisible,setTerminalVisible]=useState(false),[terminalOpened,setTerminalOpened]=useState(false),[terminalRequest,setTerminalRequest]=useState(0);
   const [amendMessage,setAmendMessage]=useState("");
   const [query,setQuery]=useState("");
   const [palette,setPalette]=useState(false);
@@ -84,6 +88,17 @@ function App() {
   const selectedChange=repo.changes.find(c=>c.path===selected);
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page,mode,message,logOpen,folderClosed});
+  useEffect(()=>{setTerminalVisible(false);},[repo.path]);
+  useEffect(()=>{
+    const key=e=>{
+      if((e.ctrlKey||e.metaKey)&&e.key.charCodeAt(0)===96&&!repo.demo){
+        e.preventDefault();setTerminalOpened(true);
+        if(terminalVisible)setTerminalVisible(false);
+        else {setTerminalVisible(true);setTerminalRequest(n=>n+1);}
+      }
+    };
+    window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
+  },[repo.demo,terminalVisible]);
   useEffect(()=>{writeStored("branchdesk.settings",settings);},[settings]);
   useEffect(()=>{
     const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
@@ -240,7 +255,7 @@ function App() {
     setBusy(true);
     try {
       if(repo.demo) setRepo(r=>({...r,changes:r.changes.map(c=>c.path===merge.path?{...c,index:"M",work:" ",conflict:false}:c)}));
-      else {await request(repo.path,"resolve",merge.path,JSON.stringify({expected:merge.data.current,result}));await refresh();}
+      else {await request(repo.path,"resolve",merge.path,JSON.stringify({expected:merge.data.current,snapshot:merge.data.snapshot,...(typeof result==="string"?{result}:result)}));await refresh();}
       setMerge(null);flash("Conflict resolved and staged");
     }catch(e){flash(String(e))}finally{setBusy(false)}
   }
@@ -282,7 +297,8 @@ function App() {
   },[repo,scope]);
   function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>s==="staged"?c.index!==" "&&c.index!=="?"&&!c.conflict:c.work!==" "||c.index==="?"||c.conflict);setSelected(c?.path||"");}
   function workspaceAction(id) {
-    if(id==="commit"){
+    if(id==="terminal"){setTerminalOpened(true);setTerminalVisible(true);setTerminalRequest(n=>n+1);}
+    else if(id==="commit"){
       setPage("changes");
       if(stagedCount)selectScope("staged");
       requestAnimationFrame(()=>document.getElementById("commit-msg")?.focus());
@@ -402,10 +418,12 @@ function App() {
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
           <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         <section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Branches</h1><p>Manage local branches in this repository.</p>
+          <button className="secondary back-branches" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}>Interactive rebase</button>
           <form className="branch-form" onSubmit={e=>{e.preventDefault();const n=new FormData(e.currentTarget).get("branch");if(n)operation("branch",n);e.currentTarget.reset();}}>
             <input name="branch" placeholder="New branch name" required/><button className="primary"><Plus size={15}/> Create branch</button></form>
           {repo.branches.map(b=><div className="branch-card" key={b}><GitBranch size={17}/><b>{b}</b>{b===repo.branch?<span className="stat">Current</span>:<div className="branch-actions"><button className="secondary" onClick={()=>{setCompareTarget(b);setPage("compare");}}>Compare</button><button className="secondary" onClick={()=>setPendingMerge(b)}><GitMerge size={14}/> Merge into current</button><button className="secondary" onClick={()=>operation("switch",b)}>Checkout</button></div>}</div>)}
         </section>}
+        {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}/></Suspense>}
         <section className={"history-panel "+(!logOpen?"closed":"")}>
           <div className="history-head"><button className="history-toggle" onClick={()=>setLogOpen(!logOpen)}><GitCommitHorizontal size={17}/> Git log {logOpen?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>
             <span className="history-meta">Recent commits</span><button className="icon-btn push-right" title="Open full log" onClick={()=>setPage("history")}><ArrowRight size={16}/></button></div>
@@ -417,6 +435,7 @@ function App() {
       {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
+    {rebaseOpen&&<RebaseDialog repo={repo} onClose={()=>setRebaseOpen(false)} onChanged={async()=>{await refresh();setPage("changes");}}/>}
     {historyAction&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirm history operation">
       <h2>Confirm {historyAction.action.replace("_"," ")}</h2>
       <p>{historyAction.action==="abort"?"Abort the current Git operation? Resolution edits may be discarded.":historyAction.action==="undo"?"Move HEAD back one commit and keep its changes staged. Remote-tracking commits are protected.":historyAction.action==="amend"?"Replace the last commit with the staged changes and a new message. Remote-tracking commits are protected.":"Git will apply this operation to the current branch. Conflicts may require resolution."}</p>
@@ -429,7 +448,7 @@ function App() {
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
     {dialog==="connect"&&<ConnectDialog repo={repo} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onError={flash}/>}
-    {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor file={merge.path} data={merge.data} busy={busy} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
+    {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor key={merge.path} file={merge.path} data={merge.data} busy={busy} conflictCount={conflictCount} onNext={()=>{const files=repo.changes.filter(c=>c.conflict);const i=files.findIndex(c=>c.path===merge.path);openMerge(files[(i+1)%files.length].path);}} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>
       <div><Search size={18}/><input autoFocus placeholder="Search actions…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>Esc</kbd></div>
