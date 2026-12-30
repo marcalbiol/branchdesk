@@ -33,7 +33,7 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
   useEffect(()=>{
     const instance=monaco.editor.create(el.current,{
       value, language, readOnly, theme:theme==="light"?"vs":"vs-dark", automaticLayout:true,
-      minimap:{enabled:false}, fontSize:13, lineHeight:22, scrollBeyondLastLine:false,
+      minimap:{enabled:false}, lineNumbers:"on", fontSize:13, lineHeight:22, scrollBeyondLastLine:false,
       wordWrap:"off", padding:{top:12}, renderLineHighlight:"none", folding:false,
       overviewRulerLanes:0, hideCursorInOverviewRuler:true, scrollbar:{verticalScrollbarSize:8}
     });

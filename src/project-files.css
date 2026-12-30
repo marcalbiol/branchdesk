@@ -37,6 +37,15 @@
 .sensitive-warning{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;color:var(--muted)}
 .sensitive-warning svg{color:#d39a45}
 .file-tree-name svg{margin-left:5px;vertical-align:middle;color:#d39a45}
+.quick-file-open{width:min(560px,92vw)}
+.quick-file-open>p{padding:9px;color:var(--muted);font-size:12px}
+.palette>.quick-file-results{display:block;max-height:min(50vh,400px);overflow:auto}
+.quick-file-results button{width:100%;display:flex;align-items:center;gap:8px;padding:8px;text-align:left;border-radius:4px;color:var(--muted)}
+.quick-file-results button.active{background:var(--accent-bg);color:var(--accent)}
+.quick-file-results button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.quick-file-results button svg{flex-shrink:0}
+.quick-file-open>div:first-child>button{padding:4px 6px;color:var(--muted)}
+[data-theme=light] .quick-file-open input{color:#303445}
 @media(max-width:800px){
   .project-files{flex-direction:column;margin:8px}
   .project-files-tree{width:100%;min-width:0;max-width:none;flex:0 0 42%;min-height:100px;border-right:0;border-bottom:1px solid var(--border)}

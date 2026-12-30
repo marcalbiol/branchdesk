@@ -192,6 +192,7 @@ function App() {
   const [content,setContent]=useState(demoContents["src/services/auth.service.ts"]);
   const [scope,setScope]=useState("work");
   const [page,setPage]=useState("changes");
+  const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const fileDrafts=useFileDrafts();
   const filesPreviousPage=useRef("changes");
   const [mode,setMode]=useState(settings.diffMode);
@@ -247,6 +248,16 @@ function App() {
     historyHash:log[historySelected]?.hash||"",compareTarget});
   latest.current={repo,selected,scope,workspace,context,refreshAfterWrite,session};
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
+  useEffect(()=>{
+    const key=e=>{
+      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="p"&&!home&&!dialog&&!merge&&!partial){
+        e.preventDefault();e.stopPropagation();
+        if(page!=="files")filesPreviousPage.current=page;
+        setPage("files");setFileSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);
+  },[home,dialog,merge,partial,page]);
   useEffect(()=>{
     const key=e=>{
       if((e.ctrlKey||e.metaKey)&&e.key.charCodeAt(0)===96&&!repo.demo){
@@ -376,6 +387,7 @@ function App() {
       setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
+      setFileSearchOpen(false);
       const visible=state.changes.filter(c=>inScope(c,ctx.scope));
       const selectedPath=visible.find(c=>c.path===ctx.selected)?.path||visible[0]?.path||"";
       setWorkspace(registered);setRepo({...state,demo:false});setHome(false);setSelected(selectedPath);
@@ -405,7 +417,7 @@ function App() {
     flash("Project disconnected. Local files were kept.");
   }
   function showHome() {
-    setHome(true);setMenu("");
+    setHome(true);setMenu("");setFileSearchOpen(false);
     ++openSequence.current;
     ++historySequence.current;historyPageTask.current=null;setHistoryMore(false);setHistoryLoading(false);
     openTask.current=null;
@@ -723,6 +735,7 @@ function App() {
             </PanelWindow>
           </div>
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+          searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
           onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
