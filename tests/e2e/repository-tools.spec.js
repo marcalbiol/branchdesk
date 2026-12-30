@@ -22,6 +22,11 @@ test("repository tools navigate and guard mutations",async({page})=>{
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.locator(".repo-text b")).toHaveText("repo");
+  const toolbar=page.getByRole("navigation",{name:"Git actions"});
+  await toolbar.getByRole("button",{name:"Add remote",exact:true}).click();
+  const connect=page.getByRole("dialog",{name:"Connect repository"});
+  await expect(connect.getByLabel("Remote name")).toHaveValue("origin");
+  await connect.getByRole("button",{name:"Cancel"}).click();
   await page.getByRole("button",{name:"Repository tools"}).click();
   await expect(page.getByText("/repo",{exact:true})).toBeVisible();
   await page.getByRole("tab",{name:"Reflog"}).click();
@@ -57,8 +62,9 @@ test("Git remotes are managed from repository tools",async({page})=>{
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.locator(".repo-text b")).toHaveText("repo");
-  await page.getByRole("button",{name:"Repository tools"}).click();
-  await page.getByRole("tab",{name:"Remotes"}).click();
+  const toolbar=page.getByRole("navigation",{name:"Git actions"});
+  await expect(toolbar.getByRole("button",{name:"Remotes",exact:true})).toBeVisible();
+  await toolbar.getByRole("button",{name:"Remotes",exact:true}).click();
   await expect(page.getByText("origin",{exact:true})).toBeVisible();
   await expect(page.locator(".remote-card")).not.toContainText("secret");
   await page.getByRole("button",{name:"Edit fetch URL"}).click();
@@ -72,7 +78,8 @@ test("Git remotes are managed from repository tools",async({page})=>{
   await page.getByRole("button",{name:"Remove",exact:true}).click();
   await page.getByRole("dialog",{name:"Remove remote"}).getByRole("button",{name:"Remove remote"}).click();
   await expect(page.getByText("No Git remotes configured for this repository.")).toBeVisible();
+  await expect(toolbar.getByRole("button",{name:"Add remote",exact:true})).toBeVisible();
   await expect(page.locator(".workspace-identity strong")).toHaveText("Local repositories");
-  await page.getByRole("button",{name:"Add remote",exact:true}).click();
+  await toolbar.getByRole("button",{name:"Add remote",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Connect repository"}).getByRole("button",{name:"Add remote",exact:true}).last()).toBeVisible();
 });

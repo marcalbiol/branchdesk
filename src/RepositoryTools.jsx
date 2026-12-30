@@ -4,8 +4,8 @@ import {request} from "./api";
 import RemoteTools from "./RemoteTools";
 
 const tabs=[["worktrees","Worktrees",FolderOpen],["remotes","Remotes",GitFork],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
-export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRemoteAction}) {
-  const [tab,setTab]=useState("worktrees"),[entries,setEntries]=useState([]),[error,setError]=useState("");
+export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRemoteAction,initialTab="worktrees"}) {
+  const [tab,setTab]=useState(initialTab),[entries,setEntries]=useState([]),[error,setError]=useState("");
   const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
   const [branch,setBranch]=useState(""),[reference,setReference]=useState("HEAD"),[busy,setBusy]=useState(false);
   const [file,setFile]=useState(""),[blameFile,setBlameFile]=useState("");
