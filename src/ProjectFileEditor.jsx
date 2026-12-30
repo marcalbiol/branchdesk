@@ -11,7 +11,7 @@ export function fileLanguage(path) {
     toml:"ini",ini:"ini"})[ext]||"plaintext";
 }
 
-export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload}) {
+export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,showHidden=false,sensitiveConfirmed=false}) {
   const [original,setOriginal]=useState(draft?.original??initial);
   const [text,setText]=useState(draft?.text??initial);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -26,7 +26,7 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
     setBusy(true);setError("");
     try {
       if(repo.demo)onSaved(text);
-      else {await request(repo.path,"project_file_save",file,JSON.stringify({original,text}));onSaved(text);}
+      else {await request(repo.path,"project_file_save",file,JSON.stringify({original,text,showHidden,sensitiveConfirmed}));onSaved(text);}
       setOriginal(text);onDraft(null);
     }catch(e){setError(String(e));}finally{setBusy(false);}
   }

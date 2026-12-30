@@ -33,6 +33,10 @@
 .unsaved-dot{width:7px;height:7px;border-radius:50%;background:#e8ad61;flex-shrink:0}
 .project-file-preview>.code-editor{flex:1;min-height:0}
 .project-file-preview>[role=alert]{color:#e39a71}
+[data-theme=light] .project-file-preview>[role=alert]{color:#925820}
+.sensitive-warning{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;color:var(--muted)}
+.sensitive-warning svg{color:#d39a45}
+.file-tree-name svg{margin-left:5px;vertical-align:middle;color:#d39a45}
 @media(max-width:800px){
   .project-files{flex-direction:column;margin:8px}
   .project-files-tree{width:100%;min-width:0;max-width:none;flex:0 0 42%;min-height:100px;border-right:0;border-bottom:1px solid var(--border)}

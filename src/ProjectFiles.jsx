@@ -1,11 +1,12 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
-import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose} from "lucide-react";
+import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
 import {readStored,writeStored} from "./workspace";
 import {draftKey} from "./useFileDrafts";
 import {fileTreeStatus,statusLabel} from "./fileTreeStatus";
+import {isHiddenPath,isSensitivePath} from "./projectFilePolicy";
 const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
@@ -19,18 +20,18 @@ function demoList(parent) {
   return {entries:[...entries.values()].sort((a,b)=>(a.kind!=="directory")-(b.kind!=="directory")||a.name.localeCompare(b.name)),truncated:false};
 }
 
-function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,statuses,depth=0}) {
+function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden,depth=0}) {
   const [result,setResult]=useState(null),[error,setError]=useState("");
   useEffect(()=>{
     let live=true;setResult(null);setError("");
-    Promise.resolve(repo.demo?demoList(path):request(repo.path,"project_files",path))
+    Promise.resolve(repo.demo?demoList(path):request(repo.path,"project_files",path,showHidden?"show-hidden":""))
       .then(data=>{if(live)setResult(data);}).catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
-  },[repo.path,repo.demo,path,refresh]);
+  },[repo.path,repo.demo,path,refresh,showHidden]);
   return <div role="group">
     {error&&<p role="alert" className="file-tree-message">{error}</p>}
     {!result&&!error&&<p className="file-tree-message">Loading…</p>}
-    {result?.entries.map(entry=>{
+    {result?.entries.filter(entry=>showHidden||entry.kind!=="directory"||!isHiddenPath(entry.path)).map(entry=>{
       const directory=entry.kind==="directory",open=!!expanded[entry.path],status=statuses.get(entry.path);
       return <React.Fragment key={entry.path}>
         <button role="treeitem" aria-expanded={directory?open:undefined} aria-selected={!directory&&selected===entry.path}
@@ -40,10 +41,10 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
           onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
           {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
           {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileText size={16}/>}
-          <span className={"file-tree-name "+(status||"")}>{entry.name}</span>
+          <span className={"file-tree-name "+(status||"")}>{entry.name}{!directory&&isSensitivePath(entry.path)&&<ShieldAlert size={12} aria-label="Sensitive file"/>}</span>
           {status&&<span aria-hidden="true" className={"file-tree-status "+status}>{directory||status==="draft"?"●":({modified:"M",added:"A",deleted:"D",conflict:"!"})[status]}</span>}
         </button>
-        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh,statuses}} path={entry.path} depth={depth+1}/>}
+        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden}} path={entry.path} depth={depth+1}/>}
       </React.Fragment>;
     })}
     {result?.truncated&&<p className="file-tree-message">Directory limited to 2,000 entries.</p>}
@@ -60,6 +61,9 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
+  const [showHidden,setShowHidden]=useState(false),[confirmed,setConfirmed]=useState("");
+  const sensitive=isSensitivePath(state.selected);
+  const hidden=isHiddenPath(state.selected);
   const statuses=useMemo(()=>{
     const project=repo.demo?"example":repo.path;
     const paths=[...drafts.current.keys()].map(key=>JSON.parse(key)).filter(([p])=>p===project).map(([,path])=>path);
@@ -69,11 +73,11 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   useEffect(()=>{
     let live=true;setPreview(null);setError("");
     const draft=drafts.current.get(draftKey(repo,state.selected));
-    if(state.selected)Promise.resolve(draft?{modified:draft.original}:repo.demo?{modified:demoContents[state.selected]?.modified||""}:
-      request(repo.path,"project_file_preview",state.selected))
+    if(state.selected&&(!hidden||showHidden)&&(!sensitive||confirmed===state.selected))Promise.resolve(draft?{modified:draft.original}:repo.demo?{modified:demoContents[state.selected]?.modified||""}:
+      request(repo.path,"project_file_preview",state.selected,JSON.stringify({showHidden,sensitiveConfirmed:confirmed===state.selected})))
       .then(data=>{if(live)setPreview(data);}).catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
-  },[repo.path,repo.demo,state.selected,refresh]);
+  },[repo.path,repo.demo,state.selected,refresh,showHidden,confirmed]);
   const key=draftKey(repo,state.selected);
   function treeKeys(e) {
     if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
@@ -95,18 +99,25 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   return <section className="project-files">
     <PanelWindow as="aside" id="project-files-tree" title="Project tree" className="project-files-tree" dockAxis={narrow?"y":"x"}>
       <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
+        <button className="icon-btn" title={showHidden?"Hide heavy folders":"Show hidden heavy folders"} aria-pressed={showHidden}
+          onClick={()=>{setShowHidden(v=>!v);if(showHidden&&hidden){setConfirmed("");setState(s=>({...s,selected:""}));}}}>
+          {showHidden?<Eye size={15}/>:<EyeOff size={15}/>}</button>
         <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
-        <Directory {...{repo,refresh,statuses}} path="" expanded={state.expanded} selected={state.selected}
+        <Directory {...{repo,refresh,statuses,showHidden}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
-          onSelect={path=>{if(path!==state.selected){setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
+          onSelect={path=>{if(path!==state.selected){setConfirmed("");setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
       </div>
     </PanelWindow>
     <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
-      {state.selected?error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
+      {state.selected?hidden&&!showHidden?<p>Enable hidden folders to view this file.</p>:
+          sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
+            <p>This file may contain credentials or private keys. Open it only if you intend to view sensitive content.</p>
+            <button className="secondary" onClick={()=>setConfirmed(state.selected)}>Show sensitive file</button></div>:
+          error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
           preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
-            initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme}
+            initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme} showHidden={showHidden} sensitiveConfirmed={sensitive&&confirmed===state.selected}
             onDraft={value=>updateDraft(key,value)} onReload={()=>setRefresh(n=>n+1)}
             onSaved={text=>{if(repo.demo&&demoContents[state.selected])demoContents[state.selected].modified=text;onSaved();}}/></Suspense>:
           <p>Loading…</p>:
