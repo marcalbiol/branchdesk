@@ -447,7 +447,7 @@ fn execute(
                     "--all",
                     "--topo-order",
                     "-100",
-                    "--date=short",
+                    "--date=iso-strict",
                     "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1e",
                 ],
             )?;

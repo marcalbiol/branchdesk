@@ -29,6 +29,7 @@ import LayoutControls,{ResizeHandle} from "./LayoutControls.jsx";
 import {normalizeLayout} from "./workspaceLayout.js";
 import ProjectNavbar from "./ProjectNavbar";
 import PanelWindow from "./PanelWindow";
+import {formatCommitDate} from "./commitDate";
 import ProjectFiles from "./ProjectFiles";
 import ReviewScroll from "./ReviewScroll";
 import ReviewSteps from "./ReviewSteps";
@@ -947,7 +948,7 @@ function LogTable({log,selected,onSelect,virtual=false}) {
           {g.edges.map((e,k)=><path key={k} d={`M${12+e.from*13} 0 C${12+e.from*13} 14 ${12+e.to*13} 14 ${12+e.to*13} 28`} fill="none" stroke={colors[e.color%colors.length]} strokeWidth="2"/>)}
           <circle cx={12+g.lane*13} cy="14" r="4.5" fill={colors[g.lane%colors.length]} stroke="#25232e" strokeWidth="2"/>
         </svg></span>
-        <span className="log-subject">{c.subject}</span><span className="log-author">{c.author}</span><span className="log-date">{c.date}</span><code>{c.hash.slice(0,7)}</code>
+        <span className="log-subject">{c.subject}</span><span className="log-author">{c.author}</span><span className="log-date" title={c.date}>{formatCommitDate(c.date)}</span><code>{c.hash.slice(0,7)}</code>
       </button>;
     });
   const list=<div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")} aria-label="Commit history">

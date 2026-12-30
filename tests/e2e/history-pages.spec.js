@@ -5,7 +5,7 @@ test("history loads pages and keeps the graph list windowed",async({page})=>{
     const path="/tmp/history-pages";
     localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[],activeGroup:"",activePath:path}));
     const commits=Array.from({length:105},(_,i)=>({hash:"hash"+i,parents:i<104?"hash"+(i+1):"",
-      subject:"Commit "+i,author:"Fixture",date:"today"}));
+      subject:"Commit "+i,author:"Fixture",date:i===0?"2026-12-30T14:37:52+01:00":"today"}));
     window.pageOffsets=[];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd!=="git_request")throw Error(cmd);
@@ -21,6 +21,8 @@ test("history loads pages and keeps the graph list windowed",async({page})=>{
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const list=page.locator(".history-virtual");
   await expect(list.locator(".log-row").first()).toContainText("Commit 0");
+  await expect(list.locator(".log-row").first().locator(".log-date")).toHaveText("2026-12-30 14:37");
+  await expect(page.locator(".branch-commit-summary time")).toHaveText("2026-12-30 14:37");
   expect(await list.locator(".log-row").count()).toBeLessThan(50);
   await list.evaluate(el=>el.scrollTop=el.scrollHeight);
   await expect(list.getByRole("button",{name:/Commit 99/})).toBeVisible();
