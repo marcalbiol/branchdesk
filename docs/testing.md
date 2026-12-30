@@ -303,3 +303,22 @@ and independent drafts and diffs. The Rust tests also cancel a running child
 process. Renderer tests cover stale responses, pending opens and manual and
 automatic fetches. Fetches finish in their original repository when switching
 projects, since they can update Git references.
+
+### Selective Git refresh
+
+Run `node tests/desktop/windows-watch.mjs` against a Windows release. The
+test changes tracked and untracked files, the index, commits and packed refs
+in disposable linked worktrees. It checks updates before the five-minute
+fallback interval. The renderer test covers event routing and rescan recovery.
+The native test `worktree_refresh_uses_fewer_git_processes_than_full_status`
+compares Git invocation counts.
+On the Windows fixture, full status used six Git processes and a worktree
+refresh used two.
+
+The watcher monitors the active repository and its Git metadata. File and
+index events request changes only. Ref and configuration events request a
+full status. Lost events and directory changes rebuild the watcher and
+rescan. A configured refresh interval of zero disables automatic refresh.
+With notifications available, a full fallback scan runs at least every
+60 seconds or at the configured interval when longer. If watching fails,
+the configured interval remains the fallback.

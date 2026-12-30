@@ -52,6 +52,9 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Right-click a local branch or use Shift+F10 for history, comparison, checkout, creation, rename, tags, worktrees, integration and remote actions. Remote branches and tags offer history and copy actions. Destructive operations ask for confirmation. Rewrites and forced deletion save a recovery reference under `refs/branchdesk/branch-backups/`.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
 - Configure theme, density, default diff view, refresh interval and session restoration.
+- File and index changes refresh the working tree on demand. Reference and
+  configuration changes refresh repository metadata. Periodic full scans
+  recover missed notifications.
 - Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.
 - Search actions with Ctrl+K or Cmd+K.
 - Interactive rebase for linear histories, with plan preview, published-history warning and recovery references.
