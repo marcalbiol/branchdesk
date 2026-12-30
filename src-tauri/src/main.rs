@@ -6,6 +6,7 @@ mod blob_preview;
 mod branch_actions;
 mod history_actions;
 mod history_page;
+mod sync_status;
 mod commit_context;
 mod git_console;
 mod operation_gate;
@@ -301,14 +302,14 @@ fn execute(
                 .map(history_actions::operation_at)
                 .unwrap_or_else(|| history_actions::in_progress(&repo));
             let (remotes, remote_details) = remote_metadata(&repo);
-            let upstream = optional_git(
-                &repo,
-                &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-            );
+            let sync = sync_status::read(&repo, &branch);
+            let upstream = if sync["state"] == "tracking" {
+                format!("{}\t{}", sync["ahead"], sync["behind"])
+            } else { String::new() };
             Ok(
                 json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
                     "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes,"remoteDetails":remote_details,
-                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"inProgress":operation}),
+                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"syncStatus":sync,"inProgress":operation}),
             )
         }
         "content" => {
@@ -686,6 +687,22 @@ mod tests {
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
+    }
+
+    #[test]
+    fn sync_status_distinguishes_tracking_missing_and_detached() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n"); f.commit("base");
+        assert_eq!(f.call("status", None, None).unwrap()["syncStatus"]["state"], "no_upstream");
+        git(&f.repo, &["branch", "tracking"]).unwrap();
+        git(&f.repo, &["branch", "--set-upstream-to=tracking", "main"]).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["syncStatus"]["ahead"], 0);
+        f.write("file.txt", "next\n"); f.commit("next");
+        assert_eq!(f.call("status", None, None).unwrap()["syncStatus"]["ahead"], 1);
+        git(&f.repo, &["update-ref", "-d", "refs/heads/tracking"]).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["syncStatus"]["state"], "error");
+        git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["syncStatus"]["state"], "detached");
     }
 
     #[test]

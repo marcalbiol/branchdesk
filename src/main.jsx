@@ -4,6 +4,7 @@ import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDo
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
+import {getSyncStatus,syncLabel} from "./syncStatus";
 import useRepoWatch from "./useRepoWatch";
 import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
 import {foldDiffRows} from "./diffFold";
@@ -849,7 +850,9 @@ function App() {
         {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}/></Suspense>}
       </main>
     </div>
-    <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span>
+    <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/>
+      {getSyncStatus(repo).state==="tracking"?<><span><ArrowUpFromLine size={13}/> {getSyncStatus(repo).ahead} ahead</span><span><ArrowDownToLine size={13}/> {getSyncStatus(repo).behind} behind</span></>:
+        <span title={getSyncStatus(repo).message}>{syncLabel(getSyncStatus(repo))}</span>}
       {autoFetchInFlight.current.has(repo.path)?<span role="status"><CloudDownload size={13}/> Fetching…</span>:
         fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       {terminalOpened&&!terminalVisible&&!repo.demo&&<button className="statusbar-terminal" title="Open terminal" aria-label="Open terminal"

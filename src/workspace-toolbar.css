@@ -68,3 +68,4 @@
   .workspace-actions {justify-content:flex-start}
   .action-spacer {flex:1}
 }
+.sync-status {font-size:11px;color:var(--muted);white-space:nowrap}

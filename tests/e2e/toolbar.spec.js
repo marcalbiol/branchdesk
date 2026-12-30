@@ -95,3 +95,25 @@ test("More stays above project navigation and panels at different widths",async(
     await expect(menu).toBeHidden();
   }
 });
+
+test("sync status distinguishes a missing upstream from a failed comparison",async({page})=>{
+  await page.addInitScript(()=>{
+    const repo={path:"/repos/sync",name:"sync",branch:"main",branches:["main"],remotes:[],changes:[],
+      syncStatus:{state:"no_upstream"}};
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return repo.path;
+      if(cmd==="git_request"){
+        if(args.action==="log")return [];
+        return {...repo,syncStatus:window.syncError?{state:"error",message:"Upstream unavailable"}:repo.syncStatus};
+      }
+      throw Error(cmd);
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.getByRole("navigation",{name:"Git actions"})).toContainText("No upstream");
+  await page.evaluate(()=>{window.syncError=true;});
+  await page.keyboard.press("Control+r");
+  await expect(page.getByRole("navigation",{name:"Git actions"})).toContainText("Sync status unavailable");
+});

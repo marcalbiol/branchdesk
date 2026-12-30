@@ -1,4 +1,5 @@
 import "./workspace-toolbar.css";
+import {getSyncStatus,syncLabel} from "./syncStatus";
 import React, {useEffect, useRef, useState} from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, Archive, CloudDownload, GitBranchPlus,
@@ -19,11 +20,9 @@ function useToolbarWidth() {
 export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction, onAddRemote, onManageRemotes}) {
   const more = useRef(null);
   const width = useToolbarWidth();
-  const [aheadCount, behindCount] = (() => {
-    const [ahead, behind] = String(repo.aheadBehind ?? "").trim().split(/\s+/);
-    const count = value => /^\d+$/.test(value || "") ? Number(value) : 0;
-    return [count(ahead), count(behind)];
-  })();
+  const sync=getSyncStatus(repo);
+  const aheadCount=sync.state==="tracking"?sync.ahead:0;
+  const behindCount=sync.state==="tracking"?sync.behind:0;
   useEffect(() => {
     const close = e => {
       if (e.type === "keydown" ? e.key === "Escape" : !more.current?.contains(e.target))
@@ -85,6 +84,7 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
         <div className="action-group">{group.map(button)}</div>
       </React.Fragment>)}
     <div className="action-spacer"/>
+    {syncLabel(sync)&&<span className="sync-status" role="status" title={sync.message||syncLabel(sync)}>{syncLabel(sync)}</span>}
     {!repo.demo&&<button className="workspace-action remote-action"
       title={repo.remoteDetails?.length ? "Manage repository remotes" : "Link this project to a remote repository"}
       onClick={repo.remoteDetails?.length ? onManageRemotes : onAddRemote}>
