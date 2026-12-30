@@ -59,7 +59,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Search actions with Ctrl+K or Cmd+K.
 - Interactive rebase for linear histories, with plan preview, published-history warning and recovery references.
 - Resolve text, binary and modify/delete conflicts. Inspect the merge base and navigate conflicted files.
-- Open an integrated terminal in the active repository, with tabs, shell selection and Ctrl+backtick. Commands run with the current user's permissions.
+- Open an integrated terminal in the active repository, with multiple sessions per project, shell selection and Ctrl+backtick. Hiding the panel keeps sessions running, and the status bar can reopen it. Commands run with the current user's permissions.
 
 This is an early development release. Hosting-provider pull request integration and project run configurations are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
 

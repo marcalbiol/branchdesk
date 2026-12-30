@@ -62,6 +62,8 @@ export default function TerminalPanel({repo,visible,openRequest,onHide}) {
   const [closing,setClosing]=useState(""),height=280;
   const handlers=useRef(new Map()),tabsRef=useRef([]),lastRequest=useRef(0),dragTab=useRef(null);
   tabsRef.current=tabs;
+  const projectTabs=tabs.filter(tab=>tab.path===repo.path);
+  const activeTab=projectTabs.some(tab=>tab.id===active)?active:projectTabs.at(-1)?.id||"";
   const status=(id,value)=>setTabs(list=>list.map(t=>t.id===id?{...t,status:value}:t));
   useEffect(()=>{
     let live=true,unlisten=[];
@@ -91,12 +93,12 @@ export default function TerminalPanel({repo,visible,openRequest,onHide}) {
   },[visible,ready,openRequest,repo.path,shell]);
   function close(id) {
     const list=tabsRef.current.filter(t=>t.id!==id);
-    setTabs(list);if(active===id)setActive(list.at(-1)?.id||"");setClosing("");
+    setTabs(list);if(active===id)setActive(list.filter(t=>t.path===repo.path).at(-1)?.id||"");setClosing("");
   }
   return <PanelWindow as="section" id="terminal" title="Terminal" className="terminal-panel" dockAxis="y" dockEdge="start" visible={visible} style={{height}} aria-label="Integrated terminal">
 
     <header className="terminal-header"><TerminalIcon size={16}/><b>Terminal</b>
-      <div className="terminal-tabs">{tabs.map(t=><div key={t.id} draggable onDragStart={e=>{dragTab.current=t.id;e.dataTransfer.setData("text/plain",t.id);}} onDragOver={e=>{if(dragTab.current)e.preventDefault();}} onDrop={e=>{e.preventDefault();const ids=moveItem(tabsRef.current.map(t=>t.id),dragTab.current,t.id);setTabs(ids.map(id=>tabsRef.current.find(t=>t.id===id)));dragTab.current=null;}} onDragEnd={()=>{dragTab.current=null;}} className={active===t.id?"terminal-tab active":"terminal-tab"}>
+      <div className="terminal-tabs">{projectTabs.map(t=><div key={t.id} draggable onDragStart={e=>{dragTab.current=t.id;e.dataTransfer.setData("text/plain",t.id);}} onDragOver={e=>{if(dragTab.current)e.preventDefault();}} onDrop={e=>{e.preventDefault();const ids=moveItem(tabsRef.current.map(t=>t.id),dragTab.current,t.id);setTabs(ids.map(id=>tabsRef.current.find(t=>t.id===id)));dragTab.current=null;}} onDragEnd={()=>{dragTab.current=null;}} className={activeTab===t.id?"terminal-tab active":"terminal-tab"}>
         <button title={t.path} onClick={()=>setActive(t.id)}>{t.name} · {t.shell}</button>
         <button aria-label={"Close terminal "+t.name} onClick={()=>t.status==="running"?setClosing(t.id):close(t.id)}><X size={13}/></button>
       </div>)}</div>
@@ -107,9 +109,9 @@ export default function TerminalPanel({repo,visible,openRequest,onHide}) {
     {closing&&<div className="terminal-confirm" role="alertdialog" aria-label="Close terminal"><span>Close this terminal and stop its running processes?</span>
       <button className="secondary" onClick={()=>setClosing("")}>Cancel</button><button className="primary" onClick={()=>close(closing)}>Close terminal</button></div>}
     <div className="terminal-body">
-      {tabs.map(t=><TerminalView key={t.id} tab={t} active={visible&&active===t.id} handlers={handlers} onStatus={status}/>)}
-      {!tabs.length&&<p>{error|| (repo.demo?"Open a local repository to start a terminal.":profiles.length?"Select New terminal to start a session.":"No supported shell found.")}</p>}
-      {tabs.find(t=>t.id===active&&t.status!=="running")&&<div className="terminal-exit">{tabs.find(t=>t.id===active)?.status}</div>}
+      {tabs.map(t=><TerminalView key={t.id} tab={t} active={visible&&t.path===repo.path&&activeTab===t.id} handlers={handlers} onStatus={status}/>)}
+      {!projectTabs.length&&<p>{error|| (repo.demo?"Open a local repository to start a terminal.":profiles.length?"Select New terminal to start a session.":"No supported shell found.")}</p>}
+      {projectTabs.find(t=>t.id===activeTab&&t.status!=="running")&&<div className="terminal-exit">{projectTabs.find(t=>t.id===activeTab)?.status}</div>}
     </div>
   </PanelWindow>;
 }
