@@ -19,6 +19,7 @@ test("Git console preserves history filters and isolates repository output", asy
       }
       if (cmd === "git_request") {
         if (args.action === "log") return [{hash:"abc", parents:"", subject:"Initial", author:"Fixture", date:"today"}];
+        if (args.action === "history_search") return [{hash:"abc", parents:"", subject:"Initial", author:"Fixture", date:"today"}];
         return {path:args.path, name:args.path.split("/").pop(), branch:"main", branches:["main"], remotes:[], remoteDetails:[], changes:[]};
       }
       throw Error(cmd);
@@ -26,7 +27,7 @@ test("Git console preserves history filters and isolates repository output", asy
   });
   await page.goto("/");
   await page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Git log", exact:true}).click();
-  await page.getByLabel("Search loaded commits").fill("Initial");
+  await page.getByLabel("Search commit history").fill("Initial");
   await page.getByRole("button", {name:"Console", exact:true}).click();
   const output = page.getByLabel("Git console output");
   await expect(output).toHaveValue(/git commit[\s\S]*Committed/);
@@ -37,7 +38,7 @@ test("Git console preserves history filters and isolates repository output", asy
   await expect(output).toHaveValue("");
   expect(await page.evaluate(()=>window.consoleRows.length)).toBe(1);
   await page.getByRole("button", {name:"Log", exact:true}).click();
-  await expect(page.getByLabel("Search loaded commits")).toHaveValue("Initial");
+  await expect(page.getByLabel("Search commit history")).toHaveValue("Initial");
   await page.locator(".repo-picker").click();
   await page.locator(".repo-dropdown").getByRole("button", {name:"b", exact:true}).click();
   await page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Git log", exact:true}).click();

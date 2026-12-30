@@ -654,7 +654,10 @@ function App() {
     else setBranchDialog({id,branch,info});
   }
   useEffect(()=>{setBranchMenu(null);setBranchDialog(null);},[repo.path,repo.demo]);
-  function confirmHistory(action,arg="") {setAmendMessage("");setHistoryAction({action,arg});}
+  function confirmHistory(action,arg="") {
+    if(action==="refresh_history"){refreshAfterWrite().catch(e=>flash(String(e)));return;}
+    setAmendMessage("");setHistoryAction({action,arg});
+  }
   const groups=useMemo(()=>{
     const out={};repo.changes.forEach(c=>{
       if(!inScope(c,scope))return;

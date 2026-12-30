@@ -51,6 +51,14 @@
 .log-ref-badges {display:flex;gap:3px;overflow:hidden;flex:0 1 auto}
 .log-ref-badges span {display:flex;align-items:center;gap:3px;white-space:nowrap;border:1px solid var(--border);border-radius:4px;padding:1px 4px;color:var(--muted);font-size:10px}
 .log-ref-badges .current {color:var(--accent);border-color:var(--accent)}
+.commit-context-menu {position:fixed;max-height:calc(100vh - 16px);overflow:auto;min-width:225px;z-index:1501}
+.commit-operation-dialog label {display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.commit-operation-dialog .commit-choice {display:block;width:100%;text-align:left;padding:8px}
+.commit-revision-view {width:min(900px,95vw);max-height:90vh;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.commit-revision-view header {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.commit-revision-body {display:flex;min-height:250px;max-height:65vh;overflow:hidden}
+.commit-revision-body .revision-files {overflow:auto;min-width:180px;max-width:35%}
+.commit-revision-body .revision-diff {flex:1;overflow:auto;min-width:0}
 .history-context-dismiss { position:fixed; inset:0; z-index:1390; width:100vw; height:100vh; padding:0!important; border:0!important; background:transparent!important; }
 .history-context-menu { position:fixed; z-index:1400; display:grid; min-width:190px; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--surface); box-shadow:0 12px 30px #0006; }
 .history-context-menu button { padding:7px 10px; text-align:left; color:inherit; background:transparent; }

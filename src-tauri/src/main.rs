@@ -6,6 +6,7 @@ mod blob_preview;
 mod branch_actions;
 mod history_actions;
 mod history_page;
+mod commit_context;
 mod git_console;
 mod operation_gate;
 mod partial;
@@ -443,6 +444,12 @@ fn execute(
         }
         "log_page" => history_page::read(&repo, a),
         "history_search" => history_page::search(&repo, a, v),
+        "commit_info" => commit_context::info(&repo, a),
+        "commit_children" => commit_context::children(&repo, a),
+        "commit_tree" => commit_context::tree(&repo, a),
+        "commit_file" | "commit_local_file" => commit_context::file(&repo, a, v, action == "commit_local_file"),
+        "commit_compare" => commit_context::compare(&repo, a),
+        "commit_context" => commit_context::action(&repo, a, v),
         "log" => {
             let s = git(
                 &repo,
@@ -573,7 +580,8 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search"));
+        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
+            "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
     let permit = match permit {
@@ -593,7 +601,7 @@ async fn git_request(
             "tag_create" | "tag_delete" | "partial_apply" | "resolve" | "recover_branch" |
             "branch_create" | "branch_delete" | "branch_delete_force" | "branch_rename" | "branch_upstream" |
             "branch_push" | "branch_pull" | "branch_remote_delete" | "branch_fetch" | "branch_rebase" |
-            "branch_reset" | "branch_merge_current" | "branch_rebase_onto_current");
+            "branch_reset" | "branch_merge_current" | "branch_rebase_onto_current" | "commit_context");
         let result = git_console::with_recording(record, || read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref())));
         if read_cancel::is_cancelled(&token) { Err("Git read cancelled".into()) } else { result }
     }).await.map_err(|e| e.to_string());
@@ -678,6 +686,27 @@ mod tests {
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
+    }
+
+    #[test]
+    fn commit_context_navigates_and_guards_mutations() {
+        let f = Fixture::new();
+        f.write("file.txt", "one\n"); f.commit("first");
+        let first = git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim().to_owned();
+        f.write("file.txt", "two\n"); f.commit("second");
+        let head = git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim().to_owned();
+        assert_eq!(f.call("commit_info", Some(&head), None).unwrap()["parents"], first);
+        assert_eq!(f.call("commit_children", Some(&first), None).unwrap()[0]["hash"], head);
+        assert_eq!(f.call("commit_tree", Some(&first), None).unwrap()["paths"][0], "file.txt");
+        f.write("file.txt", "local\n");
+        assert_eq!(f.call("commit_compare", Some(&first), None).unwrap()[0]["path"], "file.txt");
+        assert!(f.call("commit_context", Some(&first), Some(r#"{"operation":"checkout"}"#)).is_err());
+        git(&f.repo, &["restore", "file.txt"]).unwrap();
+        f.call("commit_context", Some(&first), Some(r#"{"operation":"branch","name":"review"}"#)).unwrap();
+        f.call("commit_context", Some(&first), Some(r#"{"operation":"tag","name":"review-tag"}"#)).unwrap();
+        f.call("commit_context", Some(&first), Some(r#"{"operation":"reset","mode":"keep"}"#)).unwrap();
+        assert_eq!(git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim(), first);
+        assert_eq!(git(&f.repo, &["rev-parse", &format!("refs/branchdesk/commit-backups/{head}")]).unwrap().trim(), head);
     }
 
     #[test]

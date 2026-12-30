@@ -4,6 +4,8 @@ import RevisionInspector from "./RevisionInspector";
 import {ResizeHandle} from "./LayoutControls.jsx";
 import {readStored,writeStored} from "./workspace";
 import {request} from "./api";
+import CommitContextMenu from "./CommitContextMenu";
+import CommitRevisionView from "./CommitRevisionView";
 import "./branch-history.css";
 
 export default function CommitHistoryLayout({repo,title,entries,selected,onSelect,renderLog,renderDiff,
@@ -14,6 +16,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const [context,setContext]=useState(null),[results,setResults]=useState(null);
   const [resultKey,setResultKey]=useState(""),[searchError,setSearchError]=useState(""),[searchBusy,setSearchBusy]=useState(false);
   const [resultSelected,setResultSelected]=useState(0),[resultMore,setResultMore]=useState(false);
+  const [detached,setDetached]=useState(null),[inspection,setInspection]=useState(null);
   const generation=useRef(0),search=useRef(null);
   const filters={text:query.trim(),author:author.trim(),age,reference,path:path.trim()};
   const filtered=!!(filters.text||filters.author||age!=="all"||reference!==initialReference||filters.path);
@@ -26,7 +29,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
 
   useEffect(()=>{
     const id=++generation.current;
-    setContext(null);setResultSelected(0);setSearchError("");setResults(null);setResultMore(false);
+    setContext(null);setDetached(null);setInspection(null);setResultSelected(0);setSearchError("");setResults(null);setResultMore(false);
     if(!remote){setSearchBusy(false);return;}
     setSearchBusy(true);
     const timer=setTimeout(()=>{
@@ -67,9 +70,14 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const visibleIndex=selectedMatch<0&&matches.length?0:selectedMatch;
   const selectVisible=index=>{
     if(!matches[index])return;
+    setDetached(null);
     if(remote)setResultSelected(index);else onSelect(matches[index].index);
   };
-  const commit=visibleEntries[visibleIndex];
+  const commit=detached||visibleEntries[visibleIndex];
+  function navigateCommit(c){
+    const index=visibleEntries.findIndex(row=>row.hash===c.hash);
+    if(index>=0)selectVisible(index);else setDetached(c);
+  }
   const activeFilters=[
     ...(query?[["Text",query,()=>setQuery("")]]:[]),
     ...(author?[["Author",author,()=>setAuthor("")]]:[]),
@@ -124,15 +132,11 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
           setContext({x:Math.min(event.clientX,window.innerWidth-220),y:Math.min(event.clientY,window.innerHeight-145),commit:visibleEntries[index]});
         })}
       {error&&<p className="empty-list" role="alert">{error}</p>}
-      {context&&<>
-        <button className="history-context-dismiss" aria-label="Close commit actions" onClick={()=>setContext(null)} />
-        <div className="history-context-menu" role="menu" aria-label={`Actions for ${context.commit.subject}`} style={{left:context.x,top:context.y}}>
-          <button role="menuitem" onClick={async()=>{try{await navigator.clipboard.writeText(context.commit.hash);}catch{}setContext(null);}}>Copy Revision Number</button>
-          <div className="history-context-separator" />
-          <button role="menuitem" onClick={()=>{onAction?.("cherry_pick",context.commit.hash);setContext(null);}}>Cherry-pick</button>
-          <button role="menuitem" onClick={()=>{onAction?.("revert",context.commit.hash);setContext(null);}}>Revert Commit</button>
-        </div>
-      </>}
+      {detached&&<button className="secondary" onClick={()=>setDetached(null)}>Return to history</button>}
+      {context&&<CommitContextMenu repo={repo} commit={context.commit} position={context}
+        onClose={()=>setContext(null)} onAction={onAction} onNavigate={navigateCommit}
+        onInspect={(kind,hash)=>setInspection({kind,hash})}/>}
+      {inspection&&<CommitRevisionView repo={repo} {...inspection} renderDiff={renderDiff} onClose={()=>setInspection(null)}/>}
     </div>
     <ResizeHandle label="Resize commit inspector" value={inspectorWidth} min={220} max={520} direction={-1}
       onChange={width=>{setInspectorWidth(width);writeStored("branchdesk.commitInspectorWidth",width);}}/>

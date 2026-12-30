@@ -8,6 +8,10 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd==="plugin:dialog|open")return state.path;
       const {action,arg}=args;
+      if(action==="history_search"){
+        const f=JSON.parse(arg);
+        return [{hash:"topic-82",parents:"",subject:"topic commit 82",author:"Test Author",date:"Today"}];
+      }
       if(["tag_list","remote_list","log","log_page"].includes(action))return [];
       if(action==="branch_log")return Array.from({length:100},(_,i)=>({
         hash:arg+"-"+i,parents:"",subject:arg+" commit "+i,author:"Test Author",date:"Today"
@@ -69,7 +73,7 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
   await expect(changedFiles.getByRole("button",{name:/topic-0\/file-0/})).toBeVisible();
   expect(await history.evaluate(el=>el.scrollTop)).toBe(0);
   await assertColumns();
-  await pane.getByRole("searchbox",{name:"Search loaded commits"}).fill("topic commit 82");
+  await pane.getByRole("searchbox",{name:"Search commit history"}).fill("topic commit 82");
   await expect(details).toContainText("topic commit 82");
   await expect(history.getByRole("button")).toHaveCount(1);
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
