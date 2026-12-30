@@ -848,6 +848,8 @@ function App() {
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span>
       {autoFetchInFlight.current.has(repo.path)?<span role="status"><CloudDownload size={13}/> Fetching…</span>:
         fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
+      {terminalOpened&&!terminalVisible&&!repo.demo&&<button className="statusbar-terminal" title="Open terminal" aria-label="Open terminal"
+        onClick={()=>{setTerminalVisible(true);setTerminalRequest(n=>n+1);}}><Terminal size={14}/> Terminal</button>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </>}
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">

@@ -133,6 +133,8 @@ try{
   await page.getByRole("navigation",{name:"Git actions"}).getByRole("button",{name:"Terminal",exact:true}).click();
   const terminal=page.getByLabel("Integrated terminal");await terminal.waitFor();
   await terminal.getByRole("button",{name:"Close terminal A"}).waitFor();
+  await terminal.getByTitle("New terminal").click();
+  await expect(terminal.getByRole("button",{name:"Close terminal A"})).toHaveCount(2);
   // The Rust real_pty_accepts_input_and_resize test verifies PTY input.
   await expect(terminal.locator(".xterm-rows")).toContainText("PS ",{timeout:20000});
   const resize=await terminal.getByRole("button",{name:"Resize Terminal"}).boundingBox(), before=await terminal.boundingBox();
@@ -145,7 +147,10 @@ try{
   await terminal.getByRole("button",{name:"Close terminal A"}).click();
   await confirm.getByRole("button",{name:"Close terminal"}).click();
   await terminal.getByTitle("Hide terminal").click();
-  result.checks.push("Native PTY startup, resize and close confirmation");
+  await page.getByRole("button",{name:"Open terminal"}).click();
+  await expect(terminal).toBeVisible();
+  await expect(terminal.getByRole("button",{name:"Close terminal A"})).toHaveCount(1);
+  result.checks.push("Native PTY startup, multiple sessions, hide, reopen and close confirmation");
   console.log("Windows flows passed; measuring WebView zoom and idle process group.");
   for(const zoom of [1,1.5]){
     await page.evaluate(value=>window.__TAURI_INTERNALS__.invoke("plugin:webview|set_webview_zoom",{label:"main",value}),zoom);

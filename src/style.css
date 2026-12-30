@@ -141,3 +141,4 @@
   .files-panel{width:190px;min-width:155px}
   .split-diff{min-width:360px}
 }
+.statusbar-terminal{display:flex;align-items:center;gap:5px;border-radius:4px;padding:3px 7px;color:var(--accent);font-size:11px}.statusbar-terminal:hover{background:var(--accent-bg)}
