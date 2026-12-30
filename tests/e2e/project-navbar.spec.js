@@ -2,6 +2,7 @@ import {test,expect} from "@playwright/test";
 
 test("project dropdown overlays the navbar and dismisses outside",async({page})=>{
   await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"dropdown",refreshSeconds:0}));
     const repos=Object.fromEntries(["nt-be","nt-fe","branchdesk","a-very-long-project-name"].map(name=>{
       const path="/repos/"+name;
       return [path,{path,name,branch:"main",branches:["main"],remotes:["origin"],
@@ -47,4 +48,56 @@ test("project dropdown overlays the navbar and dismisses outside",async({page})=
     const box=await tab.boundingBox(),remove=await tab.getByRole("button",{name:/Remove project/}).boundingBox();
     expect(remove.x+remove.width).toBeLessThanOrEqual(box.x+box.width);
   }
+  await page.setViewportSize({width:520,height:800});
+  await page.keyboard.press("Alt+1");
+  await expect(tabs.locator(".project-tab-wrap.active")).toContainText("nt-be");
+  await page.keyboard.press("Alt+4");
+  await expect(tabs.locator(".project-tab-wrap.active")).toContainText("a-very-long-project-name");
+  await expect.poll(async()=>tabs.evaluate(el=>{
+    const active=el.querySelector(".active").getBoundingClientRect(),strip=el.getBoundingClientRect();
+    return active.right<=strip.right+1&&active.left>=strip.left-1;
+  })).toBe(true);
+});
+
+test("project tabs switch by keyboard and restore each worktree draft and diff position",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
+    const projects=["/trees/main","/trees/topic"];
+    let next=0;
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return projects[next++];
+      if(cmd!=="git_request")throw Error(cmd);
+      if(args.action==="log")return [];
+      if(args.action==="content"){
+        const lines=Array.from({length:400},(_,i)=>"line "+i).join("\n");
+        return {original:lines,modified:lines+"\nchange"};
+      }
+      const path=args.path,branch=path.endsWith("main")?"main":"topic";
+      return {path,name:"project",branch,branches:[branch],remotes:[],remoteDetails:[],
+        changes:[{path:"file.txt",index:" ",work:"M",conflict:false}]};
+    }};
+  });
+  await page.goto("/");
+  for(let i=0;i<2;i++){
+    await page.locator(".repo-picker").click();
+    await page.getByRole("button",{name:"Open repository…"}).click();
+    await expect(page.locator(".repo-picker")).toContainText("project");
+  }
+  await expect(page.locator(".project-tab-wrap")).toHaveCount(2);
+  await expect(page.locator(".project-tab-branch")).toHaveText(["main","topic"]);
+  await page.getByLabel("Commit message").fill("topic draft");
+  await page.keyboard.press("Alt+1");
+  await expect(page.locator(".project-tab-wrap.active")).toContainText("main");
+  await page.getByLabel("Commit message").fill("main draft");
+  await page.locator(".diff-scroll").evaluate(el=>el.scrollTop=800);
+  await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
+  await page.keyboard.press("Alt+2");
+  await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
+  await page.keyboard.press("Alt+1");
+  await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
+  await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("branchdesk.workspace"))?.activePath)).toBe("/trees/main");
+  await page.reload();
+  await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
+  await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
 });

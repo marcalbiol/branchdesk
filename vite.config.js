@@ -9,7 +9,7 @@ export default defineConfig({
     strictPort: true,
     watch: {
       // Ignore the directory itself before chokidar descends into Rust build outputs.
-      ignored: [ignoredNativeFiles, /(^|[\\/])(?:dist|\.git)([\\/]|$)/]
+      ignored: [ignoredNativeFiles, /(^|[\\/])(?:dist|\.branchdesk|test-results|\.git)([\\/]|$)/]
     }
   },
   clearScreen: false

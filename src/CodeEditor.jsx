@@ -16,8 +16,9 @@ import "monaco-editor/esm/vs/basic-languages/shell/shell.contribution";
 import "monaco-editor/esm/vs/basic-languages/java/java.contribution";
 import "monaco-editor/esm/vs/basic-languages/xml/xml.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import {readStored,writeStored} from "./workspace";
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0}) {
+export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, viewKey=""}) {
   const el=useRef(null), editor=useRef(null), callback=useRef(onChange), setting=useRef(false);
   const save=useRef(onSave);save.current=onSave;
   const history=useRef(onHistoryChange);history.current=onHistoryChange;
@@ -37,12 +38,19 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
       overviewRulerLanes:0, hideCursorInOverviewRuler:true, scrollbar:{verticalScrollbarSize:8}
     });
     editor.current=instance;
+    const storageKey=viewKey?"branchdesk.editorPosition:"+viewKey:"";
+    const saved=storageKey?readStored(storageKey,null):null;
+    if(saved){
+      if(saved.position)instance.setPosition(saved.position);
+      instance.setScrollPosition({scrollTop:saved.top||0,scrollLeft:saved.left||0});
+    }
     if(save.current)instance.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>save.current?.());
     const sub=instance.onDidChangeModelContent(()=>{
       if(!setting.current)callback.current?.(instance.getModel().getValue(undefined,true));
       queueMicrotask(()=>{const model=editor.current?.getModel();if(model)history.current?.({undo:model.canUndo(),redo:model.canRedo()});});
     });
-    return ()=>{sub.dispose();const model=instance.getModel();instance.dispose();model?.dispose();editor.current=null;};
+    return ()=>{if(storageKey)writeStored(storageKey,{position:instance.getPosition(),top:instance.getScrollTop(),left:instance.getScrollLeft()});
+      sub.dispose();const model=instance.getModel();instance.dispose();model?.dispose();editor.current=null;};
   },[]);
   useEffect(()=>{editor.current?.updateOptions({readOnly});},[readOnly]);
   useEffect(()=>{if(theme)monaco.editor.setTheme(theme==="light"?"vs":"vs-dark");},[theme]);

@@ -56,6 +56,7 @@ test("file tree loads on demand and handles binary and inaccessible files",async
 
 test("file tree selection is kept separate when switching projects",async({page})=>{
   await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"dropdown",refreshSeconds:0}));
     const paths=["/alpha","/beta"];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd==="plugin:dialog|open")return paths.shift();

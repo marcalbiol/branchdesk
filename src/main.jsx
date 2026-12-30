@@ -26,6 +26,7 @@ import {normalizeLayout} from "./workspaceLayout.js";
 import ProjectNavbar from "./ProjectNavbar";
 import PanelWindow from "./PanelWindow";
 import ProjectFiles from "./ProjectFiles";
+import ReviewScroll from "./ReviewScroll";
 import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
 import WorkspaceHome from "./WorkspaceHome";
@@ -668,8 +669,10 @@ function App() {
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
               </div>
               {selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
-              <div className="diff-scroll">{mode==="split"&&<div className="diff-labels"><span> {scope==="staged"?"HEAD":"Index"} <small>Original</small></span><span>{scope==="staged"?"Index":"Working tree"} <small>Modified</small></span></div>}
-                <DiffView content={content} mode={mode}/></div>}
+              <ReviewScroll key={JSON.stringify([repo.path,selected,scope,mode])}
+                identity={[repo.path,selected,scope,mode]} ready={!!(content.original||content.modified||content.binary||content.tooLarge)}>
+                {mode==="split"&&<div className="diff-labels"><span> {scope==="staged"?"HEAD":"Index"} <small>Original</small></span><span>{scope==="staged"?"Index":"Working tree"} <small>Modified</small></span></div>}
+                <DiffView content={content} mode={mode}/></ReviewScroll>}
             </PanelWindow>
           </div>
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
