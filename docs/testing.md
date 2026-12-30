@@ -2,7 +2,7 @@
 
 ## Layers
 
-1. **Node tests** — pure diff and conflict parsing, graph layout, remote grouping, context persistence and Vite watcher behavior. Run `pnpm test`.
+1. **Node tests** — pure diff and conflict parsing, graph layout, remote grouping, context persistence, Vite watcher behavior and Windows launcher readiness without pnpm on PATH. Run `pnpm test`.
 2. **Rust integration tests** — invoke the same Git adapter used by Tauri against disposable repositories and local bare remotes. Assert the working tree, index, refs and errors. Run `pnpm test:native`.
 3. **Playwright renderer E2E** — exercise the actual React UI and Monaco in Chromium. Example data covers visual workflows; mocked Tauri IPC covers workspace switching. Run `pnpm exec playwright install chromium` then `pnpm test:e2e`.
 4. **Native desktop E2E (planned)** — build a test-only Tauri app and drive its real webview with WebdriverIO/Tauri WebDriver. Use temporary Git repositories and a local bare remote. This verifies IPC, native dialogs, filesystem permissions and OS behavior. Keep the driver out of release builds. Direct tauri-driver supports Windows and Linux; evaluate the Tauri service for macOS. See [Tauri testing documentation](https://v2.tauri.app/develop/tests/webdriver/).

@@ -35,6 +35,12 @@ pnpm install --frozen-lockfile
 pnpm desktop
 ```
 
+On Windows, after installing dependencies, double-click `launch-branchdesk.cmd`
+to start the desktop development app. The launcher locates Node.js and uses the
+project's installed Tauri and Vite tools. If dependencies are missing, run
+`pnpm install --frozen-lockfile` first. Rust and the Tauri prerequisites are
+still required for development.
+
 For a browser-only preview, run `pnpm dev` and open http://127.0.0.1:1420/. The preview uses example data. Real repository operations require the desktop application.
 
 Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple remote tabs when its Git remotes belong to different namespaces.

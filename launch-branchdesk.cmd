@@ -1,16 +1,8 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-set "PATH=%PATH%;%USERPROFILE%\.cargo\bin"
-where pnpm >nul 2>nul
-if errorlevel 1 (
-  echo pnpm was not found. Install Node.js and pnpm first.
-  pause
-  exit /b 1
-)
-call pnpm desktop
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch-branchdesk.ps1"
 if errorlevel 1 (
   echo.
-  echo Branchdesk could not start. Check the error above.
   pause
+  exit /b 1
 )
