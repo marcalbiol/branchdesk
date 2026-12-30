@@ -188,7 +188,16 @@ pub fn apply(repo: &Path, path: &str, payload: Value) -> Result<Value, String> {
             .ok_or("Cannot open Git stdin")?
             .write_all(patch.as_bytes())
             .map_err(|e| e.to_string())?;
-        let result = child.wait_with_output().map_err(|e| e.to_string())?;
+        let result = child.wait_with_output().map_err(|e| e.to_string());
+        if !check || result.as_ref().map_or(true, |output| !output.status.success()) {
+            let args = if check {
+                vec!["apply", "--cached", "--whitespace=nowarn", "--check", "-"]
+            } else {
+                vec!["apply", "--cached", "--whitespace=nowarn", "-"]
+            };
+            super::git_console::record(repo, &args, &result);
+        }
+        let result = result?;
         if !result.status.success() {
             return Err(String::from_utf8_lossy(&result.stderr).trim().to_string());
         }

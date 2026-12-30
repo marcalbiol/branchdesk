@@ -6,6 +6,7 @@ mod blob_preview;
 mod branch_actions;
 mod history_actions;
 mod history_page;
+mod git_console;
 mod operation_gate;
 mod partial;
 mod project_files;
@@ -57,7 +58,9 @@ fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null());
-    let output = read_cancel::output(&mut command)?;
+    let result = read_cancel::output(&mut command);
+    git_console::record(repo, args, &result);
+    let output = result?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() {
@@ -534,7 +537,9 @@ fn clone_into(url: &str, parent: &Path, name: &str) -> Result<PathBuf, String> {
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("Cannot launch Git: {e}"))?;
+        .map_err(|e| format!("Cannot launch Git: {e}"));
+    git_console::record(&destination, &["clone", "--", url, &destination.to_string_lossy()], &output);
+    let output = output?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }
@@ -549,7 +554,7 @@ async fn clone_repository(url: String, parent: String, name: String) -> Result<S
         if !valid_remote_url(&url) {
             return Err("Invalid repository URL".into());
         }
-        clone_into(&url, Path::new(&parent), &name)
+        git_console::with_recording(true, || clone_into(&url, Path::new(&parent), &name))
             .map(|path| path.to_string_lossy().into_owned())
     })
     .await
@@ -562,6 +567,7 @@ async fn git_request(
     arg: Option<String>,
     value: Option<String>,
     request_id: Option<String>,
+    background: Option<bool>,
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
@@ -577,7 +583,16 @@ async fn git_request(
     };
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        let result = read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref()));
+        let record = !background.unwrap_or(false) && matches!(action.as_str(), "stage" | "unstage" | "stage_all" | "unstage_all" |
+            "commit" | "fetch" | "pull" | "push" | "switch" | "branch" | "merge" | "cherry_pick" |
+            "revert" | "amend" | "undo" | "continue" | "abort" | "stash_create" | "stash_apply" |
+            "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" |
+            "rebase_start" | "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" |
+            "tag_create" | "tag_delete" | "partial_apply" | "resolve" | "recover_branch" |
+            "branch_create" | "branch_delete" | "branch_delete_force" | "branch_rename" | "branch_upstream" |
+            "branch_push" | "branch_pull" | "branch_remote_delete" | "branch_fetch" | "branch_rebase" |
+            "branch_reset" | "branch_merge_current" | "branch_rebase_onto_current");
+        let result = git_console::with_recording(record, || read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref())));
         if read_cancel::is_cancelled(&token) { Err("Git read cancelled".into()) } else { result }
     }).await.map_err(|e| e.to_string());
     if let Some(id) = id { read_cancel::finish(&id); }
@@ -608,6 +623,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             git_request,
+            git_console::git_console_entries,
+            git_console::clear_git_console,
+            git_console::git_console_probe,
             cancel_git_reads,
             repo_watch::watch_repository,
             clone_repository,
@@ -705,6 +723,28 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn console_records_mutations_and_failures_without_background_reads() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        let canonical_repo = root(f.repo.to_str().unwrap()).unwrap();
+        git_console::with_recording(true, || {
+            f.call("stage", Some("file.txt"), None).unwrap();
+            git(&canonical_repo, &["status", "--short"]).unwrap();
+            assert!(git(&canonical_repo, &["add", "--", "missing-file"]).is_err());
+            git(&canonical_repo, &["cat-file", "blob", ":file.txt"]).unwrap();
+        });
+        let repo = canonical_repo.to_string_lossy().to_string();
+        let rows: Vec<_> = git_console::git_console_entries().into_iter()
+            .filter(|entry| entry.repo == repo).collect();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].success);
+        assert!(!rows[1].success);
+        assert!(!rows[1].output.is_empty());
+        git_console::clear_git_console(repo.clone());
+        assert!(!git_console::git_console_entries().iter().any(|entry| entry.repo == repo));
     }
 
     #[test]

@@ -35,6 +35,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   useEffect(()=>{
     function focusSearch(event) {
       if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="l"&&
+        search.current?.getClientRects().length&&
         !document.querySelector("dialog[open],.overlay,.palette-overlay")){
         event.preventDefault();
         search.current?.select();

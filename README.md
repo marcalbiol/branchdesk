@@ -42,6 +42,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Inspect commits with text/hash, author and date filters, and compare branches. Right-click a history row to copy its revision number, cherry-pick or revert it. Create, inspect, apply, pop and drop stashes.
 - Browse public GitHub and Bitbucket Cloud pull requests by state, title, author or branch. Authenticated access to private repositories and review actions are still in progress.
 - Browse older commits in the Git log with **Load more commits**. The graph renders rows near the viewport.
+- Open **Git log → Console** to inspect explicit Git commands, their output and failures for the active repository. Copy or clear the session output from the console. Clone output is also available under **Operation logs → Git console**.
 - Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
 - Stage and unstage files, commit, fetch, fast-forward pull and push.

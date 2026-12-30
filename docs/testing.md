@@ -22,6 +22,10 @@ History pagination is checked against Git in the Rust suite. `tests/e2e/history-
 
 Operation log coverage includes credential redaction, bounded session storage, repeated errors, and a mocked clone failure with copy and clear actions. Run `pnpm test` and `pnpm test:e2e` for these checks.
 
+`tests/e2e/git-console.spec.js` checks console output, repository isolation, copy, clear and history filter preservation with mocked IPC. Native console tests exercise successful and failed Git commands, background-read suppression, credential redaction and output limits using disposable repositories.
+
+On Windows, `node tests/desktop/git-console.mjs` verifies staging, a failed push and clearing the console in a built Tauri application. Build it first with `pnpm exec tauri build --debug --no-bundle`.
+
 Native clone coverage uses a disposable local repository to check missing parent directories and protection of existing destinations. Windows tests also check conversion of extended drive and UNC paths for Git. Run `pnpm test:native`.
 
 ## Layers

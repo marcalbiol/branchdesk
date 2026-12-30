@@ -17,6 +17,7 @@ import RebaseDialog from "./RebaseDialog";
 import WorkspaceToolbar from "./WorkspaceToolbar";
 import RepositoryTools from "./RepositoryTools";
 import OperationLogs from "./OperationLogs";
+import {HistoryConsoleTabs, OperationConsoleTabs} from "./GitConsole";
 import PullRequests from "./PullRequests";
 import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
@@ -562,7 +563,7 @@ function App() {
     autoFetchInFlight.current.add(current.path);
     setFetchTick(n=>n+1);
     try {
-      await request(current.path,"fetch");
+      await request(current.path,"fetch","","",automatic);
       if(!latest.current.repo.demo&&latest.current.repo.path===current.path){
         await latest.current.refreshAfterWrite();
         if(latest.current.repo.path===current.path)setFetchStatus({path:current.path,time:Date.now()});
@@ -818,14 +819,14 @@ function App() {
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
-          onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="pullRequests"?<PullRequests repo={repo}/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
+          onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo}/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
           initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
-          (logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
+          <HistoryConsoleTabs key={repo.path} repo={repo}>{logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
             branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
           <CommitHistoryLayout key={repo.path} repo={repo} title="All branches" entries={log} selected={historySelected}
             onSelect={setHistorySelected} more={historyMore&&!repo.demo} busy={historyLoading} onLoadMore={loadHistoryPage}
-            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>):
+            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>}</HistoryConsoleTabs>:
         page==="branchHistory"?<BranchHistory key={JSON.stringify([repo.path,branchHistory])} repo={repo} branch={branchHistory}
           renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onBack={()=>setPage("branches")} onAction={confirmHistory}/>:
         page==="compare"?<section className="full-page"><p className="revision-context">{repo.branch} → {compareTarget}</p>
