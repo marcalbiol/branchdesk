@@ -76,3 +76,10 @@
 .stash-check{display:flex;align-items:center;gap:7px;margin:12px 0;color:var(--muted)}
 .confirm-dialog form>input{width:100%;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:inherit}
 .confirm-dialog form>div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
+.revision-actions,.commit-extras{display:flex;align-items:center;gap:7px;margin-left:auto}
+.revision-actions button,.commit-extras button{font-size:11px;color:var(--accent);padding:4px 6px;border-radius:4px}
+.commit-extras{justify-content:center;margin:5px 0 0}
+.operation-banner{display:flex;align-items:center;gap:8px;padding:8px 20px;background:#42332c;color:#f3c298}
+.operation-banner .secondary:first-of-type{margin-left:auto}
+.confirm-dialog>input{width:100%;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:inherit;margin-bottom:12px}

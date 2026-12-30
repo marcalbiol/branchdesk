@@ -63,6 +63,8 @@ function App() {
   const [menu,setMenu]=useState("");
   const [merge,setMerge]=useState(null);
   const [pendingMerge,setPendingMerge]=useState("");
+  const [historyAction,setHistoryAction]=useState(null);
+  const [amendMessage,setAmendMessage]=useState("");
   const [query,setQuery]=useState("");
   const [palette,setPalette]=useState(false);
   const [collapsed,setCollapsed]=useState(false);
@@ -231,6 +233,7 @@ function App() {
     }catch(e){flash(String(e));}finally{setBusy(false);}
   }
   function toggleMenu(n){setMenu(m=>m===n?"":n)}
+  function confirmHistory(action,arg="") {setAmendMessage("");setHistoryAction({action,arg});}
   const groups=useMemo(()=>{
     const out={};repo.changes.forEach(c=>{
       const staged=c.index!==" "&&c.index!=="?"&&!c.conflict;
@@ -297,6 +300,9 @@ function App() {
             <span className="divider"/><button className="icon-btn" title="Refresh" onClick={()=>refresh().then(()=>flash("Workspace refreshed")).catch(e=>flash(String(e)))}><RefreshCw size={16}/></button>
           </div>
         </div>
+        {repo.inProgress&&<div className="operation-banner"><CircleAlert size={16}/> {repo.inProgress} in progress
+          <button className="secondary" onClick={()=>confirmHistory("continue")}>Continue</button>
+          <button className="secondary" onClick={()=>confirmHistory("abort")}>Abort</button></div>}
         {page==="changes"?<>
           <div className="page-heading"><div><div className="eyebrow"><span className="purple-line"/> WORKING TREE</div><h1>Local changes</h1><p>Review and prepare changes for your next commit.</p></div>
             <div className="heading-stats"><span className="stat"><span className="stat-dot"/> {repo.changes.length} changed files</span>
@@ -319,6 +325,7 @@ function App() {
               <div className="commit-box"><label htmlFor="commit-msg"><GitCommitHorizontal size={15}/> Commit message</label>
                 <textarea id="commit-msg" placeholder="Describe your changes…" value={message} onChange={e=>setMessage(e.target.value)}/>
                 <button className="primary commit-btn" disabled={busy||!message.trim()||!stagedCount||conflictCount>0} onClick={()=>operation("commit",message)}><Check size={16}/> Commit {stagedCount?stagedCount+" file"+(stagedCount===1?"":"s"):""}</button>
+                {!!log.length&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
               </div>
             </section>
             <section className="diff-panel">
@@ -335,7 +342,7 @@ function App() {
             </section>
           </div>
         </>:page==="stashes"?<StashManager repo={repo} onChanged={()=>refresh()}/>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
-          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
+          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         page==="compare"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Compare branches</h1><p>{repo.branch} → {compareTarget}</p>
           <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
           <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
@@ -355,6 +362,15 @@ function App() {
       {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
+    {historyAction&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirm history operation">
+      <h2>Confirm {historyAction.action.replace("_"," ")}</h2>
+      <p>{historyAction.action==="abort"?"Abort the current Git operation? Resolution edits may be discarded.":historyAction.action==="undo"?"Move HEAD back one commit and keep its changes staged. Remote-tracking commits are protected.":historyAction.action==="amend"?"Replace the last commit with the staged changes and a new message. Remote-tracking commits are protected.":"Git will apply this operation to the current branch. Conflicts may require resolution."}</p>
+      {historyAction.action==="amend"&&<input placeholder="New commit message" value={amendMessage} onChange={e=>setAmendMessage(e.target.value)}/>}
+      <div><button className="secondary" onClick={()=>setHistoryAction(null)}>Cancel</button>
+        <button className="primary" disabled={historyAction.action==="amend"&&!amendMessage.trim()} onClick={()=>{
+          const a=historyAction;setHistoryAction(null);operation(a.action,a.action==="amend"?amendMessage:a.arg).then(()=>setPage("changes"));
+        }}>Confirm</button></div>
+    </section></div>}
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
     {dialog==="connect"&&<ConnectDialog repo={repo} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onError={flash}/>}

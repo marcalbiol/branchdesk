@@ -2,7 +2,7 @@ use super::{git, run};
 use serde_json::{json, Value};
 use std::path::Path;
 
-fn commit(repo: &Path, reference: &str) -> Result<String, String> {
+pub fn commit(repo: &Path, reference: &str) -> Result<String, String> {
     if reference.is_empty() || reference.contains(['\n', '\r', '\0']) {
         return Err("Invalid revision".into());
     }

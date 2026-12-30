@@ -1,17 +1,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use serde::Serialize;
 use serde_json::{json, Value};
+mod history_actions;
 mod partial;
 mod revisions;
 mod stashes;
 use std::{
     fs,
+    hash::{Hash, Hasher},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
 fn run(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    if args.first() == Some(&"status") {
+        // Background status checks should not rewrite the index.
+        command.env("GIT_OPTIONAL_LOCKS", "0");
+    }
+    let output = command
         .arg("-C")
         .arg(repo)
         .args(args)
@@ -121,6 +128,9 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "cherry_pick" | "revert" | "amend" | "undo" | "continue" | "abort" => {
+            history_actions::run(&repo, action, a)
+        }
         "stash_list" => stashes::list(&repo),
         "stash_create" | "stash_show" | "stash_apply" | "stash_pop" | "stash_drop" => {
             stashes::action(
@@ -151,8 +161,18 @@ fn execute(
                 .to_string();
             let refs = optional_git(
                 &repo,
-                &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+                &["for-each-ref", "--format=%(refname)%09%(objectname)", "refs/heads", "refs/remotes", "refs/tags"],
             );
+            // Include all log-visible refs so external commits and fetches invalidate history.
+            let mut history_hasher = std::collections::hash_map::DefaultHasher::new();
+            refs.hash(&mut history_hasher);
+            if branch.is_empty() {
+                optional_git(&repo, &["rev-parse", "--verify", "HEAD"]).hash(&mut history_hasher);
+            }
+            let history_key = history_hasher.finish().to_string();
+            let branches: Vec<&str> = refs.lines().filter_map(|line|
+                line.split_once('\t')?.0.strip_prefix("refs/heads/")
+            ).collect();
             let remotes = optional_git(&repo, &["remote"]);
             let remote_details: Vec<Value> = remotes
                 .lines()
@@ -171,8 +191,8 @@ fn execute(
             );
             Ok(
                 json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
-                    "branch":branch,"branches":refs.lines().collect::<Vec<_>>(),"remotes":remotes.lines().collect::<Vec<_>>(),"remoteDetails":remote_details,
-                    "changes":changes(&repo)?,"aheadBehind":upstream.trim()}),
+                    "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes.lines().collect::<Vec<_>>(),"remoteDetails":remote_details,
+                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"inProgress":history_actions::in_progress(&repo)}),
             )
         }
         "content" => {
@@ -767,5 +787,56 @@ mod tests {
         stashes::action(&f.repo, "stash_pop", entry.clone()).unwrap();
         assert_eq!(stashes::list(&f.repo).unwrap().as_array().unwrap().len(), 0);
         assert!(stashes::action(&f.repo, "stash_drop", entry).is_err());
+    }
+    #[test]
+    fn history_actions_and_published_head_guard() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        f.write("file.txt", "feature\n");
+        f.commit("feature");
+        let feature = git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+        f.call("switch", Some("main"), None).unwrap();
+        f.call("cherry_pick", Some(feature.trim()), None).unwrap();
+        let picked = git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+        f.call("revert", Some(picked.trim()), None).unwrap();
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "base\n"
+        );
+        f.call("amend", Some("revert feature"), None).unwrap();
+        f.call("undo", None, None).unwrap();
+        assert!(!git(&f.repo, &["diff", "--cached", "--name-only"])
+            .unwrap()
+            .is_empty());
+        git(&f.repo, &["reset", "--hard", "HEAD"]).unwrap();
+        git(&f.repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]).unwrap();
+        assert!(f.call("undo", None, None).is_err());
+        assert!(f.call("amend", Some("blocked"), None).is_err());
+    }
+    #[test]
+    fn cherry_pick_conflict_can_be_aborted() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.call("branch", Some("feature"), None).unwrap();
+        f.write("file.txt", "feature\n");
+        f.commit("feature");
+        let feature = git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+        f.call("switch", Some("main"), None).unwrap();
+        f.write("file.txt", "main\n");
+        f.commit("main");
+        assert!(f.call("cherry_pick", Some(feature.trim()), None).is_err());
+        assert_eq!(
+            f.call("status", None, None).unwrap()["inProgress"],
+            "cherry-pick"
+        );
+        f.call("abort", None, None).unwrap();
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "main\n"
+        );
+        assert_eq!(f.call("status", None, None).unwrap()["inProgress"], "");
     }
 }
