@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use serde::Serialize;
 use serde_json::{json, Value};
+mod partial;
+mod revisions;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -118,6 +120,22 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "partial_diff" => Ok(json!({"patch":partial::diff(&repo,a,v=="staged")?})),
+        "partial_apply" => partial::apply(
+            &repo,
+            a,
+            serde_json::from_str(v).map_err(|e| e.to_string())?,
+        ),
+        "revision_files" => revisions::files(&repo, a, v),
+        "revision_content" => {
+            let pair: Value = serde_json::from_str(v).map_err(|e| e.to_string())?;
+            revisions::content(
+                &repo,
+                a,
+                pair["base"].as_str().unwrap_or(""),
+                pair["target"].as_str().ok_or("Missing revision")?,
+            )
+        }
         "open" | "status" => {
             let branch = optional_git(&repo, &["branch", "--show-current"])
                 .trim()
@@ -596,5 +614,116 @@ mod tests {
         assert!(f.call("content", Some("../outside"), None).is_err());
         assert!(f.call("resolve", Some("../outside"), Some("{}")).is_err());
         assert!(f.call("unknown", None, None).is_err());
+    }
+    #[test]
+    fn inspect_root_commit_and_compare_branches() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("root");
+        let root = revisions::files(&f.repo, "HEAD", "").unwrap();
+        assert_eq!(root["base"], "");
+        assert_eq!(root["files"][0]["path"], "file.txt");
+        let root_hash = root["target"].as_str().unwrap();
+        let initial = revisions::content(&f.repo, "file.txt", "", root_hash).unwrap();
+        assert_eq!(initial["original"], "");
+        assert_eq!(initial["modified"], "base\n");
+        f.call("branch", Some("feature"), None).unwrap();
+        f.write("file.txt", "feature\n");
+        f.commit("feature");
+        let comparison = revisions::files(&f.repo, "feature", "main").unwrap();
+        let diff = revisions::content(
+            &f.repo,
+            "file.txt",
+            comparison["base"].as_str().unwrap(),
+            comparison["target"].as_str().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(diff["original"], "base\n");
+        assert_eq!(diff["modified"], "feature\n");
+        assert!(revisions::files(&f.repo, "missing", "").is_err());
+        assert!(revisions::content(&f.repo, "../outside", "", root_hash).is_err());
+    }
+    #[test]
+    fn stage_and_unstage_selected_lines_and_reject_stale_patch() {
+        let f = Fixture::new();
+        f.write("file.txt", "one\ntwo\nthree\nfour\n");
+        f.commit("base");
+        f.write("file.txt", "ONE\ntwo\nTHREE\nfour\n");
+        let patch = partial::diff(&f.repo, "file.txt", false).unwrap();
+        let indices: Vec<usize> = patch
+            .split('\n')
+            .enumerate()
+            .filter(|(_, l)| *l == "-one" || *l == "+ONE")
+            .map(|(i, _)| i)
+            .collect();
+        partial::apply(
+            &f.repo,
+            "file.txt",
+            json!({"staged":false,"expected":patch,"lines":indices}),
+        )
+        .unwrap();
+        assert_eq!(
+            git(&f.repo, &["show", ":file.txt"]).unwrap(),
+            "ONE\ntwo\nthree\nfour\n"
+        );
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            "ONE\ntwo\nTHREE\nfour\n"
+        );
+        assert!(partial::apply(
+            &f.repo,
+            "file.txt",
+            json!({"staged":false,"expected":patch,"lines":[1]})
+        )
+        .is_err());
+        let reverse = partial::diff(&f.repo, "file.txt", true).unwrap();
+        let indices: Vec<usize> = reverse
+            .split('\n')
+            .enumerate()
+            .filter(|(_, l)| *l == "-ONE" || *l == "+one")
+            .map(|(i, _)| i)
+            .collect();
+        partial::apply(
+            &f.repo,
+            "file.txt",
+            json!({"staged":true,"expected":reverse,"lines":indices}),
+        )
+        .unwrap();
+        assert_eq!(
+            git(&f.repo, &["show", ":file.txt"]).unwrap(),
+            "one\ntwo\nthree\nfour\n"
+        );
+    }
+    #[test]
+    fn partial_staging_handles_separate_hunks_and_missing_final_newline() {
+        let f = Fixture::new();
+        let base = (1..=30).map(|n| format!("line {n}\n")).collect::<String>() + "end";
+        f.write("file.txt", &base);
+        f.commit("base");
+        let changed = base
+            .replace("line 2\n", "changed 2\n")
+            .replace("end", "changed end");
+        f.write("file.txt", &changed);
+        let patch = partial::diff(&f.repo, "file.txt", false).unwrap();
+        let selected: Vec<usize> = patch
+            .split('\n')
+            .enumerate()
+            .filter(|(_, l)| *l == "-end" || *l == "+changed end")
+            .map(|(i, _)| i)
+            .collect();
+        partial::apply(
+            &f.repo,
+            "file.txt",
+            json!({"staged":false,"expected":patch,"lines":selected}),
+        )
+        .unwrap();
+        assert_eq!(
+            git(&f.repo, &["show", ":file.txt"]).unwrap(),
+            base.replace("end", "changed end")
+        );
+        assert_eq!(
+            fs::read_to_string(f.repo.join("file.txt")).unwrap(),
+            changed
+        );
     }
 }

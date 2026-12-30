@@ -8,6 +8,9 @@ import {diffRows} from "./diff";
 import {layoutGraph} from "./graph";
 import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,saveContext,fetchIntervalMs} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
+import RevisionInspector from "./RevisionInspector";
+import PartialStaging from "./PartialStaging";
+import {demoPatch,demoApply} from "./partial";
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
 
@@ -63,6 +66,9 @@ function App() {
   const [palette,setPalette]=useState(false);
   const [collapsed,setCollapsed]=useState(false);
   const [historySelected,setHistorySelected]=useState(0);
+  const [compareTarget,setCompareTarget]=useState("");
+  const [partial,setPartial]=useState(null);
+  const [demoIndex,setDemoIndex]=useState({});
   const [repos,setRepos]=useState(()=>{try{return JSON.parse(localStorage.getItem("branchdesk.repos")||"[]")}catch{return []}});
   const conflictCount=repo.changes.filter(c=>c.conflict).length;
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
@@ -109,7 +115,7 @@ function App() {
   }
   function showDemo() {
     if(!repo.demo)setWorkspace(w=>({...saveContext(w,repo.path,context()),activeGroup:"",activePath:""}));
-    activePath.current="";setRepo(createDemo());setLog(demoLog);setSelected("src/services/auth.service.ts");
+    activePath.current="";setRepo(createDemo());setDemoIndex({});setLog(demoLog);setSelected("src/services/auth.service.ts");
     setScope("work");setPage("changes");setMessage("");setMode(settings.diffMode);setFolderClosed({});
   }
   async function addRemote(name,url) {
@@ -146,10 +152,14 @@ function App() {
   useEffect(()=>{
     let live=true;
     if(!selected || !selectedChange){setContent({original:"",modified:""});return;}
-    if(repo.demo){setContent(demoContents[selected]||{original:"",modified:""});return;}
+    if(repo.demo){
+      const source=demoContents[selected]||{original:"",modified:""};
+      const index=demoIndex[selected]??(selectedChange.index!==" "&&selectedChange.index!=="?"?source.modified:source.original);
+      setContent(scope==="staged"?{original:source.original,modified:index}:{original:index,modified:source.modified});return;
+    }
     request(repo.path,"content",selected,scope==="staged"?"staged":"work").then(c=>{if(live)setContent(c)}).catch(e=>{if(live)flash(String(e))});
     return()=>{live=false};
-  },[selected,scope,repo]);
+  },[selected,scope,repo,demoIndex]);
   useEffect(()=>{
     const key=e=>{
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setPalette(p=>!p);setQuery("");}
@@ -192,6 +202,32 @@ function App() {
       else {await request(repo.path,"resolve",merge.path,JSON.stringify({expected:merge.data.current,result}));await refresh();}
       setMerge(null);flash("Conflict resolved and staged");
     }catch(e){flash(String(e))}finally{setBusy(false)}
+  }
+  async function openPartial() {
+    try {
+      const staged=scope==="staged";
+      const patch=repo.demo?demoPatch(staged?content.modified:content.original,staged?content.original:content.modified):
+        (await request(repo.path,"partial_diff",selected,staged?"staged":"work")).patch;
+      if(!patch.includes("@@ ")){flash("No selectable text hunks.");return;}
+      setPartial({file:selected,patch,staged});
+    }catch(e){flash(String(e));}
+  }
+  async function applyPartial(lines) {
+    setBusy(true);
+    try {
+      if(repo.demo){
+        const index=demoApply(partial.patch,lines);
+        setDemoIndex(d=>({...d,[partial.file]:index}));
+        const source=demoContents[partial.file];
+        setRepo(r=>({...r,changes:r.changes.map(c=>c.path===partial.file?
+          {...c,index:index===source.original?" ":"M",work:index===source.modified?" ":"M"}:c)
+          .filter(c=>c.index!==" "||c.work!==" ")}));
+      }else {
+        await request(repo.path,"partial_apply",partial.file,JSON.stringify({staged:partial.staged,expected:partial.patch,lines}));
+        await refresh();
+      }
+      setPartial(null);flash("Selected lines updated");
+    }catch(e){flash(String(e));}finally{setBusy(false);}
   }
   function toggleMenu(n){setMenu(m=>m===n?"":n)}
   const groups=useMemo(()=>{
@@ -251,7 +287,7 @@ function App() {
       </aside>
       {collapsed&&<button className="expand-side icon-btn" onClick={()=>setCollapsed(false)}><Menu size={18}/></button>}
       <main className="main-area">
-        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><b>{page==="changes"?"Local changes":page==="history"?"Git log":"Branches"}</b></div>
+        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><b>{page==="changes"?"Local changes":page==="history"?"Git log":page==="compare"?"Compare branches":"Branches"}</b></div>
           <div className="toolbar">
             <button className="tool" disabled={busy} onClick={()=>operation("fetch")}><CloudDownload size={16}/> Fetch</button>
             <button className="tool" disabled={busy} onClick={()=>operation("pull")}><ArrowDownToLine size={16}/> Pull</button>
@@ -287,6 +323,8 @@ function App() {
               <div className="diff-head"><div className="diff-file"><FileIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path"><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
+                {selectedChange&&!selectedChange.conflict&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
+                  <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
               </div>
               {selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
@@ -294,16 +332,20 @@ function App() {
                 <DiffView content={content} mode={mode}/></div>}
             </section>
           </div>
-        </>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/></section>:
+        </>:page==="history"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div><h1>Git log</h1><p>Commit history for {repo.name}</p><LogTable log={log} selected={historySelected} onSelect={setHistorySelected}/>
+          <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
+        page==="compare"?<section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Compare branches</h1><p>{repo.branch} → {compareTarget}</p>
+          <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
+          <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         <section className="full-page"><div className="eyebrow"><span className="purple-line"/> REFERENCES</div><h1>Branches</h1><p>Manage local branches in this repository.</p>
           <form className="branch-form" onSubmit={e=>{e.preventDefault();const n=new FormData(e.currentTarget).get("branch");if(n)operation("branch",n);e.currentTarget.reset();}}>
             <input name="branch" placeholder="New branch name" required/><button className="primary"><Plus size={15}/> Create branch</button></form>
-          {repo.branches.map(b=><div className="branch-card" key={b}><GitBranch size={17}/><b>{b}</b>{b===repo.branch?<span className="stat">Current</span>:<div className="branch-actions"><button className="secondary" onClick={()=>setPendingMerge(b)}><GitMerge size={14}/> Merge into current</button><button className="secondary" onClick={()=>operation("switch",b)}>Checkout</button></div>}</div>)}
+          {repo.branches.map(b=><div className="branch-card" key={b}><GitBranch size={17}/><b>{b}</b>{b===repo.branch?<span className="stat">Current</span>:<div className="branch-actions"><button className="secondary" onClick={()=>{setCompareTarget(b);setPage("compare");}}>Compare</button><button className="secondary" onClick={()=>setPendingMerge(b)}><GitMerge size={14}/> Merge into current</button><button className="secondary" onClick={()=>operation("switch",b)}>Checkout</button></div>}</div>)}
         </section>}
         <section className={"history-panel "+(!logOpen?"closed":"")}>
           <div className="history-head"><button className="history-toggle" onClick={()=>setLogOpen(!logOpen)}><GitCommitHorizontal size={17}/> Git log {logOpen?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>
             <span className="history-meta">Recent commits</span><button className="icon-btn push-right" title="Open full log" onClick={()=>setPage("history")}><ArrowRight size={16}/></button></div>
-          {logOpen&&<LogTable log={log.slice(0,5)} selected={historySelected} onSelect={setHistorySelected}/>}
+          {logOpen&&<LogTable log={log.slice(0,5)} selected={historySelected} onSelect={i=>{setHistorySelected(i);setPage("history");}}/>}
         </section>
       </main>
     </div>
@@ -315,6 +357,7 @@ function App() {
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
     {dialog==="connect"&&<ConnectDialog repo={repo} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onError={flash}/>}
     {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor file={merge.path} data={merge.data} busy={busy} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
+    {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>
       <div><Search size={18}/><input autoFocus placeholder="Search actions…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>Esc</kbd></div>
       {actions.filter(([n])=>n.toLowerCase().includes(query.toLowerCase())).map(([n,fn])=><button key={n} onClick={()=>{setPalette(false);fn()}}>{n}<ArrowRight size={14}/></button>)}</div></div>}
