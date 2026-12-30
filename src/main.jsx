@@ -34,6 +34,7 @@ import "./history-list.css";
 import "./branch-context.css";
 import "./branch-browser.css";
 import "./project-files.css";
+import "./workspace-rail.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
@@ -163,7 +164,18 @@ function App() {
   const [amendMessage,setAmendMessage]=useState("");
   const [query,setQuery]=useState("");
   const [palette,setPalette]=useState(false);
-  const [collapsed,setCollapsed]=useState(false);
+  const [collapsed,setCollapsed]=useState(()=>window.innerWidth<=600);
+  const beforeNarrow=useRef(false),collapsedRef=useRef(collapsed);
+  collapsedRef.current=collapsed;
+  useEffect(()=>{
+    const media=window.matchMedia("(max-width: 600px)");
+    function resize(){
+      if(media.matches){beforeNarrow.current=collapsedRef.current;setCollapsed(true);}
+      else setCollapsed(beforeNarrow.current);
+    }
+    media.addEventListener("change",resize);
+    return()=>media.removeEventListener("change",resize);
+  },[]);
   const [historySelected,setHistorySelected]=useState(0);
   const [compareTarget,setCompareTarget]=useState("");
   const [branchMenu,setBranchMenu]=useState(null),[branchDialog,setBranchDialog]=useState(null);
@@ -179,6 +191,8 @@ function App() {
   const [repos,setRepos]=useState(()=>{try{return JSON.parse(localStorage.getItem("branchdesk.repos")||"[]")}catch{return []}});
 
   const conflictCount=repo.changes.filter(c=>c.conflict).length;
+  const projectDraftCount=useMemo(()=>[...fileDrafts.drafts.current.keys()].filter(key=>
+    JSON.parse(key)[0]===(repo.demo?"example":repo.path)).length,[fileDrafts.count,repo.demo,repo.path]);
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
   const selectedChange=repo.changes.find(c=>c.path===selected);
@@ -555,10 +569,18 @@ function App() {
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
     <header className="titlebar">
       <div className="brand"><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></div>
-      <div className="title-center"><span className="title-dot"/>
+      <div className="title-center">
         {opening?<span className="opening-summary" role="status">Opening {opening.name}…
           {opening.summary&&` Last seen: ${opening.summary.branch||"detached HEAD"} · ${opening.summary.count} changed`}
-        </span>:"Git workspace"}
+        </span>:<div className="title-context">
+          <span className="context-project" title={repo.name}><Folder size={15}/> {repo.name}</span>
+          <button className="context-branch" aria-label="Browse current branch" title="Browse branches" onClick={()=>workspaceAction("branches")}>
+            <GitBranch size={15}/> <span>{repo.branch||"Detached HEAD"}</span></button>
+          <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length?"context-clean":"")}
+            aria-label="Review changed files" title="Review local changes" onClick={()=>workspaceAction("changes")}>
+            {conflictCount?<CircleAlert size={14}/>:<Layers3 size={14}/>}
+            {conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
+        </div>}
       </div>
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
@@ -573,6 +595,8 @@ function App() {
         <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
     </nav>}
     <div className="body-layout">
+      <WorkspaceNavigation page={page} onNavigate={workspaceAction} changes={repo.changes.length}
+        conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed} onExpand={()=>setCollapsed(false)}/>
       <aside className={"sidebar "+(collapsed?"collapsed":"")}>
         <div className="side-heading"><div className="workspace-identity"><span>WORKSPACE</span>
           <strong title={repo.demo?"Example workspace":activeGroup?.label}>{workspaceName(repo.demo?null:activeGroup)}</strong></div>
@@ -593,14 +617,12 @@ function App() {
               disabled={busy||!!opening} onClick={()=>setProjectToRemove(p)}><X size={14}/></button>
           </div>)}
         </div>}
-        <WorkspaceNavigation page={page} onNavigate={workspaceAction}/>
         <BranchSidebar repo={repo} selection={selectedReference} onSelect={selectReference}
           onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{
             setPage("branches");requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
           }}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
-      {collapsed&&<button className="expand-side icon-btn" onClick={()=>setCollapsed(false)}><Menu size={18}/></button>}
       <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches"}[page]||"Branches"}</h1></div>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
@@ -643,7 +665,7 @@ function App() {
             </section>
           </div>
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
-          drafts={fileDrafts.drafts} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
+          drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
           onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
           {historyMore&&!repo.demo&&<button className="secondary history-more" disabled={historyLoading} onClick={loadHistoryPage}>{historyLoading?"Loading…":"Load more commits"}</button>}

@@ -1,9 +1,10 @@
-import React,{useEffect,useState,lazy,Suspense} from "react";
+import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
 import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose} from "lucide-react";
 import {request} from "./api";
 import {demoContents} from "./demo";
 import {readStored,writeStored} from "./workspace";
 import {draftKey} from "./useFileDrafts";
+import {fileTreeStatus,statusLabel} from "./fileTreeStatus";
 const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
@@ -17,7 +18,7 @@ function demoList(parent) {
   return {entries:[...entries.values()].sort((a,b)=>(a.kind!=="directory")-(b.kind!=="directory")||a.name.localeCompare(b.name)),truncated:false};
 }
 
-function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,depth=0}) {
+function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,statuses,depth=0}) {
   const [result,setResult]=useState(null),[error,setError]=useState("");
   useEffect(()=>{
     let live=true;setResult(null);setError("");
@@ -29,17 +30,19 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,depth=
     {error&&<p role="alert" className="file-tree-message">{error}</p>}
     {!result&&!error&&<p className="file-tree-message">Loading…</p>}
     {result?.entries.map(entry=>{
-      const directory=entry.kind==="directory",open=!!expanded[entry.path];
+      const directory=entry.kind==="directory",open=!!expanded[entry.path],status=statuses.get(entry.path);
       return <React.Fragment key={entry.path}>
         <button role="treeitem" aria-expanded={directory?open:undefined} aria-selected={!directory&&selected===entry.path}
           disabled={!directory&&entry.kind!=="file"} className={"file-tree-row "+(selected===entry.path?"selected":"")}
-          style={{paddingLeft:10+depth*16}} title={entry.path}
+          style={{paddingLeft:10+depth*16}} title={entry.path+(status?" · "+statusLabel[status]:"")}
+          aria-description={status?statusLabel[status]:undefined}
           onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
           {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
           {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileText size={16}/>}
-          <span>{entry.name}</span>
+          <span className={"file-tree-name "+(status||"")}>{entry.name}</span>
+          {status&&<span aria-hidden="true" className={"file-tree-status "+status}>{directory||status==="draft"?"●":({modified:"M",added:"A",deleted:"D",conflict:"!"})[status]}</span>}
         </button>
-        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh}} path={entry.path} depth={depth+1}/>}
+        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh,statuses}} path={entry.path} depth={depth+1}/>}
       </React.Fragment>;
     })}
     {result?.truncated&&<p className="file-tree-message">Directory limited to 2,000 entries.</p>}
@@ -47,10 +50,15 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,depth=
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,updateDraft,onSaved,theme}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,theme}) {
   const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
+  const statuses=useMemo(()=>{
+    const project=repo.demo?"example":repo.path;
+    const paths=[...drafts.current.keys()].map(key=>JSON.parse(key)).filter(([p])=>p===project).map(([,path])=>path);
+    return fileTreeStatus(repo.changes,paths);
+  },[repo.changes,repo.demo,repo.path,drafts,draftCount]);
   useEffect(()=>{writeStored(storageKey,state);},[storageKey,state]);
   useEffect(()=>{
     let live=true;setPreview(null);setError("");
@@ -83,7 +91,7 @@ export default function ProjectFiles({repo,onClose,drafts,updateDraft,onSaved,th
       <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
         <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
-        <Directory {...{repo,refresh}} path="" expanded={state.expanded} selected={state.selected}
+        <Directory {...{repo,refresh,statuses}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
           onSelect={path=>{if(path!==state.selected){setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
       </div>

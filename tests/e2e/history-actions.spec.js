@@ -10,7 +10,7 @@ test("history changes require confirmation",async({page})=>{
   await page.getByPlaceholder("New commit message").fill("Updated message");
   await expect(page.getByRole("button",{name:"Confirm",exact:true})).toBeEnabled();
   await page.getByRole("button",{name:"Cancel"}).click();
-  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await page.getByRole("button",{name:"Cherry-pick"}).click();
   await expect(page.getByRole("dialog",{name:"Confirm history operation"})).toBeVisible();
   await page.getByRole("button",{name:"Cancel"}).click();
