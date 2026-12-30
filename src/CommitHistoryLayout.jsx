@@ -13,13 +13,15 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const [inspectorWidth,setInspectorWidth]=useState(()=>readStored("branchdesk.commitInspectorWidth",300));
   const [query,setQuery]=useState(""),[author,setAuthor]=useState(""),[age,setAge]=useState("all");
   const [reference,setReference]=useState(initialReference),[path,setPath]=useState("");
+  const [firstParent,setFirstParent]=useState(()=>readStored("branchdesk.firstParent:"+repo.path,false));
+  const restoreHash=useRef(null);
   const [context,setContext]=useState(null),[results,setResults]=useState(null);
   const [resultKey,setResultKey]=useState(""),[searchError,setSearchError]=useState(""),[searchBusy,setSearchBusy]=useState(false);
   const [resultSelected,setResultSelected]=useState(0),[resultMore,setResultMore]=useState(false);
   const [detached,setDetached]=useState(null),[inspection,setInspection]=useState(null);
   const generation=useRef(0),search=useRef(null);
-  const filters={text:query.trim(),author:author.trim(),age,reference,path:path.trim()};
-  const filtered=!!(filters.text||filters.author||age!=="all"||reference!==initialReference||filters.path);
+  const filters={text:query.trim(),author:author.trim(),age,reference:reference||(firstParent?"HEAD":""),path:path.trim(),firstParent};
+  const filtered=!!(filters.text||filters.author||age!=="all"||reference!==initialReference||filters.path||firstParent);
   const key=JSON.stringify([repo.path,filters]);
   const remote=filtered&&!repo.demo;
   const references=useMemo(()=>[...new Set([
@@ -34,7 +36,11 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     setSearchBusy(true);
     const timer=setTimeout(()=>{
       request(repo.path,"history_search",JSON.stringify(filters),"0").then(rows=>{
-        if(id===generation.current){setResults(rows);setResultKey(key);setResultMore(rows.length===100);}
+        if(id===generation.current){
+          const index=rows.findIndex(row=>row.hash===restoreHash.current);
+          if(index>=0)setResultSelected(index);
+          restoreHash.current=null;setResults(rows);setResultKey(key);setResultMore(rows.length===100);
+        }
       }).catch(e=>{if(id===generation.current)setSearchError(String(e));})
         .finally(()=>{if(id===generation.current)setSearchBusy(false);});
     },200);
@@ -55,15 +61,22 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const localMatches=useMemo(()=>{
     const days=age==="7d"?7:age==="30d"?30:age==="1y"?365:Infinity;
     const cutoff=Date.now()-days*86400000;
+    const chain=new Set();
+    if(firstParent&&repo.demo){
+      let row=entries[0];
+      while(row&&!chain.has(row.hash)){
+        chain.add(row.hash);row=entries.find(c=>c.hash===(row.parents||"").split(" ")[0]);
+      }
+    }
     return entries.map((commit,index)=>({commit,index})).filter(({commit})=>{
       const textMatches=!term||[commit.subject,commit.hash,commit.author].some(v=>v?.toLowerCase().includes(term));
       const authorMatches=!author||commit.author?.toLowerCase().includes(author.toLowerCase());
       const time=Date.parse(commit.date||"");
       const ageMatches=days===Infinity||(!Number.isNaN(time)&&time>=cutoff);
       const pathMatches=!path||!repo.demo||(commit.paths||[]).some(p=>p.startsWith(path));
-      return textMatches&&authorMatches&&ageMatches&&pathMatches;
+      return textMatches&&authorMatches&&ageMatches&&pathMatches&&(!firstParent||!repo.demo||chain.has(commit.hash));
     });
-  },[entries,term,author,age,path,repo.demo]);
+  },[entries,term,author,age,path,repo.demo,firstParent]);
   const matches=remote?(resultKey===key&&results?results.map((commit,index)=>({commit,index})):[]):localMatches;
   const visibleEntries=matches.map(({commit})=>commit);
   const selectedMatch=remote?resultSelected:matches.findIndex(({index})=>index===selected);
@@ -74,6 +87,17 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     if(remote)setResultSelected(index);else onSelect(matches[index].index);
   };
   const commit=detached||visibleEntries[visibleIndex];
+  function toggleFirstParent(){
+    const hash=commit?.hash;
+    const next=!firstParent;
+    restoreHash.current=hash||null;
+    if(!next&&!query&&!author&&age==="all"&&reference===initialReference&&!path){
+      const index=entries.findIndex(row=>row.hash===hash);
+      if(index>=0)onSelect(index);
+      restoreHash.current=null;
+    }
+    setFirstParent(next);writeStored("branchdesk.firstParent:"+repo.path,next);
+  }
   function navigateCommit(c){
     const index=visibleEntries.findIndex(row=>row.hash===c.hash);
     if(index>=0)selectVisible(index);else setDetached(c);
@@ -102,6 +126,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
         <h2 title={title}>{title}</h2>
         {onBack&&<button className="secondary" onClick={onBack}>Back to branches</button>}
         {onShowAll&&<button className="secondary" onClick={onShowAll}>All branches</button>}
+        <button className="secondary" aria-pressed={firstParent} onClick={toggleFirstParent}>First parent</button>
         {(remote?resultMore:more)&&<button className="secondary" disabled={remote?searchBusy:busy}
           onClick={remote?loadSearchPage:onLoadMore}>Load more commits</button>}
         <div className="history-filter-bar" role="group" aria-label="Filter commit history">

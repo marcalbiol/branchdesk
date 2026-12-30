@@ -71,6 +71,7 @@ pub fn search(repo: &Path, options: &str, offset: &str) -> Result<Value, String>
     let mut args = vec!["--literal-pathspecs".to_owned(), "log".into(), "--topo-order".into(),
         "-100".into(), format!("--skip={offset}"), "--date=iso-strict".into(),
         "--decorate=full".into(), "--format=%H%x1f%P%x1f%an%x1f%ad%x1f%s%x1f%D%x1e".into(), "--fixed-strings".into(), "--regexp-ignore-case".into()];
+    if options["firstParent"] == true { args.push("--first-parent".into()); }
     if !author.is_empty() { args.push(format!("--author={author}")); }
     match field("age").as_str() {
         "" | "all" => (),
