@@ -23,7 +23,8 @@ test("recent branches track checkout, not history selection, and can be hidden",
 test("the checked-out branch icon has an accent in both themes",async({page})=>{
   await page.goto("/");
   const browser=page.getByRole("region",{name:"Branches and tags"});
-  const current=browser.locator(".branch-item.active-branch");
+  const local=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})});
+  const current=local.locator(".branch-item.active-branch");
   await expect(current).toHaveCount(1);
   await expect(current.locator(".current-branch-icon")).toBeVisible();
   await page.getByTitle("Settings").click();
