@@ -79,7 +79,8 @@ test("file tree selection is kept separate when switching projects",async({page}
   await openRepo();await expect(page.locator(".repo-picker")).toContainText("beta");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await expect(page.getByText("Select a file to preview it.")).toBeVisible();
-  await page.locator(".project-section").getByRole("button",{name:"alpha",exact:true}).click();
+  await page.locator(".project-select-trigger").click();
+  await page.locator(".project-menu").getByRole("button",{name:"alpha",exact:true}).click();
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
 });

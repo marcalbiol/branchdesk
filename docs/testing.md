@@ -272,4 +272,6 @@ WebView2 debugging endpoint and requires the Windows desktop session.
 
 ### Visual navigation and file status
 
+The project navbar tests cover dropdown positioning and outside-click dismissal. The panel-window tests cover moving, resizing, docking, persisted geometry and project panes in the renderer.
+
 The visual-navigation tests cover rail navigation with the sidebar collapsed, title-bar actions, and Git status on files and parent folders. The file-tree status unit test covers nested changes and unsaved drafts.

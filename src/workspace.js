@@ -1,5 +1,5 @@
 export const DEFAULT_SETTINGS = {
-  theme: "dark", density: "comfortable", diffMode: "split",
+  projectNavigation: "dropdown", theme: "dark", density: "comfortable", diffMode: "split",
   refreshSeconds: 15, restoreWorkspace: true, autoFetch: false, autoFetchMinutes: 5
 };
 export function fetchIntervalMs(settings) {
@@ -42,13 +42,16 @@ export function registerProject(workspace, repo) {
   const groups = (repo.remoteDetails || []).map(r=>remoteGroup(r.url)).filter(Boolean);
   const unique = [...new Map(groups.map(g=>[g.id,g])).values()];
   if (!unique.length) unique.push({id:"local",label:"Local repositories"});
-  const next = workspace.groups.map(g=>({...g,projects:g.projects.filter(p=>p.path!==repo.path)}));
+  const next = workspace.groups.map(g=>({...g,projects:[...g.projects]}));
   for (const group of unique) {
     let target=next.find(g=>g.id===group.id);
     if (!target) {target={...group,projects:[]};next.push(target);}
     const previous=workspace.groups.flatMap(g=>g.projects).find(p=>p.path===repo.path);
-    target.projects.push({path:repo.path,name:repo.name,context:previous?.context||{}});
+    const entry={path:repo.path,name:repo.name,context:previous?.context||{}};
+    const index=target.projects.findIndex(p=>p.path===repo.path);
+    if(index<0)target.projects.push(entry);else target.projects[index]=entry;
   }
+  for(const g of next)if(!unique.some(u=>u.id===g.id))g.projects=g.projects.filter(p=>p.path!==repo.path);
   return {groups:next.filter(g=>g.projects.length),activeGroup:unique.find(g=>g.id===workspace.activeGroup)?.id||unique[0].id,activePath:repo.path};
 }
 export function saveContext(workspace,path,context) {

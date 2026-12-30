@@ -1,0 +1,43 @@
+.body-layout>.sidebar{width:var(--sidebar-width,235px)}
+.body-layout[data-sidebar-side=right]>.workspace-navigation{order:0}
+.body-layout[data-sidebar-side=right]>.main-area{order:1}
+.body-layout[data-sidebar-side=right]>.layout-resize{order:2}
+.body-layout[data-sidebar-side=right]>.sidebar{order:3;border-right:0;border-left:1px solid var(--border)}
+.layout-resize{width:5px;flex:0 0 5px;cursor:ew-resize;touch-action:none;position:relative;z-index:2;background:transparent}
+.layout-resize:hover,.layout-resize:focus-visible{background:var(--accent);outline:none}
+.changes-workspace>.files-panel{width:var(--files-width,260px);min-width:0;border:0}
+.changes-workspace[data-files-side=right]>.diff-panel{order:0}
+.changes-workspace[data-files-side=right]>.layout-resize{order:1}
+.changes-workspace[data-files-side=right]>.files-panel{order:2}
+.layout-controls,.project-selector{position:relative}
+.layout-controls{margin-left:auto}
+.layout-popover{right:0;top:calc(100% + 5px);width:245px;padding:10px;display:flex;flex-direction:column;gap:3px;z-index:15;max-height:70vh;overflow:auto}
+.layout-popover>strong,.layout-caption{padding:5px 7px}
+.layout-caption{font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:5px}
+.layout-popover button{display:flex;align-items:center;gap:7px;text-align:left;padding:6px;border-radius:4px}
+.layout-popover button:hover,.project-menu-row button:hover{background:var(--accent-bg)}
+.layout-order{display:flex;align-items:center;gap:5px;color:var(--muted)}
+.layout-order span{flex:1}
+.navigation-icons button[draggable=true]{cursor:grab}
+.project-navbar{display:flex;align-items:center;gap:9px;min-height:40px;padding:3px 15px;border-bottom:1px solid var(--border);background:var(--panel);position:relative;z-index:1001;flex-shrink:0}
+.project-nav-label{font-size:10px;letter-spacing:1px;font-weight:700;color:var(--muted);flex-shrink:0}
+.project-select-trigger{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--border);border-radius:5px;background:var(--surface);white-space:nowrap}
+.project-selector{min-width:0;max-width:100%}
+.project-select-trigger{max-width:100%}
+.project-select-trigger span,.project-menu-row>button:first-child span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-menu{position:absolute;top:calc(100% + 5px);left:0;width:min(280px,calc(100vw - 32px));padding:5px;max-height:55vh;overflow-y:auto;overflow-x:hidden;z-index:20}
+.project-menu-row{display:flex;align-items:center;gap:4px;min-width:0}
+.project-menu .project-menu-row>button:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0;width:auto;padding:8px;text-align:left;border-radius:4px}
+.project-menu .project-menu-row>.icon-btn{width:29px;height:29px;flex:0 0 29px;padding:0;justify-content:center}
+.project-menu-row .active{color:var(--accent);background:var(--accent-bg)}
+.project-nav-tabs{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;min-width:0;flex:0 1 auto;scrollbar-width:thin}
+.project-tab-wrap{display:flex;align-items:center;flex:0 0 auto;gap:1px;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:2px 3px 2px 0}
+.project-tab-wrap.active{color:var(--accent);background:var(--accent-bg);border-color:#65527e}
+[data-theme=light] .project-tab-wrap.active{border-color:#c8b7ee}
+.project-tab-select{display:flex;align-items:center;gap:7px;min-width:0;padding:5px 7px 5px 9px;white-space:nowrap;cursor:grab}
+.project-tab-select span{max-width:clamp(100px,18vw,220px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-tab-remove{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:4px;color:var(--muted)}
+.project-tab-remove:hover{background:var(--accent-bg);color:var(--accent)}
+.project-tab-select:focus-visible,.project-tab-remove:focus-visible{outline-offset:-2px}
+@media(max-width:600px){.body-layout>.sidebar{max-width:45vw}.changes-workspace>.files-panel{max-width:40vw}.project-nav-label{display:none}}
+.terminal-tab[draggable=true]{cursor:grab}

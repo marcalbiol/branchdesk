@@ -21,6 +21,10 @@ import BranchActionDialog from "./BranchActionDialog";
 import BranchHistory from "./BranchHistory";
 import BranchSidebar from "./BranchSidebar";
 import WorkspaceNavigation from "./WorkspaceNavigation";
+import LayoutControls,{ResizeHandle} from "./LayoutControls.jsx";
+import {normalizeLayout} from "./workspaceLayout.js";
+import ProjectNavbar from "./ProjectNavbar";
+import PanelWindow from "./PanelWindow";
 import ProjectFiles from "./ProjectFiles";
 import {useFileDrafts} from "./useFileDrafts";
 import {FileText} from "lucide-react";
@@ -36,6 +40,8 @@ import "./branch-context.css";
 import "./branch-browser.css";
 import "./project-files.css";
 import "./workspace-rail.css";
+import "./workspace-layout.css";
+import "./panel-window.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
@@ -122,6 +128,8 @@ function inScope(change,scope) {
 }
 function App() {
   const [settings,setSettings]=useState(()=>({...DEFAULT_SETTINGS,...readStored("branchdesk.settings",{})}));
+  const [layout,setLayout]=useState(()=>normalizeLayout(readStored("branchdesk.layout",null)));
+  useEffect(()=>{writeStored("branchdesk.layout",layout);},[layout]);
   const [workspace,setWorkspace]=useState(()=>readStored("branchdesk.workspace",EMPTY_WORKSPACE));
   const [dialog,setDialog]=useState("");
   const [projectToRemove,setProjectToRemove]=useState(null);
@@ -592,6 +600,7 @@ function App() {
       onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/> : <>
     <WorkspaceToolbar repo={repo} busy={busy} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}/>
+    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
       <span className="workspace-caption">WORKSPACES</span>
       <button className="workspace-tab" onClick={showHome}><FolderOpen size={15}/> Home</button>
@@ -599,10 +608,10 @@ function App() {
         onClick={()=>{if(!opening&&!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
         <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
     </nav>}
-    <div className="body-layout">
-      <WorkspaceNavigation page={page} onNavigate={workspaceAction} changes={repo.changes.length}
+    <div className="body-layout" data-sidebar-side={layout.sidebarSide}>
+      <WorkspaceNavigation order={layout.navOrder} onReorder={navOrder=>setLayout(l=>({...l,navOrder}))} page={page} onNavigate={workspaceAction} changes={repo.changes.length}
         conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed} onExpand={()=>setCollapsed(false)}/>
-      <aside className={"sidebar "+(collapsed?"collapsed":"")}>
+      <aside style={{"--sidebar-width":layout.sidebarWidth+"px"}} className={"sidebar "+(collapsed?"collapsed":"")}>
         <div className="side-heading"><div className="workspace-identity"><span>WORKSPACE</span>
           <strong title={repo.demo?"Example workspace":activeGroup?.label}>{workspaceName(repo.demo?null:activeGroup)}</strong></div>
           <div className="workspace-heading-actions"><button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
@@ -613,31 +622,24 @@ function App() {
             {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
             <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
-        {!repo.demo&&activeGroup&&<div className="side-section project-section"><div className="section-label">PROJECTS
-          <button className="icon-btn" title="Connect another project" onClick={()=>setDialog("connect")}><Plus size={15}/></button></div>
-          {activeGroup.projects.map(p=><div key={p.path} className="project-row">
-            <button className={"branch-item "+(p.path===repo.path?"active-branch":"")} onClick={()=>{if(opening||p.path!==repo.path)openRepo(p.path,activeGroup.id);}}>
-              <Folder size={15}/><span>{p.name}</span>{p.path===repo.path&&<span className="branch-indicator"/>}</button>
-            <button className="icon-btn project-remove" title={"Remove project "+p.name} aria-label={"Remove project "+p.name}
-              disabled={busy||!!opening} onClick={()=>setProjectToRemove(p)}><X size={14}/></button>
-          </div>)}
-        </div>}
         <BranchSidebar repo={repo} selection={selectedReference} onSelect={selectReference}
           onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{
             setPage("branches");requestAnimationFrame(()=>document.getElementById("new-branch-name")?.focus());
           }}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
+      {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches"}[page]||"Branches"}</h1></div>
+          <LayoutControls layout={layout} setLayout={setLayout} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
         </div>
         {repo.inProgress&&<div className="operation-banner"><CircleAlert size={16}/> {repo.inProgress} in progress
           <button className="secondary" onClick={()=>confirmHistory("continue")}>Continue</button>
           <button className="secondary" onClick={()=>confirmHistory("abort")}>Abort</button></div>}
         {page==="changes"?<>
-          <div className="changes-workspace">
-            <section className="files-panel">
+          <div className="changes-workspace" data-files-side={layout.filesSide} style={{"--files-width":layout.filesWidth+"px"}}>
+            <PanelWindow id="changes-files" title="Changed files" className="files-panel">
               <div className="panel-title"><span>Changes</span><span className="count">{repo.changes.length}</span></div>
               <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{stagedCount}</b></button></div>
               <div className="file-list">{groups.length===0&&<div className="empty-list">No {scope} changes</div>}
@@ -655,8 +657,9 @@ function App() {
                 <button className="primary commit-btn" disabled={busy||!message.trim()||!stagedCount||conflictCount>0} onClick={()=>operation("commit",message)}><Check size={16}/> Commit {stagedCount?stagedCount+" file"+(stagedCount===1?"":"s"):""}</button>
                 {!!log.length&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
               </div>
-            </section>
-            <section className="diff-panel">
+            </PanelWindow>
+            <ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>
+            <PanelWindow id="changes-diff" title="Working tree diff" className="diff-panel">
               <div className="diff-head"><div className="diff-file"><FileIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path"><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
@@ -667,7 +670,7 @@ function App() {
               {selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
               <div className="diff-scroll">{mode==="split"&&<div className="diff-labels"><span> {scope==="staged"?"HEAD":"Index"} <small>Original</small></span><span>{scope==="staged"?"Index":"Working tree"} <small>Modified</small></span></div>}
                 <DiffView content={content} mode={mode}/></div>}
-            </section>
+            </PanelWindow>
           </div>
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
@@ -784,9 +787,9 @@ function LogTable({log,selected,onSelect,virtual=false}) {
         <span className="log-subject">{c.subject}</span><span className="log-author">{c.author}</span><span className="log-date">{c.date}</span><code>{c.hash.slice(0,7)}</code>
       </button>;
     });
-  return <div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")}>
+  return <PanelWindow as="div" id="commit-history" title="Commit history" className="history-list-window" dockAxis="y"><div ref={viewport} className={"log-table"+(virtual?" history-virtual":"")}>
     {log.length===0&&<div className="empty-list">No commits yet</div>}
     {virtual?<div style={{position:"relative",height:log.length*28}}>{items}</div>:items}
-  </div>;
+  </div></PanelWindow>;
 }
 createRoot(document.getElementById("root")).render(<App/>);

@@ -15,6 +15,7 @@ export function SettingsDialog({settings,onChange,onClose}) {
       <label>Theme <select value={settings.theme} onChange={e=>set("theme",e.target.value)}><option value="dark">Dark</option><option value="light">Light</option></select></label>
       <label>Interface density <select value={settings.density} onChange={e=>set("density",e.target.value)}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
       <h3>Workspace</h3>
+      <label>Project navigation <select value={settings.projectNavigation} onChange={e=>set("projectNavigation",e.target.value)}><option value="dropdown">Dropdown</option><option value="tabs">Tabs</option></select></label>
       <label>Default diff view <select value={settings.diffMode} onChange={e=>set("diffMode",e.target.value)}><option value="split">Split</option><option value="inline">Inline</option></select></label>
       <label>Refresh interval <select value={settings.refreshSeconds} onChange={e=>set("refreshSeconds",Number(e.target.value))}>
         <option value={0}>Manual only</option><option value={5}>5 seconds</option><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>60 seconds</option></select></label>

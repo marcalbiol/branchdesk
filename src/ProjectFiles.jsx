@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
 import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose} from "lucide-react";
 import {request} from "./api";
+import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
 import {readStored,writeStored} from "./workspace";
 import {draftKey} from "./useFileDrafts";
@@ -51,6 +52,11 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
 }
 
 export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,theme}) {
+  const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
+  useEffect(()=>{
+    const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
+    media.addEventListener("change",change);return()=>media.removeEventListener("change",change);
+  },[]);
   const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
@@ -87,7 +93,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
     e.preventDefault();
   }
   return <section className="project-files">
-    <aside className="project-files-tree">
+    <PanelWindow as="aside" id="project-files-tree" title="Project tree" className="project-files-tree" dockAxis={narrow?"y":"x"}>
       <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
         <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
@@ -95,8 +101,8 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
           onSelect={path=>{if(path!==state.selected){setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
       </div>
-    </aside>
-    <article className="project-file-preview">
+    </PanelWindow>
+    <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
       {state.selected?error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
           preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
@@ -105,6 +111,6 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
             onSaved={text=>{if(repo.demo&&demoContents[state.selected])demoContents[state.selected].modified=text;onSaved();}}/></Suspense>:
           <p>Loading…</p>:
         <p>Select a file to preview it.</p>}
-    </article>
+    </PanelWindow>
   </section>;
 }

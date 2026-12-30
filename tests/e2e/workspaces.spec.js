@@ -48,15 +48,17 @@ test("workspace tabs appear for multiple groups and restore per-project drafts",
   await expect(page.locator(".repo-picker")).toContainText("beta");
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
   await expect(page.locator(".workspace-identity strong")).toHaveText("team");
-  await expect(page.locator(".project-section .branch-item")).toHaveCount(2);
-  await page.locator(".project-section").getByRole("button",{name:"alpha",exact:true}).click();
+  await page.locator(".project-select-trigger").click();
+  await expect(page.locator(".project-menu-row")).toHaveCount(2);
+  await page.locator(".project-menu").getByRole("button",{name:"alpha",exact:true}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("gamma");
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toBeVisible();
   await page.getByRole("button",{name:/github.com\/team/}).click();
   await expect(page.locator(".repo-picker")).toContainText(/alpha|beta/);
-  await expect(page.locator(".project-section .branch-item")).toHaveCount(2);
+  await page.locator(".project-select-trigger").click();
+  await expect(page.locator(".project-menu-row")).toHaveCount(2);
 });
 
 test("clone and add a remote through the connection dialog",async({page})=>{
@@ -144,14 +146,17 @@ test("disconnect projects without deleting repositories and restore their regist
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await connect();
   await expect(page.locator(".repo-picker")).toContainText("beta");
+  await page.locator(".project-select-trigger").click();
   await page.getByRole("button",{name:"Remove project alpha"}).click();
   await page.getByRole("button",{name:"Cancel"}).click();
+  await page.locator(".project-select-trigger").click();
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();
   await page.getByRole("button",{name:"Remove project alpha"}).click();
   await page.getByRole("dialog",{name:"Remove project"}).getByRole("button",{name:"Remove project"}).click();
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toHaveCount(0);
   await expect(page.locator(".repo-picker")).toContainText("beta");
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/alpha");
+  await page.locator(".project-select-trigger").click();
   await page.getByRole("button",{name:"Remove project beta"}).click();
   await page.getByRole("dialog",{name:"Remove project"}).getByRole("button",{name:"Remove project"}).click();
   await expect(page.getByRole("heading",{name:"Welcome to Branchdesk"})).toBeVisible();
@@ -160,5 +165,6 @@ test("disconnect projects without deleting repositories and restore their regist
   expect(await page.evaluate(()=>window.gitActions.every(a=>["open","log","content","tag_list","remote_list"].includes(a)))).toBe(true);
   await page.getByRole("button",{name:"Open repository"}).click();
   await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await page.locator(".project-select-trigger").click();
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();
 });

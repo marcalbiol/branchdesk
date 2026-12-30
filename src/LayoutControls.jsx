@@ -1,0 +1,45 @@
+import React,{useRef,useState} from "react";
+import {ArrowDown,ArrowUp,Columns2,GripVertical,LayoutPanelLeft,RotateCcw} from "lucide-react";
+import {DEFAULT_LAYOUT,moveItem} from "./workspaceLayout.js";
+
+export function ResizeHandle({label,value,min,max,direction=1,onChange}){
+  const start=useRef(null);
+  function down(e){
+    if(e.button!==0)return;
+    start.current={x:e.clientX,value};e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();
+  }
+  function move(e){if(start.current)onChange(Math.max(min,Math.min(max,start.current.value+(e.clientX-start.current.x)*direction)));}
+  function end(){start.current=null;}
+  return <div className="layout-resize" role="separator" aria-label={label} aria-orientation="vertical"
+    aria-valuemin={min} aria-valuemax={max} aria-valuenow={Math.round(value)} tabIndex={0}
+    onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+    onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();onChange(Math.max(min,Math.min(max,value+(e.key==="ArrowRight"?12:-12)*direction)));}}}/>;
+}
+
+export default function LayoutControls({layout,setLayout,labels}){
+  const [open,setOpen]=useState(false);
+  const root=useRef(null);
+  React.useEffect(()=>{
+    if(!open)return;
+    const outside=e=>{if(!root.current?.contains(e.target))setOpen(false);};
+    const key=e=>{if(e.key==="Escape")setOpen(false);};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);};
+  },[open]);
+  function shift(index,delta){
+    const target=index+delta;
+    if(target>=0&&target<layout.navOrder.length)setLayout(l=>({...l,navOrder:moveItem(l.navOrder,l.navOrder[index],l.navOrder[target])}));
+  }
+  return <div className="layout-controls" ref={root}>
+    <button className="icon-btn" title="Arrange workspace" aria-label="Arrange workspace" aria-expanded={open} onClick={()=>setOpen(!open)}><LayoutPanelLeft size={17}/></button>
+    {open&&<div className="layout-popover dropdown" role="dialog" aria-label="Arrange workspace">
+      <strong>Arrange workspace</strong>
+      <button onClick={()=>setLayout(l=>({...l,filesSide:l.filesSide==="left"?"right":"left"}))}><Columns2 size={15}/> Swap changes and diff panels</button>
+      <span className="layout-caption">Navigation order</span>
+      {layout.navOrder.map((id,i)=><div className="layout-order" key={id}><GripVertical size={13}/><span>{labels[id]}</span>
+        <button aria-label={"Move "+labels[id]+" up"} disabled={!i} onClick={()=>shift(i,-1)}><ArrowUp size={14}/></button>
+        <button aria-label={"Move "+labels[id]+" down"} disabled={i===layout.navOrder.length-1} onClick={()=>shift(i,1)}><ArrowDown size={14}/></button></div>)}
+      <button onClick={()=>setLayout({...DEFAULT_LAYOUT,navOrder:[...DEFAULT_LAYOUT.navOrder]})}><RotateCcw size={15}/> Reset layout</button>
+    </div>}
+  </div>;
+}

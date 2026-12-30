@@ -8,16 +8,16 @@ Branchdesk brings the version-control and project navigation parts of an IDE int
 
 Git actions remain available when needed, with explicit confirmation for destructive operations. The conflict editor is a focused exception for resolving Git conflicts. The integrated terminal is optional and opens on demand.
 
-Today, projects are grouped by remote namespace and selected in the sidebar. Each project retains its view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. User-defined workspaces, dedicated worktree navigation and hosted pull-request review remain planned. See the [roadmap](docs/roadmap.md) for priorities.
+Today, projects are grouped by remote namespace and selected in the Projects bar. Each project retains its view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. User-defined workspaces and hosted pull-request review remain planned. See the [roadmap](docs/roadmap.md) for priorities.
 
 ## Review workflow
 
 1. Use **Connect repository** to open each local repository or clone it with system Git.
-2. Select a workspace and project in the sidebar. Workspace tabs represent remote namespaces, while projects are selected in the sidebar.
+2. Select a workspace and project in the top navigation. Choose a dropdown or project tabs under **Settings → Project navigation**.
 3. Open **Local changes** for staged and unstaged diffs, or **Git log** to inspect a commit. Use **Branches** to inspect branch history and compare branches.
 4. Open **Repository tools → Worktrees** to inspect or open an existing worktree. Opening it makes it a repository in the workspace.
 
-The current interface has no dedicated project tabs or user-defined workspace groups. Read-only browsing of all project files is being developed on the current project-file-tree branch and still needs validation. File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.
+File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.
 
 ## Priorities for a lighter workspace
 
@@ -30,7 +30,8 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 
 ## Features
 
-- Workspaces grouped by hosting namespace, with projects listed in the sidebar. A workspace selector appears when multiple groups are available.
+- Workspaces grouped by hosting namespace, with projects in a configurable dropdown or tab bar. A workspace selector appears when multiple groups are available.
+- Drag a workspace panel's title bar to float and move it. Use its dock button to return it, or drag the lower-right corner to resize it. Docked panels expose splitters where applicable. Panel positions and sizes are saved locally.
 - A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.
 - Per-project context for the selected file, view, draft commit message and panel state.
@@ -137,7 +138,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Use disposable repositories for tests an
 The top toolbar provides commit preparation, bulk staging, stash creation, new
 branches and remote synchronization. **More** contains branch comparison,
 interactive rebase, conflict resolution and refresh. On narrow windows, actions
-also move into **More**. History, branches and stash browsing remain in the sidebar.
+also move into **More**. History, branches and stash browsing remain available from the navigation rail.
 The changes view suggests the next step based on conflicts and staged files.
 Remote actions run only when explicitly selected (unless automatic fetch is enabled).
 Scrollbars use the active light or dark theme and respect forced system colors.

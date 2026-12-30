@@ -52,3 +52,40 @@ test("narrow toolbar keeps actions available in More", async ({page}) => {
   await bar.getByRole("button", {name:/New branch/}).click();
   await expect(page.getByPlaceholder("New branch name")).toBeFocused();
 });
+
+test("More stays above project navigation and panels at different widths",async({page})=>{
+  await page.addInitScript(()=>{
+    const repo={path:"/repos/test",name:"test",branch:"main",branches:["main","feature"],
+      remotes:["origin"],remoteDetails:[{name:"origin",url:"https://github.com/team/test.git"}],
+      changes:[],aheadBehind:"0 0"};
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return repo.path;
+      if(cmd==="git_request"){
+        if(args.action==="log")return [];
+        if(args.action==="content")return {original:"",modified:""};
+        return repo;
+      }
+      throw Error(cmd);
+    }};
+  });
+  await page.setViewportSize({width:1280,height:800});
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.getByRole("navigation",{name:"Projects"})).toBeVisible();
+  for(const width of [1280,900,520]){
+    await page.setViewportSize({width,height:800});
+    const more=page.getByLabel("More Git actions");
+    await more.click();
+    const menu=page.locator(".action-menu");
+    await expect(menu).toBeVisible();
+    const first=menu.locator("button:not(:disabled)").first();
+    await first.scrollIntoViewIfNeeded();
+    expect(await first.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+});

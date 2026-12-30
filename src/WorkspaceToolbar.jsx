@@ -24,10 +24,10 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
       if (e.type === "keydown" ? e.key === "Escape" : !more.current?.contains(e.target))
         if (more.current) more.current.open = false;
     };
-    document.addEventListener("pointerdown", close);
+    document.addEventListener("pointerdown", close, true);
     document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("pointerdown", close, true);
       document.removeEventListener("keydown", close);
     };
   }, []);
