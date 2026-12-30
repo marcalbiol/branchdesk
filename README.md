@@ -1,6 +1,30 @@
 # Branchdesk
 
-A desktop Git workspace for reviewing changes, managing branches and resolving merge conflicts. Built with Tauri 2, Rust, React and Monaco.
+A lightweight desktop Git workspace for reading projects and reviewing changes across repositories. Built with Tauri 2, Rust and React.
+
+## Product intent
+
+Branchdesk brings the version-control and project navigation parts of an IDE into one desktop window. The primary workflow is to switch between projects and worktrees, read files, inspect local and historical diffs, and review branches. Code editing, language analysis, indexing, completion and debugging are outside the product scope. Use an external editor when code needs changing.
+
+Git actions remain available when needed, with explicit confirmation for destructive operations. The conflict editor is a focused exception for resolving Git conflicts. The integrated terminal is optional and opens on demand.
+
+Today, projects are grouped by remote namespace and selected in the sidebar. Each project retains its view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. User-defined workspaces, dedicated worktree navigation and hosted pull-request review remain planned. See the [roadmap](docs/roadmap.md) for priorities.
+
+## Review workflow
+
+1. Use **Connect repository** to open each local repository or clone it with system Git.
+2. Select a workspace and project in the sidebar. Workspace tabs represent remote namespaces, while projects are selected in the sidebar.
+3. Open **Local changes** for staged and unstaged diffs, or **Git log** to inspect a commit. Use **Branches** to inspect branch history and compare branches.
+4. Open **Repository tools → Worktrees** to inspect or open an existing worktree. Opening it makes it a repository in the workspace.
+
+The current interface has no dedicated project tabs or user-defined workspace groups. Read-only browsing of all project files is being developed on the current project-file-tree branch and still needs validation. File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.
+
+## Priorities for a lighter workspace
+
+- Fast switching with named workspaces, recent projects and clear repository, branch and worktree identity.
+- Read-only file browsing and reliable diff navigation, with on-demand loading and bounded previews.
+- Worktree-aware state restoration and measurements of switching latency, idle CPU and memory across multiple repositories.
+- Optional provider review and execution profiles after the core reading workflow is reliable. Avoid automatic script execution or background code indexing.
 
 Branchdesk is an independent open-source project inspired by the workflow of IDE version-control panels. It is not affiliated with JetBrains.
 

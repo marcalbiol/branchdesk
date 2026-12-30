@@ -1,5 +1,19 @@
 # Branchdesk roadmap
 
+## Product direction
+
+Branchdesk is a lightweight, read-first Git workspace for people switching between several projects and environments. The core loop is to select a project or worktree, read files, review changes and compare history. Code editing, language analysis, indexing and debugging remain in external tools. Git conflict resolution stays available as a focused workflow.
+
+Prioritize the following increments using the existing Linear issues before creating new ones.
+
+1. Finish and validate read-only project browsing and diff navigation (MAR-50, MAR-11). Keep previews bounded and load directories on demand.
+2. Add named workspaces, recent projects and worktree-aware switching and restoration (MAR-21, MAR-23). Workspace tabs currently group remote namespaces, and projects are selected in the sidebar.
+3. Measure switching, idle resources and large diffs with several repositories (MAR-15, MAR-17, MAR-18, MAR-19, MAR-20). Verify stale responses cannot cross project boundaries.
+4. Add hosted review queues and pull-request context when needed (MAR-10). System Git already handles local operations against configured remotes.
+5. Treat execution profiles and service management as optional follow-ups (MAR-12, MAR-24, MAR-26). Never run project scripts automatically when opening a project.
+
+The milestones below retain the earlier delivery history and acceptance criteria. The direction above governs their priority.
+
 ## Delivery loop
 
 For each increment, define acceptance criteria, add tests, implement, run the relevant suites and build. Investigate failures, fix and rerun. Commit and push verified increments. Use disposable Git repositories for all mutations. Keep incomplete features hidden until usable.
@@ -23,11 +37,11 @@ For each increment, define acceptance criteria, add tests, implement, run the re
 
 Auto-fetch is available in Settings for the active repository, with an opt-in interval in minutes. Native desktop E2E and installer validation remain separate release gates described in `docs/testing.md`.
 
-The terminal is prioritized for the next work session. See [the daily TODO](todo-2026-12-30.md) for the proposed implementation and validation steps.
+The integrated terminal is available on demand. See [the daily TODO](todo-2026-12-30.md) for historical implementation and validation steps.
 
 ## Multi-provider project workspace
 
-The longer-term goal is a single workspace for repositories hosted on GitHub, Bitbucket and Gitea, with project-specific execution environments.
+The longer-term goal is a single workspace for repositories hosted on GitHub, Bitbucket and Gitea. Project-specific execution environments are optional and follow the core review workflow.
 
 - Add provider adapters for repository discovery, pull requests and reviews. Support self-hosted endpoints and explicit account selection.
 - Add per-project run configurations for build, test, install and start commands, working directories and environment selection.

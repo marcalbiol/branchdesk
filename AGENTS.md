@@ -4,6 +4,14 @@
 
 Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust Git adapter in `src-tauri/src/main.rs`. Prefer small changes that preserve the existing React and Rust boundaries.
 
+## Product intent
+
+- Serve as one lightweight window for switching between projects and worktrees across Git hosts and environments.
+- Prioritize read-only file browsing, local diffs, commit history and branch comparisons. Keep Git operations explicit and preserve work in each project.
+- Keep code editing, language servers, indexing, completion and debugging outside scope. Use external editors for code changes. The focused merge-conflict editor remains available for Git recovery.
+- Load file contents and repository data on demand. Avoid scanning dependency trees or running project scripts automatically. Keep optional terminals and future execution profiles separate from the core review flow.
+- Evaluate navigation and performance with multiple repositories and worktrees. Make active project, branch and environment clear and prevent stale data from appearing under another project.
+
 ## Development
 
 - Install Node.js 24, pnpm 11.25, stable Rust, Git and Tauri platform prerequisites.
