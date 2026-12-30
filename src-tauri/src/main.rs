@@ -1053,6 +1053,25 @@ mod tests {
     }
 
     #[test]
+    fn first_parent_history_omits_merged_side_commits() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n"); f.commit("base");
+        git(&f.repo, &["switch", "-c", "side"]).unwrap();
+        f.write("side.txt", "side\n");
+        git(&f.repo, &["add", "side.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "side commit"]).unwrap();
+        let side = revisions::commit(&f.repo, "HEAD").unwrap();
+        git(&f.repo, &["switch", "main"]).unwrap();
+        f.write("file.txt", "main\n"); f.commit("main commit");
+        git(&f.repo, &["merge", "--no-ff", "-m", "merge", "side"]).unwrap();
+        let full = history_page::search(&f.repo, r#"{"reference":"HEAD"}"#, "0").unwrap();
+        let first = history_page::search(&f.repo, r#"{"reference":"HEAD","firstParent":true}"#, "0").unwrap();
+        assert!(full.as_array().unwrap().iter().any(|c|c["hash"] == side));
+        assert!(!first.as_array().unwrap().iter().any(|c|c["hash"] == side));
+        assert_eq!(first[0]["subject"], "merge");
+    }
+
+    #[test]
     fn history_pages_match_git_order_and_reject_invalid_offsets() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");
