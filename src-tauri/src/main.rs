@@ -9,6 +9,7 @@ mod history_page;
 mod partial;
 mod project_files;
 mod read_cancel;
+mod repo_watch;
 mod rebase;
 mod repo_tools;
 mod revisions;
@@ -217,6 +218,7 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "worktree_status" => Ok(json!({ "changes": changes(&repo)? })),
         "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
         "project_file_search" => project_files::search(&repo, a, v == "show-hidden"),
         "project_file_preview" => {
@@ -560,7 +562,7 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "status" | "content" | "log" | "log_page"));
+        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page"));
     let token = id.as_deref().map(read_cancel::register);
     let result = tauri::async_runtime::spawn_blocking(move || {
         let result = read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref()));
@@ -584,6 +586,7 @@ fn main() {
     use tauri::Manager;
     tauri::Builder::default()
         .manage(terminal::Terminals::default())
+        .manage(repo_watch::RepoWatch::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let terminals = window.state::<terminal::Terminals>().inner().clone();
@@ -594,6 +597,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             git_request,
             cancel_git_reads,
+            repo_watch::watch_repository,
             clone_repository,
             terminal::terminal_profiles,
             terminal::terminal_start,
@@ -688,6 +692,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn worktree_refresh_uses_fewer_git_processes_than_full_status() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "changed\n");
+        GIT_CALLS.set(0);
+        let full = f.call("status", None, None).unwrap();
+        let full_calls = GIT_CALLS.get();
+        GIT_CALLS.set(0);
+        let partial = f.call("worktree_status", None, None).unwrap();
+        let partial_calls = GIT_CALLS.get();
+        assert_eq!(partial["changes"], full["changes"]);
+        assert!(partial_calls < full_calls);
+        println!("Git processes per refresh: full={full_calls}, worktree={partial_calls}");
     }
 
     #[test]

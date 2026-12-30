@@ -4,6 +4,7 @@ import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDo
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
+import useRepoWatch from "./useRepoWatch";
 import {diffRows} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
@@ -323,15 +324,16 @@ function App() {
     } catch(e){if(valid())flash(String(e));}
     finally{if(valid()){historyPageTask.current=null;setHistoryLoading(false);}}
   }
-  async function refresh(r=repo) {
+  async function refresh(r=repo,kind="full") {
     if(r.demo||!isCurrent()) return;
     if(refreshTask.current?.session===session)return refreshTask.current.promise;
     const task={session};
     const valid=()=>isCurrent()&&refreshTask.current===task;
     refreshTask.current=task;
     task.promise=(async()=>{
-      const state=await request(r.path,"status");
+      const response=await request(r.path,kind==="worktree"?"worktree_status":"status");
       if(!valid())return;
+      const state=kind==="worktree"?{...latest.current.repo,...response}:response;
       rememberSummary(summaries.current,state);
       const previous=latest.current.repo;
       const next={...state,demo:false};
@@ -512,12 +514,21 @@ function App() {
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r"){e.preventDefault();refresh().catch(e=>flash(String(e)));}
     };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
   },[repo,selected]);
+  const watching=useRepoWatch(!repo.demo&&settings.refreshSeconds?repo.path:null,async(path,kind)=>{
+    const owner=activeSession.current;
+    if(latest.current.repo.path!==path)return;
+    await refreshTask.current?.promise?.catch(()=>{});
+    if(activeSession.current===owner&&latest.current.repo.path===path)
+      refresh(latest.current.repo,kind==="worktree"?"worktree":"full").catch(()=>{});
+  });
   useEffect(()=>{
     if(repo.demo)return;
     if(!settings.refreshSeconds)return;
-    const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
+    // Periodic full scans recover missed events and filesystems without notifications.
+    const seconds=watching?Math.max(60,settings.refreshSeconds):settings.refreshSeconds;
+    const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},seconds*1000);
     return()=>clearInterval(timer);
-  },[session,repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
+  },[session,repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds,watching]);
   async function fetchRepository(automatic) {
     const current=repo;
     if(current.demo||busy||merge||(automatic&&!current.remotes.length)||autoFetchInFlight.current.has(current.path))return;
