@@ -110,7 +110,7 @@ fn stop(session: Session) {
     if child.try_wait().ok().flatten().is_none() {
         #[cfg(windows)]
         if let Some(pid) = child.process_id() {
-            let _ = std::process::Command::new("taskkill")
+            let _ = super::background_command("taskkill")
                 .args(["/PID", &pid.to_string(), "/T", "/F"])
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())

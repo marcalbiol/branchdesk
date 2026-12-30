@@ -1,10 +1,6 @@
 use super::{blob_preview, checked_file, run};
 use serde_json::{json, Value};
-use std::{
-    io::Write,
-    path::Path,
-    process::{Command, Stdio},
-};
+use std::{io::Write, path::Path, process::Stdio};
 
 pub fn diff(repo: &Path, path: &str, staged: bool) -> Result<String, String> {
     if path.is_empty()
@@ -168,7 +164,7 @@ pub fn apply(repo: &Path, path: &str, payload: Value) -> Result<Value, String> {
         serde_json::from_value(payload["lines"].clone()).map_err(|e| e.to_string())?;
     let patch = build(&current, &selected)?;
     for check in [true, false] {
-        let mut command = Command::new("git");
+        let mut command = super::background_command("git");
         command
             .arg("-C")
             .arg(repo)
