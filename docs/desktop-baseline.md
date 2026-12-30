@@ -55,3 +55,13 @@ reposo supera el 2 % de un núcleo. Son umbrales iniciales basados en las
 mediciones anteriores. Conviene recalibrarlos en otros equipos y con
 repositorios de mayor tamaño. Las cifras de interfaz incluyen automatización
 y las de IPC incluyen el trabajo del adaptador, salvo la consulta de versión.
+
+## MAR-17 · Repetición con cancelación
+
+En el mismo equipo se repitió el escenario de veinte proyectos con el
+release de MAR-17. El cambio visible midió 2200 / 2283 ms en p50 / p95,
+frente a 2125 / 2184 ms en la línea base. Status pequeño con IPC midió
+1161 / 1211 ms y contenido 754 / 798 ms. Tras 60 segundos en reposo,
+los siete procesos sumaron 487 MB de working set, 233 MB privados y
+un 0,34 % de un núcleo. Una sola ejecución por versión no permite atribuir
+las diferencias a la cancelación.
