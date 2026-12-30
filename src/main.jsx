@@ -3,7 +3,7 @@ import {createRoot} from "react-dom/client";
 import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, FileCode2, FileJson, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
-import {request,isDesktop} from "./api";
+import {request,isDesktop,cancelReads} from "./api";
 import {diffRows} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
@@ -184,6 +184,8 @@ function App() {
   const openTask=useRef(null);
   const isCurrent=()=>session===activeSession.current;
   const autoFetchTask=useRef(null);
+  const autoFetchInFlight=useRef(new Set());
+  const [fetchTick,setFetchTick]=useState(0);
   const refreshTask=useRef(null);
   const latest=useRef(null);
   const [fetchStatus,setFetchStatus]=useState(null);
@@ -375,6 +377,7 @@ function App() {
     const pending=openTask.current;
     if(pending?.path===path&&pending.groupId===groupId)return pending.promise;
     const sequence=++openSequence.current;
+    cancelReads(["open"]);
     const summary=summaries.current.get(path);
     setOpening({name:summary?.name||path.split(/[\\/]/).pop(),summary});
     const promise=loadRepo(path,groupId,sequence);
@@ -386,6 +389,7 @@ function App() {
     try {
       const state=await request(path,"open");
       if(sequence!==openSequence.current)return;
+      cancelReads();
       const from=latest.current;
       const saved=from.repo.demo?from.workspace:saveContext(from.workspace,from.repo.path,from.context());
       const registered=registerProject(saved,state);
@@ -427,6 +431,7 @@ function App() {
     flash("Project disconnected. Local files were kept.");
   }
   function showHome() {
+    cancelReads();
     setHome(true);setMenu("");setFileSearchOpen(false);
     ++openSequence.current;
     ++historySequence.current;historyPageTask.current=null;setHistoryMore(false);setHistoryLoading(false);
@@ -447,7 +452,8 @@ function App() {
     const path=await open({directory:true,multiple:false});if(path) await openRepo(path);
   }
   async function operation(action,arg="") {
-    if(busy)return;
+    if(action==="fetch"&&!repo.demo)return fetchRepository(false);
+    if(busy||autoFetchInFlight.current.has(repo.path))return;
     if(!repo.demo)summaries.current.delete(repo.path);
     setBusy(true);setMenu("");
     try {
@@ -512,23 +518,33 @@ function App() {
     const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
     return()=>clearInterval(timer);
   },[session,repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
-  autoFetchTask.current=async()=>{
+  async function fetchRepository(automatic) {
     const current=repo;
-    if(current.demo||busy||merge||!current.remotes.length)return;
-    setBusy(true);
+    if(current.demo||busy||merge||(automatic&&!current.remotes.length)||autoFetchInFlight.current.has(current.path))return;
+    autoFetchInFlight.current.add(current.path);
+    setFetchTick(n=>n+1);
     try {
       await request(current.path,"fetch");
-      if(isCurrent()){await refreshAfterWrite();if(isCurrent())setFetchStatus({path:current.path,time:Date.now()});}
+      if(!latest.current.repo.demo&&latest.current.repo.path===current.path){
+        await latest.current.refreshAfterWrite();
+        if(latest.current.repo.path===current.path)setFetchStatus({path:current.path,time:Date.now()});
+      }
+      if(!automatic&&latest.current.repo.path===current.path)flash("Fetch completed");
     } catch(e) {
-      if(isCurrent())setFetchStatus({path:current.path,error:String(e),time:Date.now()});
-    } finally {setBusy(false);}
-  };
+      if(latest.current.repo.path===current.path)setFetchStatus({path:current.path,error:String(e),time:Date.now()});
+      if(!automatic&&latest.current.repo.path===current.path)flash(String(e));
+    } finally {
+      autoFetchInFlight.current.delete(current.path);
+      setFetchTick(n=>n+1);
+    }
+  }
+  autoFetchTask.current=()=>fetchRepository(true);
   const fetchMs=fetchIntervalMs(settings);
   useEffect(()=>{
     if(!fetchMs||repo.demo||!repo.remotes.length||busy||merge)return;
     const timer=setTimeout(()=>autoFetchTask.current?.(),fetchMs);
     return()=>clearTimeout(timer);
-  },[fetchMs,repo.path,repo.demo,repo.remotes.length,busy,merge]);
+  },[fetchMs,repo.path,repo.demo,repo.remotes.length,busy,merge,fetchTick]);
   async function openMerge(path) {
     setSelected(path);
     try {const data=repo.demo?demoConflict:await request(repo.path,"conflict",path);if(isCurrent())setMerge({path,data});}
@@ -666,9 +682,9 @@ function App() {
     </header>
     {home ? <WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
       onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/> : <>
-    <WorkspaceToolbar repo={repo} busy={busy} stagedCount={stagedCount} changedCount={changedCount}
+    <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}/>
-    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
+    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
       <span className="workspace-caption">WORKSPACES</span>
       <button className="workspace-tab" onClick={showHome}><FolderOpen size={15}/> Home</button>
@@ -776,7 +792,8 @@ function App() {
       </main>
     </div>
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span>
-      {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
+      {autoFetchInFlight.current.has(repo.path)?<span role="status"><CloudDownload size={13}/> Fetching…</span>:
+        fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </>}
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">

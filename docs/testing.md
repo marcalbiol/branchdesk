@@ -292,3 +292,14 @@ The visual-navigation tests cover rail navigation with the sidebar collapsed, ti
 The [desktop baseline](desktop-baseline.md) describes the release WebView2
 benchmark for four and twenty projects, including measurement limits,
 reproduction commands and initial performance budgets.
+
+### Context switching and cancellation
+
+Run `node tests/desktop/windows-context.mjs` after building the release on
+Windows. Set `BRANCHDESK_RELEASE_EXE` if the executable is elsewhere.
+The test uses linked temporary worktrees and a local bare remote with a
+delayed upload-pack. It checks native cancellation, navigation during fetch,
+and independent drafts and diffs. The Rust tests also cancel a running child
+process. Renderer tests cover stale responses, pending opens and manual and
+automatic fetches. Fetches finish in their original repository when switching
+projects, since they can update Git references.

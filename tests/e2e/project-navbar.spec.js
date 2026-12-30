@@ -105,3 +105,34 @@ test("project tabs switch by keyboard and restore each worktree draft and diff p
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
   await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
 });
+
+test("project tabs remain available while another project opens",async({page})=>{
+  await page.addInitScript(()=>{
+    const projects=["a","b","c"].map(name=>({name,path:"/trees/"+name,context:{}}));
+    localStorage.setItem("branchdesk.workspace",JSON.stringify({
+      groups:[{id:"local",label:"Local",projects}],activeGroup:"local",activePath:"/trees/a"
+    }));
+    localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
+    window.cancelled=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="cancel_git_reads"){window.cancelled.push(...args.requestIds);return;}
+      if(cmd!=="git_request")throw Error(cmd);
+      if(args.action==="log")return [];
+      if(args.action==="open"&&args.path==="/trees/b"){
+        window.openB=args.requestId;
+        await new Promise(resolve=>{window.finishB=resolve;});
+      }
+      const name=args.path.split("/").pop();
+      return {path:args.path,name,branch:"main",branches:["main"],remotes:[],changes:[]};
+    }};
+  });
+  await page.goto("/");
+  await expect(page.locator(".project-tab-wrap.active")).toContainText("a");
+  await page.locator(".project-tab-select").getByText("b",{exact:true}).click();
+  await page.waitForFunction(()=>!!window.openB);
+  await page.locator(".project-tab-select").getByText("c",{exact:true}).click();
+  await expect(page.locator(".project-tab-wrap.active")).toContainText("c");
+  expect(await page.evaluate(()=>window.cancelled.includes(window.openB))).toBe(true);
+  await page.evaluate(()=>window.finishB());
+  await expect(page.locator(".project-tab-wrap.active")).toContainText("c");
+});
