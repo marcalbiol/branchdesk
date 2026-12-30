@@ -10,6 +10,7 @@ const groups=[
   {id:"remote",label:"Remote branches",tab:"Remote",Icon:Cloud},
   {id:"tag",label:"Tags",tab:"Tags",Icon:Tag}
 ];
+const REFERENCE_PAGE_SIZE=200;
 function primaryRank(name,kind) {
   const short=kind==="branch"?name:kind==="remote"?name.replace(/^[^/]+\//,""):"";
   return short==="main"?0:short==="master"?1:2;
@@ -41,6 +42,8 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
   const [collapsed,setCollapsed]=useState({});
   const [directories,setDirectories]=useState(()=>readStored("branchdesk.groupBranches",true));
   const [closedDirectories,setClosedDirectories]=useState({});
+  const [limits,setLimits]=useState({});
+  useEffect(()=>{setLimits({});},[query,filter,repo.path,repo.demo]);
   const [showRecent,setShowRecent]=useState(()=>readStored("branchdesk.showRecent",true));
   const [recent,setRecent]=useState({key:"",names:[]});
   const recentKey=repo.demo?"demo:":"repo:"+repo.path;
@@ -106,6 +109,7 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
       </div>}
       {groups.filter(g=>filter==="all"||filter===g.id).map(({id,label,Icon})=>{
         const items=values[id].filter(matches).sort((a,b)=>primaryRank(a,id)-primaryRank(b,id)),open=!collapsed[id];
+        const limit=limits[id]||REFERENCE_PAGE_SIZE,visible=items.slice(0,limit);
         const error=errors[id==="tag"?"tag_list":id==="remote"?"remote_list":""];
         const renderItem=entry=>renderReference(id,Icon,entry);
         return <div key={id} className="reference-tree-group">
@@ -113,9 +117,12 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
             {open?<ChevronDown size={13}/>:<ChevronRight size={13}/>}<Icon size={13}/> {label} <span>{items.length}</span>
           </button>
           {open&&<div className="reference-tree-items">
-            {directories&&id!=="tag"?<ReferenceTree root tree={referenceTree(items)} kind={id} closed={closedDirectories}
+            {directories&&id!=="tag"?<ReferenceTree root tree={referenceTree(visible)} kind={id} closed={closedDirectories}
               onDirectory={key=>setClosedDirectories(old=>({...old,[key]:!old[key]}))} renderItem={renderItem}/>:
-              items.map(name=>renderItem({name}))}
+              visible.map(name=>renderItem({name}))}
+            {items.length>limit&&<button className="list-more" onClick={()=>setLimits(old=>({...old,[id]:limit+REFERENCE_PAGE_SIZE}))}>
+              Show more {label.toLowerCase()} ({items.length-limit} remaining)
+            </button>}
             {error&&<p role="alert" className="branch-empty">{error}</p>}
           </div>}
         </div>;

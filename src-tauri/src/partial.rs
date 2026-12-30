@@ -26,6 +26,9 @@ pub fn diff(repo: &Path, path: &str, staged: bool) -> Result<String, String> {
     if matches!(original, blob_preview::Preview::Binary) || matches!(modified, blob_preview::Preview::Binary) {
         return Err("Partial staging is available for UTF-8 text files only".into());
     }
+    if blob_preview::exceeds_line_limit(&original) || blob_preview::exceeds_line_limit(&modified) {
+        return Err("Partial staging is unavailable above the 64,000 line limit".into());
+    }
     let mut args = vec![
         "--literal-pathspecs",
         "diff",

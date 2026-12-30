@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {diffRows} from "../src/diff.js";
+import {diffRows,previewDiffRows,MAX_PREVIEW_LINES} from "../src/diff.js";
 import {demoApply,demoPatch,patchHunks} from "../src/partial.js";
 
 for(const n of [10000,50000])test("distant edits at "+n,()=>{
@@ -40,4 +40,10 @@ test("large pure additions are exact",()=>{
   assert.equal(rows.length,1000);
   assert.equal(rows.at(-1).rn,1000);
   assert.ok(rows.every(r=>r.right!==undefined&&r.left===undefined));
+});
+test("preview rejects excessive short lines before constructing a diff",()=>{
+  const atLimit="x\n".repeat(MAX_PREVIEW_LINES-1)+"x";
+  assert.equal(previewDiffRows(atLimit,atLimit).length,MAX_PREVIEW_LINES);
+  assert.deepEqual(previewDiffRows(atLimit,atLimit+"\n"),[{kind:"omitted",reason:"line_limit"}]);
+  assert.deepEqual(previewDiffRows("x\r\ny","x\r\nY"),diffRows("x\r\ny","x\r\nY"));
 });
