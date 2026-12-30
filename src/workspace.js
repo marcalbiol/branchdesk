@@ -1,5 +1,5 @@
 export const DEFAULT_SETTINGS = {
-  projectNavigation: "dropdown", theme: "dark", density: "comfortable", diffMode: "split",
+  projectNavigation: "tabs", theme: "dark", density: "comfortable", diffMode: "split",
   refreshSeconds: 15, restoreWorkspace: true, autoFetch: false, autoFetchMinutes: 5
 };
 export function fetchIntervalMs(settings) {
@@ -47,7 +47,7 @@ export function registerProject(workspace, repo) {
     let target=next.find(g=>g.id===group.id);
     if (!target) {target={...group,projects:[]};next.push(target);}
     const previous=workspace.groups.flatMap(g=>g.projects).find(p=>p.path===repo.path);
-    const entry={path:repo.path,name:repo.name,context:previous?.context||{}};
+    const entry={path:repo.path,name:repo.name,branch:repo.branch||"",context:previous?.context||{}};
     const index=target.projects.findIndex(p=>p.path===repo.path);
     if(index<0)target.projects.push(entry);else target.projects[index]=entry;
   }

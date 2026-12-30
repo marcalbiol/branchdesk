@@ -20,6 +20,7 @@ test("settings persist and affect the workspace",async({page})=>{
 
 test("workspace tabs appear for multiple groups and restore per-project drafts",async({page})=>{
   await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"dropdown",refreshSeconds:0}));
     const paths=["/repos/alpha","/repos/beta","/repos/gamma"];
     const projects=Object.fromEntries(paths.map((path,i)=>[path,{
       path,name:path.split("/").pop(),branch:"main",branches:["main"],remotes:["origin"],
@@ -121,6 +122,7 @@ test("failed clone exposes a redacted error and copyable operation logs",async({
 
 test("disconnect projects without deleting repositories and restore their registration",async({page})=>{
   await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"dropdown",refreshSeconds:0}));
     const paths=["/repos/alpha","/repos/beta","/repos/alpha"];
     window.gitActions=[];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{

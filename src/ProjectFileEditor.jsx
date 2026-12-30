@@ -47,7 +47,7 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
     </header>
     {conflicted&&<p role="alert">Resolve the Git conflict before saving this file.</p>}
     {error&&<p role="alert">{error}</p>}
-    <CodeEditor key={file} value={text} onChange={change} onSave={save} onHistoryChange={setHistory} editorRef={editor} theme={theme}
+    <CodeEditor key={file} viewKey={JSON.stringify([repo.path,file])} value={text} onChange={change} onSave={save} onHistoryChange={setHistory} editorRef={editor} theme={theme}
       language={fileLanguage(file)} readOnly={busy||conflicted}/>
   </>;
 }
