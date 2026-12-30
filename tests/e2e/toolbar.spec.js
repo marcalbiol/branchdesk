@@ -4,7 +4,7 @@ test("toolbar offers operations while navigation stays in the sidebar", async ({
   await page.setViewportSize({width:1280, height:800});
   await page.goto("/");
   const bar = page.getByRole("navigation", {name:"Git actions"});
-  const sidebar = page.locator(".sidebar");
+  const sidebar = page.getByRole("navigation", {name:"Workspace navigation"});
   await expect(bar.getByRole("button", {name:"Manage branches"})).toHaveCount(0);
   await expect(bar.getByRole("button", {name:"Browse history"})).toHaveCount(0);
   await sidebar.getByRole("button", {name:"Branches", exact:true}).click();

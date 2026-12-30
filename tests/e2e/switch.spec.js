@@ -69,12 +69,12 @@ for(const action of ["status","log","content"])test("A → B → A ignores old "
   await page.getByLabel("Commit message").fill("draft B");
   await choose(page,"alpha");
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
-  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
   await release(page,key);
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
-  await page.getByRole("complementary").getByRole("button",{name:/Local changes/}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:/Local changes/}).click();
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
   await expect(page.getByLabel("Commit message")).toHaveValue("draft A");
 });
@@ -98,7 +98,7 @@ test("a new refresh supersedes pending opening history",async({page})=>{
   await choose(page,"alpha");
   await waitForRequest(page,"alpha-log");
   await page.keyboard.press("Control+r");
-  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
   await release(page,"alpha-log");
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");

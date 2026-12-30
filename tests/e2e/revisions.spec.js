@@ -2,7 +2,7 @@ import {test, expect} from "@playwright/test";
 
 test("inspect a commit and compare a branch",async({page})=>{
   await page.goto("/");
-  await page.getByRole("complementary").getByRole("button",{name:"Git log",exact:true}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await expect(page.locator(".revision-inspector .panel-title")).toContainText("Commit changes");
   await expect(page.locator(".revision-diff .split-diff")).toBeVisible();
   await page.getByRole("button",{name:"Branches",exact:true}).click();

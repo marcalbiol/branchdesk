@@ -269,3 +269,7 @@ at both zoom levels. Process working sets may count shared pages more than
 once. Latency includes the Playwright interaction and assertions. Run without
 other workloads for comparable measurements. The test uses a loopback
 WebView2 debugging endpoint and requires the Windows desktop session.
+
+### Visual navigation and file status
+
+The visual-navigation tests cover rail navigation with the sidebar collapsed, title-bar actions, and Git status on files and parent folders. The file-tree status unit test covers nested changes and unsaved drafts.

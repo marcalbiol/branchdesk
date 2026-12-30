@@ -18,7 +18,7 @@ test("history loads pages and keeps the graph list windowed",async({page})=>{
     }};
   });
   await page.goto("/");
-  await page.getByRole("complementary").getByRole("button",{name:"Git log",exact:true}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const list=page.locator(".history-virtual");
   await expect(list.locator(".log-row").first()).toContainText("Commit 0");
   expect(await list.locator(".log-row").count()).toBeLessThan(50);
@@ -48,7 +48,7 @@ test("an old history page cannot append after references refresh",async({page})=
     }};
   });
   await page.goto("/");
-  await page.getByRole("complementary").getByRole("button",{name:"Git log",exact:true}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await page.getByRole("button",{name:"Load more commits"}).click();
   await expect.poll(()=>page.evaluate(()=>typeof window.releasePage)).toBe("function");
   await page.evaluate(()=>{window.updated=true;});

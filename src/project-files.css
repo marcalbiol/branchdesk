@@ -4,7 +4,17 @@
 .project-files-tree header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-files-tree [role=tree]{overflow:auto;flex:1;padding:5px 3px}
 .file-tree-row{display:flex;align-items:center;gap:6px;width:100%;height:28px;text-align:left;border-radius:4px;color:var(--muted)}
-.file-tree-row span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-tree-row .file-tree-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.file-tree-status{margin-right:8px;font-size:10px;font-weight:700;flex-shrink:0}
+.file-tree-name.modified,.file-tree-status.modified{color:#74b8df}
+.file-tree-name.added,.file-tree-status.added{color:#78c99e}
+.file-tree-name.deleted,.file-tree-status.deleted{color:#e38888}
+.file-tree-name.draft,.file-tree-status.draft{color:#e5ad68}
+.file-tree-name.conflict,.file-tree-status.conflict{color:#ef8c81}
+[data-theme=light] :is(.file-tree-name.modified,.file-tree-status.modified){color:#286b94}
+[data-theme=light] :is(.file-tree-name.added,.file-tree-status.added){color:#287747}
+[data-theme=light] :is(.file-tree-name.deleted,.file-tree-status.deleted,.file-tree-name.conflict,.file-tree-status.conflict){color:#a63d38}
+[data-theme=light] :is(.file-tree-name.draft,.file-tree-status.draft){color:#925820}
 .file-tree-row:hover,.file-tree-row.selected{background:var(--accent-bg);color:var(--accent)}
 .tree-spacer{width:13px;flex-shrink:0}
 .file-tree-message{font-size:11px;color:var(--muted);padding:6px 12px}

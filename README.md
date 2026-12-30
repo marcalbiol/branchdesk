@@ -7,6 +7,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 ## Features
 
 - Workspaces grouped by hosting namespace, with projects listed in the sidebar. A workspace selector appears when multiple groups are available.
+- A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.
 - Per-project context for the selected file, view, draft commit message and panel state.
 - Clone a remote repository or open an existing local repository. Manage Git remotes in **Repository tools → Remotes**.
