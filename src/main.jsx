@@ -210,6 +210,7 @@ function App() {
   const [content,setContent]=useState(demoContents["src/services/auth.service.ts"]);
   const [scope,setScope]=useState("work");
   const [page,setPage]=useState("changes");
+  const [toolsTab,setToolsTab]=useState("worktrees");
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const fileDrafts=useFileDrafts();
   const filesPreviousPage=useRef("changes");
@@ -660,7 +661,10 @@ function App() {
   React.useLayoutEffect(()=>{if(changeListRef.current)changeListRef.current.scrollTop=0;},[currentChangePage,repo.path,scope]);
   function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>inScope(c,s));setSelected(c?.path||"");}
   function workspaceAction(id,arg) {
-    if(id==="closeFiles"){setPage(filesPreviousPage.current||"changes");}
+    if(id==="tools"){setToolsTab("worktrees");setPage("tools");}
+    else if(id==="add_remote"){setDialog("remote");}
+    else if(id==="manage_remotes"){setToolsTab("remotes");setPage("tools");}
+    else if(id==="closeFiles"){setPage(filesPreviousPage.current||"changes");}
     else if(id==="files"){filesPreviousPage.current=page==="files"?"changes":page;setPage("files");}
     else if(id==="terminal"){setTerminalOpened(true);setTerminalVisible(true);setTerminalRequest(n=>n+1);}
     else if(id==="create_stash"){setStashCreateRequest(n=>n+1);setPage("stashes");}
@@ -718,7 +722,8 @@ function App() {
     {home ? <WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
       onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/> : <>
     <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
-      conflictCount={conflictCount} onAction={workspaceAction}/>
+      conflictCount={conflictCount} onAction={workspaceAction}
+      onAddRemote={()=>workspaceAction("add_remote")} onManageRemotes={()=>workspaceAction("manage_remotes")}/>
     {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
       <span className="workspace-caption">WORKSPACES</span>
@@ -804,7 +809,7 @@ function App() {
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
-          onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
+          initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
           (logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
             branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:

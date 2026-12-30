@@ -2,7 +2,7 @@ import "./workspace-toolbar.css";
 import React, {useEffect, useRef, useState} from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, Archive, CloudDownload, GitBranchPlus,
-  GitCommitHorizontal, GitCompare, GitMerge, ListPlus, ListMinus, MoreHorizontal,
+  GitCommitHorizontal, GitCompare, GitFork, GitMerge, ListPlus, ListMinus, MoreHorizontal, Plus,
   RefreshCw, RotateCcw, Terminal
 } from "lucide-react";
 
@@ -16,7 +16,7 @@ function useToolbarWidth() {
   return width;
 }
 
-export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction}) {
+export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction, onAddRemote, onManageRemotes}) {
   const more = useRef(null);
   const width = useToolbarWidth();
   useEffect(() => {
@@ -72,6 +72,12 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
         <div className="action-group">{group.map(button)}</div>
       </React.Fragment>)}
     <div className="action-spacer"/>
+    {!repo.demo&&<button className="workspace-action remote-action"
+      title={repo.remoteDetails?.length ? "Manage repository remotes" : "Link this project to a remote repository"}
+      onClick={repo.remoteDetails?.length ? onManageRemotes : onAddRemote}>
+      {repo.remoteDetails?.length ? <GitFork size={16}/> : <Plus size={16}/>}
+      <span>{repo.remoteDetails?.length ? "Remotes" : "Add remote"}</span>
+    </button>}
     <details className="action-more" ref={more}>
       <summary title="More Git actions" aria-label="More Git actions"><MoreHorizontal size={19}/><span>More</span></summary>
       <div className="action-menu">
