@@ -1,0 +1,97 @@
+import React,{useEffect,useState} from "react";
+import {ChevronDown,ChevronRight,FileText,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose} from "lucide-react";
+import {request} from "./api";
+import {demoContents} from "./demo";
+import {readStored,writeStored} from "./workspace";
+
+function demoList(parent) {
+  const entries=new Map();
+  for(const path of Object.keys(demoContents)) {
+    const prefix=parent?parent+"/":"";
+    if(!path.startsWith(prefix))continue;
+    const rest=path.slice(prefix.length),name=rest.split("/")[0];
+    if(name)entries.set(name,{name,path:prefix+name,kind:rest.includes("/")?"directory":"file"});
+  }
+  return {entries:[...entries.values()].sort((a,b)=>(a.kind!=="directory")-(b.kind!=="directory")||a.name.localeCompare(b.name)),truncated:false};
+}
+
+function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,depth=0}) {
+  const [result,setResult]=useState(null),[error,setError]=useState("");
+  useEffect(()=>{
+    let live=true;setResult(null);setError("");
+    Promise.resolve(repo.demo?demoList(path):request(repo.path,"project_files",path))
+      .then(data=>{if(live)setResult(data);}).catch(e=>{if(live)setError(String(e));});
+    return()=>{live=false;};
+  },[repo.path,repo.demo,path,refresh]);
+  return <div role="group">
+    {error&&<p role="alert" className="file-tree-message">{error}</p>}
+    {!result&&!error&&<p className="file-tree-message">Loading…</p>}
+    {result?.entries.map(entry=>{
+      const directory=entry.kind==="directory",open=!!expanded[entry.path];
+      return <React.Fragment key={entry.path}>
+        <button role="treeitem" aria-expanded={directory?open:undefined} aria-selected={!directory&&selected===entry.path}
+          disabled={!directory&&entry.kind!=="file"} className={"file-tree-row "+(selected===entry.path?"selected":"")}
+          style={{paddingLeft:10+depth*16}} title={entry.path}
+          onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
+          {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
+          {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileText size={16}/>}
+          <span>{entry.name}</span>
+        </button>
+        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh}} path={entry.path} depth={depth+1}/>}
+      </React.Fragment>;
+    })}
+    {result?.truncated&&<p className="file-tree-message">Directory limited to 2,000 entries.</p>}
+    {result?.entries.length===0&&<p className="file-tree-message">Empty directory</p>}
+  </div>;
+}
+
+export default function ProjectFiles({repo,onClose}) {
+  const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
+  const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
+  const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
+  useEffect(()=>{writeStored(storageKey,state);},[storageKey,state]);
+  useEffect(()=>{
+    let live=true;setPreview(null);setError("");
+    if(state.selected)Promise.resolve(repo.demo?{modified:demoContents[state.selected]?.modified||""}:
+      request(repo.path,"project_file_preview",state.selected))
+      .then(data=>{if(live)setPreview(data);}).catch(e=>{if(live)setError(String(e));});
+    return()=>{live=false;};
+  },[repo.path,repo.demo,state.selected,refresh]);
+  const lines=preview?.modified?.split("\n")||[];
+  function treeKeys(e) {
+    if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    const rows=[...e.currentTarget.querySelectorAll('[role="treeitem"]:not(:disabled)')];
+    const i=rows.indexOf(document.activeElement);if(i<0)return;
+    const row=rows[i],open=row.getAttribute("aria-expanded");
+    if(e.key==="ArrowRight"&&open==="false")row.click();
+    else if(e.key==="ArrowRight"&&open==="true")rows[i+1]?.focus();
+    else if(e.key==="ArrowLeft"&&open==="true")row.click();
+    else if(e.key==="ArrowLeft"){
+      const group=row.parentElement, parent=group?.previousElementSibling;
+      parent?.focus();
+    } else if(e.key==="ArrowUp")rows[Math.max(0,i-1)]?.focus();
+    else if(e.key==="ArrowDown")rows[Math.min(rows.length-1,i+1)]?.focus();
+    else if(e.key==="Home")rows[0]?.focus();
+    else if(e.key==="End")rows.at(-1)?.focus();
+    e.preventDefault();
+  }
+  return <section className="project-files">
+    <aside className="project-files-tree">
+      <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
+        <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
+      <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
+        <Directory {...{repo,refresh}} path="" expanded={state.expanded} selected={state.selected}
+          onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
+          onSelect={path=>setState(s=>({...s,selected:path}))}/>
+      </div>
+    </aside>
+    <article className="project-file-preview">
+      {state.selected?<><header><FileText size={15}/> {state.selected}</header>
+        {error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
+          preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
+          <div className="project-file-code">{lines.slice(0,5000).map((line,i)=><div key={i}><span>{i+1}</span><code>{line||" "}</code></div>)}
+            {lines.length>5000&&<p>Preview limited to 5,000 lines.</p>}</div>:<p>Loading…</p>}</>:
+        <p>Select a file to preview it.</p>}
+    </article>
+  </section>;
+}
