@@ -40,6 +40,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Fold unchanged context in either diff view and expand individual regions as needed.
 - Text previews and partial staging support UTF-8 files up to 2 MiB per side. Larger and binary files can still be staged as whole files.
 - Inspect commits with text/hash, author and date filters, and compare branches. Right-click a history row to copy its revision number, cherry-pick or revert it. Create, inspect, apply, pop and drop stashes.
+- Browse public GitHub and Bitbucket Cloud pull requests by state, title, author or branch. Authenticated access to private repositories and review actions are still in progress.
 - Browse older commits in the Git log with **Load more commits**. The graph renders rows near the viewport.
 - Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
