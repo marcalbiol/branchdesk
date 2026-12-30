@@ -14,7 +14,7 @@ export default function LayoutProfilesMenu({layout,setLayout}){
     }catch(e){setError(String(e.message||e));}
   }
   function edit(id=null){setEditing({id});setName(rows.find(r=>r.id===id)?.name||"");setError("");}
-  function apply(row){setLayout(normalizeLayout(row.layout));applyPanels(row.panels||{});}
+  function apply(row){setLayout(normalizeLayout(row.layout));applyPanels(row.panels||{},true);}
   return <section className="named-layouts" aria-label="Saved layouts">
     <span className="layout-caption">Saved layouts</span>
     {rows.map(row=><div key={row.id} className="named-layout-row">

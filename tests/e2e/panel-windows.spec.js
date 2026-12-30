@@ -33,7 +33,7 @@ test("the workspace sidebar stays docked and can be resized",async({page})=>{
   await expect(page.getByRole("button",{name:/Move sidebar/})).toHaveCount(0);
 });
 
-test("history windows stay docked and hide move and float controls",async({page})=>{
+test("history windows restore floating state and can dock",async({page})=>{
   await page.setViewportSize({width:1280,height:800});
   await page.addInitScript(()=>localStorage.setItem("branchdesk.panel.revision-inspector",JSON.stringify({floating:true,rect:{x:10,y:10,width:400,height:300},dockSize:320})));
   await page.goto("/");
@@ -41,8 +41,10 @@ test("history windows stay docked and hide move and float controls",async({page}
   const history=page.locator(".history-list-window");
   await expect(history).toBeVisible();
   await expect(history).not.toHaveClass(/panel-floating/);
-  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Commit history$/})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Commit details$/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Float Commit history"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Dock Commit details"})).toBeVisible();
+  await page.getByRole("button",{name:"Dock Commit details"}).click();
+  await expect(page.locator(".revision-inspector")).not.toHaveClass(/panel-floating/);
   await page.reload();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".revision-inspector")).not.toHaveClass(/panel-floating/);
@@ -67,7 +69,7 @@ test("settings stays a standard dialog and project tree retains resizing",async(
   await dialog.getByRole("button",{name:"Done"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Project files"}).click();
   await expect(page.locator(".project-files-tree")).not.toHaveClass(/panel-floating/);
-  await expect(page.getByRole("button",{name:/^(Move|Float|Dock) Project tree$/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Float Project tree"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Resize Project tree"})).toBeVisible();
 });
 
