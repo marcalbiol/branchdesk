@@ -1,5 +1,17 @@
 # Testing strategy
 
+Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
+
+The partial staging dialog windows large patches. `tests/patch-window.test.js` checks row offsets and focus order, and `tests/e2e/partial-large.spec.js` checks bounded DOM size, keyboard navigation and hunk selection with mocked IPC.
+
+`tests/diff-fold.test.js` checks context folding and line preservation. `tests/e2e/diff-fold.spec.js` exercises folding and expansion in split and inline views.
+
+History pagination is checked against Git in the Rust suite. `tests/e2e/history-pages.spec.js` checks loading another page and bounded graph rows with mocked IPC. The switch suite covers late history responses after project changes.
+
+Operation log coverage includes credential redaction, bounded session storage, repeated errors, and a mocked clone failure with copy and clear actions. Run `pnpm test` and `pnpm test:e2e` for these checks.
+
+Native clone coverage uses a disposable local repository to check missing parent directories and protection of existing destinations. Windows tests also check conversion of extended drive and UNC paths for Git. Run `pnpm test:native`.
+
 ## Layers
 
 1. **Node tests** — pure diff and conflict parsing, graph layout, remote grouping, context persistence, Vite watcher behavior and Windows launcher readiness without pnpm on PATH. Run `pnpm test`.
@@ -16,7 +28,7 @@
 | Diff | Changed lines, empty input, diff3 markers, split/inline UI | CRLF, missing final newline, very large files, binary and encoding detection |
 | Changes | Untracked, staged + unstaged, initial commit, unstage, rename, delete, Unicode | Submodules, ignored files, rename with edits, external index changes |
 | Commit | Valid/empty message, conflict prevents commit in UI | Hooks failing, signing failures, amend, identity missing |
-| Branches | Create, switch, missing/invalid branch, detached HEAD | Dirty-tree checkout refusal, branch deletion, worktrees |
+| Branches | Create, switch, rename, delete, tracking, remote operations, integration and rewrite guards, context menu keyboard and pointer access | Additional concurrent worktree changes and platform clipboard behavior |
 | Merge | Real conflict, base/ours/theirs, stale edit rejection, stage resolution, pencil UI | Multiple hunks, add/add, modify/delete, binary, rename conflicts, abort/rebase |
 | Remotes | Local bare push/fetch/pull, missing remote, remote add and URL validation | Divergence, rejected push, authentication failure, network interruption, clone cancellation |
 | Workspaces | HTTPS/SSH grouping, multiple projects/remotes, draft restoration, mocked IPC switching | Deleted/moved clones, duplicate names, concurrent switching, restart in native app |
@@ -45,9 +57,11 @@ Run fast Node and renderer suites on each pull request. Run Rust tests on Linux 
 
 The existing Playwright suite runs in a browser and does not prove native IPC or installer behavior. Tests cover known cases and cannot establish exhaustive correctness. Unsupported conflict types and unimplemented features remain explicit gaps.
 
-The toolbar renderer test covers navigation, conflict-aware action availability
-and bulk staging. Native tests verify that staging and unstaging all files
-preserves working-tree contents in disposable repositories.
+The toolbar renderer tests cover sidebar navigation, conflict-aware actions,
+bulk staging, stash creation, comparison and the narrow-window menu. The
+scrollbar renderer test checks theme colors and scrolling in the change list
+and diff. Native tests verify that staging and unstaging all files preserves
+working-tree contents in disposable repositories.
 
 Set BRANCHDESK_TEST_PORT to use a separate Playwright server port when another development server is running.
 
@@ -153,3 +167,35 @@ branches and a common relative filename. Record the version of Git.
 4. Refresh while staging, then compare the visible index to `git diff --cached`.
    Repeat with a slow repository. The automated renderer test controls IPC
    order explicitly. The desktop timing still needs verification.
+### Preview size limits
+
+Run `pnpm test:native` and `pnpm exec playwright test preview-limits.spec.js` to verify that large and binary files show a clear preview message. Native tests also check the index, revisions and partial staging, and confirm whole-file staging remains available.
+## Codex application validation
+
+The project includes the `ui-validator` custom agent, the `validate-app` skill
+and a Codex `Stop` hook. Open the project as trusted in Codex and review the hook
+with `/hooks` in the CLI where available. New or changed hooks require trust
+before Codex runs them.
+
+Run `pnpm validate:app` from the repository root. It runs the Playwright suite
+and saves example workspace screenshots under
+`.branchdesk/validation/screenshots`. Inspect the affected flows and screenshots,
+then run `pnpm validate:review -- "describe what you inspected"`. The local
+report is tied to the current application files and screenshot contents.
+Changes invalidate the report. The hook requests validation once when app
+changes lack current evidence and reports an unresolved blocker if continuation
+cannot complete it.
+
+Use the browser channel configured in Playwright. On Windows, an installed Edge
+can be selected with `PLAYWRIGHT_CHANNEL=msedge`. Set
+`BRANCHDESK_TEST_PORT` if the default port is busy. Native WebView and IPC
+changes still require the appropriate Tauri checks. Screenshots of the example
+workspace alone cannot verify every changed flow.
+
+### Project removal and changes layout
+
+- The workspace Playwright suite checks cancellation, removal of inactive and
+  active projects, persistence, reconnection and the absence of Git mutations.
+- The workspace layout test checks that Local changes fills the available
+  height and that Git log remains accessible from Navigation. Inspect dark and
+  light themes and narrow windows during visual review.

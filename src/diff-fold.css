@@ -1,0 +1,5 @@
+.diff-fold-controls { display: flex; padding: 3px 8px; background: var(--bg); }
+.diff-fold-controls button, .diff-fold-row { color: var(--accent); font-size: 11px; }
+.diff-fold-controls button { padding: 3px 6px; border-radius: 4px; }
+.diff-fold-controls button[aria-pressed=true] { background: var(--accent-bg); }
+.diff-fold-row { display: block; width: 100%; height: 21px; line-height: 21px; text-align: center; background: var(--accent-bg); }

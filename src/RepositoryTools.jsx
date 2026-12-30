@@ -40,8 +40,7 @@ export default function RepositoryTools({repo,onOpen,onChanged}) {
   }
   const titles={worktree_add:"Add worktree",worktree_remove:"Remove worktree",worktree_lock:"Lock worktree",
     worktree_unlock:"Unlock worktree",recover_branch:"Recover as branch",tag_create:"Create tag",tag_delete:"Delete tag"};
-  return <section className="full-page"><div className="eyebrow"><span className="purple-line"/> REPOSITORY</div>
-    <h1>Repository tools</h1><p>Inspect and manage repository references and working trees.</p>
+  return <section className="full-page">
     <div className="scope-tabs" role="tablist">{tabs.map(([id,label,Icon])=><button key={id} role="tab" aria-selected={tab===id}
       className={tab===id?"chosen":""} onClick={()=>setTab(id)}><Icon size={15}/> {label}</button>)}</div>
     {repo.demo&&<p>Open a local repository to use these tools.</p>}

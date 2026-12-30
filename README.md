@@ -10,11 +10,15 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Per-project context for the selected file, view, draft commit message and panel state.
 - Clone a remote repository, open an existing local repository or add a Git remote.
 - Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.
+- Fold unchanged context in either diff view and expand individual regions as needed.
+- Text previews and partial staging support UTF-8 files up to 2 MiB per side. Larger and binary files can still be staged as whole files.
 - Inspect commits and compare branches. Create, inspect, apply, pop and drop stashes.
+- Browse older commits in the Git log with **Load more commits**. The graph renders rows near the viewport.
 - Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
 - Stage and unstage files, commit, fetch, fast-forward pull and push.
 - Create, switch and merge branches. Browse recent commits with a branch graph.
+- Right-click a local branch in the sidebar or Branches list for its history, comparison, checkout, creation, rename, tags, worktrees, integration and remote actions. Use Shift+F10 or the branch action button for keyboard access. Destructive operations ask for confirmation. Rewrites and forced deletion save a recovery reference under `refs/branchdesk/branch-backups/`.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
 - Configure theme, density, default diff view, refresh interval and session restoration.
 - Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.
@@ -51,6 +55,8 @@ For a browser-only preview, run `pnpm dev` and open http://127.0.0.1:1420/. The 
 
 Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple remote tabs when its Git remotes belong to different namespaces.
 
+If cloning or another Git operation fails, open **Operation logs** in the sidebar to select or copy the error text. Clone errors also appear in the connection dialog. Logs are kept in memory for the current session and can be cleared; common credential formats are redacted.
+
 If Windows reports error 4551, Smart App Control or another application-control policy may be blocking locally generated Rust build scripts. Consult your administrator about an approved development workflow. Hosted CI can build release artifacts. See [Microsoft's guidance](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/test-your-app-with-smart-app-control).
 
 ## Validation
@@ -64,6 +70,11 @@ pnpm build
 ```
 
 The Node suite covers diff parsing, graph layout, workspace grouping and file watching. Rust tests use disposable Git repositories and local bare remotes. Playwright exercises the renderer and mocked Tauri calls. Native WebDriver coverage is planned separately.
+
+Codex validation uses the project-local `ui-validator` agent, the
+`validate-app` skill and a trusted lifecycle hook. Run `pnpm validate:app`,
+inspect the affected views, then record the review with `pnpm validate:review`.
+See [the testing strategy](docs/testing.md#codex-application-validation) for setup and limitations.
 
 See [the test strategy](docs/testing.md) for the coverage matrix and remaining scenarios.
 
@@ -93,10 +104,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Use disposable repositories for tests an
 
 ### Git action toolbar
 
-The top toolbar provides access to commits, branches, history, stashes and remote
-synchronization. **More** contains repository, refresh and bulk staging actions.
+The top toolbar provides commit preparation, bulk staging, stash creation, new
+branches and remote synchronization. **More** contains branch comparison,
+interactive rebase, conflict resolution and refresh. On narrow windows, actions
+also move into **More**. History, branches and stash browsing remain in the sidebar.
 The changes view suggests the next step based on conflicts and staged files.
 Remote actions run only when explicitly selected (unless automatic fetch is enabled).
+Scrollbars use the active light or dark theme and respect forced system colors.
 
 ### Large diffs and desktop validation
 
@@ -109,3 +123,15 @@ During a repository switch the title bar can show the last known branch and
 change count for the requested worktree. The previous project stays active
 until Git confirms the new checkout. These summaries are memory-only and
 limited to eight paths. See [status benchmarks](docs/testing.md#p0-v3-status-and-worktree-checks).
+
+Local changes uses the available workspace height for the file list and diff.
+Open Git log from Navigation to review recent commits. Use the remove button
+beside a project to disconnect it from Branchdesk. Its local directory and Git
+history remain intact. Open the directory again to reconnect it.
+
+Git log opens directly on the commit list. Navigation keeps the repository and
+view name visible in the breadcrumb.
+
+Main workspace views use the breadcrumb for their title and omit introductory
+descriptions. Action controls, contextual details and confirmation warnings
+remain available in their respective views.

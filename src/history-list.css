@@ -1,0 +1,2 @@
+.history-virtual { max-height: min(45vh, 500px); min-height: 28px; overflow: auto; }
+.history-more { margin-top: 8px; }

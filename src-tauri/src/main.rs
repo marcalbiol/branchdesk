@@ -2,7 +2,10 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 mod conflicts;
+mod blob_preview;
+mod branch_actions;
 mod history_actions;
+mod history_page;
 mod partial;
 mod rebase;
 mod repo_tools;
@@ -201,6 +204,12 @@ fn execute(
     let a = arg.as_deref().unwrap_or("");
     let v = value.as_deref().unwrap_or("");
     match action {
+        "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
+        | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"
+        | "branch_rebase" | "branch_reset" | "branch_log" | "branch_fetch"
+        | "branch_merge_current" | "branch_rebase_onto_current" => {
+            branch_actions::run(&repo, action, a, v)
+        }
         "rebase_preview" => rebase::preview(&repo, a),
         "rebase_start" => rebase::start(&repo, serde_json::from_str(v).map_err(|e| e.to_string())?),
         "worktree_list" => repo_tools::worktrees(&repo),
@@ -284,20 +293,15 @@ fn execute(
             }
             let head = format!("HEAD:{a}");
             let index = format!(":{a}");
-            let original = if v == "staged" {
-                optional_git(&repo, &["show", &head])
-            } else {
-                optional_git(&repo, &["show", &index])
-            };
+            let original = blob_preview::from_git(&repo, if v == "staged" { &head } else { &index })?;
             let modified = if v == "staged" {
-                optional_git(&repo, &["show", &index])
+                blob_preview::from_git(&repo, &index)?
+            } else if repo.join(a).exists() {
+                blob_preview::from_file(&checked_file(&repo, a)?)?
             } else {
-                checked_file(&repo, a)
-                    .ok()
-                    .and_then(|p| fs::read_to_string(p).ok())
-                    .unwrap_or_default()
+                blob_preview::Preview::Text(String::new())
             };
-            Ok(json!({"original":original,"modified":modified}))
+            Ok(blob_preview::pair(original, modified))
         }
         "conflict" => conflicts::inspect(&repo, a),
         "resolve" => conflicts::resolve(
@@ -395,6 +399,7 @@ fn execute(
             git(&repo, &["push"])?;
             Ok(json!(true))
         }
+        "log_page" => history_page::read(&repo, a),
         "log" => {
             let s = git(
                 &repo,
@@ -445,39 +450,66 @@ fn valid_remote_url(url: &str) -> bool {
     }
     false
 }
+// Git for Windows does not reliably accept the verbatim paths returned by
+// canonicalize or native directory pickers.
+fn git_path(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    path.to_path_buf()
+}
+
+fn clone_into(url: &str, parent: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', ':', '\0'])
+        || name.starts_with('-')
+    {
+        return Err("Invalid folder name".into());
+    }
+    let parent = git_path(parent);
+    if !parent.is_absolute() {
+        return Err("Select an absolute parent directory".into());
+    }
+    fs::create_dir_all(&parent).map_err(|e| format!("Cannot create parent directory: {e}"))?;
+    let destination = parent.join(name);
+    match fs::symlink_metadata(&destination) {
+        Ok(_) => return Err("The destination already exists".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+        Err(e) => return Err(format!("Cannot inspect destination: {e}")),
+    }
+    // Git creates the destination directory itself.
+    let output = Command::new("git")
+        .arg("clone")
+        .arg("--")
+        .arg(url)
+        .arg(&destination)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("Cannot launch Git: {e}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    Ok(destination)
+}
+
 #[tauri::command]
 async fn clone_repository(url: String, parent: String, name: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        if !valid_remote_url(&url)
-            || name.is_empty()
-            || name == "."
-            || name == ".."
-            || name.contains(['/', '\\', ':', '\0'])
-            || name.starts_with('-')
-        {
-            return Err("Invalid repository URL or folder name".into());
+        if !valid_remote_url(&url) {
+            return Err("Invalid repository URL".into());
         }
-        let parent = fs::canonicalize(parent).map_err(|e| e.to_string())?;
-        if !parent.is_dir() {
-            return Err("Select an existing parent directory".into());
-        }
-        let destination = parent.join(name);
-        if destination.exists() {
-            return Err("The destination already exists".into());
-        }
-        let output = Command::new("git")
-            .arg("clone")
-            .arg("--")
-            .arg(&url)
-            .arg(&destination)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !output.status.success() {
-            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-        }
-        Ok(destination.to_string_lossy().into_owned())
+        clone_into(&url, Path::new(&parent), &name)
+            .map(|path| path.to_string_lossy().into_owned())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -585,6 +617,32 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn clone_creates_missing_directories_and_preserves_existing_destination() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let parent = f.dir.join("missing parent").join("nested");
+        let source = git_path(&f.repo);
+        let destination = clone_into(source.to_str().unwrap(), &parent, "cloned repo").unwrap();
+        assert!(destination.join(".git").is_dir());
+        assert_eq!(fs::read_to_string(destination.join("file.txt")).unwrap().trim_end(), "base");
+        fs::write(destination.join("keep.txt"), "keep").unwrap();
+        assert!(clone_into(source.to_str().unwrap(), &parent, "cloned repo")
+            .unwrap_err()
+            .contains("already exists"));
+        assert_eq!(fs::read_to_string(destination.join("keep.txt")).unwrap(), "keep");
+        assert!(clone_into(source.to_str().unwrap(), &parent, "../escape").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn git_paths_remove_windows_verbatim_prefixes() {
+        assert_eq!(git_path(Path::new(r"\\?\C:\Users\test\Desktop")), PathBuf::from(r"C:\Users\test\Desktop"));
+        assert_eq!(git_path(Path::new(r"\\?\UNC\server\share\folder")), PathBuf::from(r"\\server\share\folder"));
+        assert_eq!(git_path(Path::new(r"C:\Users\test")), PathBuf::from(r"C:\Users\test"));
     }
 
     #[test]
@@ -736,6 +794,43 @@ mod tests {
     }
 
     #[test]
+    fn previews_limit_worktree_index_and_revision_content() {
+        let f = Fixture::new();
+        f.write("file.txt", "small");
+        f.commit("base");
+        f.write("large.txt", "small");
+        f.call("stage", Some("large.txt"), None).unwrap();
+        f.call("commit", Some("add large file"), None).unwrap();
+        fs::write(f.repo.join("large.txt"), vec![b'x'; blob_preview::MAX_PREVIEW_BYTES + 1]).unwrap();
+        let work = f.call("content", Some("large.txt"), Some("work")).unwrap();
+        assert_eq!(work["tooLarge"], true);
+        assert_eq!(work["modified"], "");
+        assert!(f.call("partial_diff", Some("large.txt"), Some("work")).is_err());
+        f.call("stage", Some("large.txt"), None).unwrap();
+        assert!(f.call("partial_diff", Some("large.txt"), Some("staged")).is_err());
+        assert_eq!(f.call("content", Some("large.txt"), Some("staged")).unwrap()["tooLarge"], true);
+        f.call("commit", Some("large"), None).unwrap();
+        assert_eq!(revisions::content(&f.repo, "large.txt", "", "HEAD").unwrap()["tooLarge"], true);
+        fs::write(f.repo.join("binary.dat"), [1, 0, 2]).unwrap();
+        assert_eq!(f.call("content", Some("binary.dat"), Some("work")).unwrap()["binary"], true);
+    }
+
+    #[test]
+    fn history_pages_match_git_order_and_reject_invalid_offsets() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "next\n");
+        f.commit("next");
+        let first = f.call("log", None, None).unwrap();
+        let second = f.call("log_page", Some("1"), None).unwrap();
+        assert_eq!(second.as_array().unwrap().len(), 1);
+        assert_eq!(second[0], first[1]);
+        assert!(f.call("log_page", Some("-1"), None).is_err());
+        assert!(f.call("log_page", Some("1000001"), None).is_err());
+    }
+
+    #[test]
     fn history_key_changes_only_when_refs_change() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");
@@ -855,6 +950,91 @@ mod tests {
             "?"
         );
         assert!(f.call("commit", Some("  "), None).is_err());
+    }
+
+    #[test]
+    fn branch_context_actions_use_validated_refs_and_preserve_history() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let call = |action: &str, name: &str, value: &str| f.call(action, Some(name), Some(value));
+        call("branch_create", "topic", "main").unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+        assert!(call("branch_create", "../escape", "main").is_err());
+        assert!(call("branch_rename", "topic", "-bad").is_err());
+        call("branch_rename", "topic", "feature/topic").unwrap();
+        assert!(call("branch_delete", "main", "").is_err());
+        let logs = call("branch_log", "feature/topic", "0").unwrap();
+        assert_eq!(logs[0]["subject"], "base");
+        assert!(call("branch_log", "feature/topic", "--all").is_err());
+        let bare = f.dir.join("remote.git");
+        git(&f.dir, &["init", "--bare", bare.to_str().unwrap()]).unwrap();
+        git(&f.repo, &["remote", "add", "origin", bare.to_str().unwrap()]).unwrap();
+        let push = json!({"remote":"origin","destination":"feature/topic","setUpstream":true}).to_string();
+        call("branch_push", "feature/topic", &push).unwrap();
+        let info = call("branch_info", "feature/topic", "").unwrap();
+        assert_eq!(info["upstream"], "refs/remotes/origin/feature/topic");
+        assert_eq!(info["remote"], "origin");
+        assert!(call("branch_pull", "feature/topic", "").is_err());
+        call("branch_fetch", "feature/topic", &push).unwrap();
+        git(&f.repo, &["switch", "feature/topic"]).unwrap();
+        call("branch_pull", "feature/topic", "").unwrap();
+        git(&f.repo, &["switch", "main"]).unwrap();
+        call("branch_upstream", "feature/topic", "").unwrap();
+        call("branch_upstream", "feature/topic", "refs/remotes/origin/feature/topic").unwrap();
+        assert!(call("branch_upstream", "feature/topic", "refs/heads/main").is_err());
+        let bad = json!({"remote":"--all","destination":"x"}).to_string();
+        assert!(call("branch_push", "feature/topic", &bad).is_err());
+        call("branch_delete", "feature/topic", "").unwrap();
+        let delete = json!({"remote":"origin","destination":"feature/topic"}).to_string();
+        // Remote deletion requires an existing local branch as its source context.
+        call("branch_remote_delete", "main", &delete).unwrap();
+    }
+
+    #[test]
+    fn branch_context_rewrites_require_clean_tree_and_save_recovery_refs() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        git(&f.repo, &["branch", "base"]).unwrap();
+        f.write("file.txt", "next\n");
+        f.commit("next");
+        let head = git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim().to_owned();
+        f.write("untracked.txt", "keep");
+        assert!(f.call("branch_reset", Some("base"), None).is_err());
+        assert_eq!(fs::read_to_string(f.repo.join("untracked.txt")).unwrap(), "keep");
+        git(&f.repo, &["add", "untracked.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "untracked"]).unwrap();
+        let latest = git(&f.repo, &["rev-parse", "HEAD"]).unwrap().trim().to_owned();
+        f.call("branch_reset", Some("base"), None).unwrap();
+        assert_eq!(git(&f.repo, &["rev-parse", &format!("refs/branchdesk/branch-backups/{latest}")]).unwrap().trim(), latest);
+        assert!(revisions::commit(&f.repo, &head).is_ok());
+    }
+
+    #[test]
+    fn branch_context_switch_and_integrate_protect_published_commits() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        git(&f.repo, &["switch", "-c", "topic"]).unwrap();
+        f.write("topic.txt", "topic\n");
+        git(&f.repo, &["add", "topic.txt"]).unwrap();
+        git(&f.repo, &["commit", "-m", "topic"]).unwrap();
+        let topic = revisions::commit(&f.repo, "HEAD").unwrap();
+        git(&f.repo, &["update-ref", "refs/remotes/origin/topic", &topic]).unwrap();
+        git(&f.repo, &["switch", "main"]).unwrap();
+        f.write("file.txt", "main\n");
+        f.commit("main");
+        assert!(f.call("branch_rebase_onto_current", Some("topic"), None).is_err());
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+        f.call("branch_rebase_onto_current", Some("topic"), Some("allow-published")).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "topic");
+        assert_eq!(git(&f.repo, &["rev-parse", &format!("refs/branchdesk/branch-backups/{topic}")]).unwrap().trim(), topic);
+        git(&f.repo, &["switch", "main"]).unwrap();
+        f.call("branch_merge_current", Some("topic"), None).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "topic");
+        assert!(f.repo.join("topic.txt").exists());
+        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(), "main\n");
     }
 
     #[test]

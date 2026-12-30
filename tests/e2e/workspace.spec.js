@@ -19,6 +19,7 @@ test("review split and inline diffs, stage and commit",async({page})=>{
   await expect(page.locator(".file-row").filter({hasText:"auth.service.ts"})).toBeVisible();
   await page.getByLabel("Commit message").fill("Test commit");
   await page.getByRole("button",{name:/^Commit \d+ files?/}).click();
+  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("Test commit");
 });
 
@@ -53,4 +54,28 @@ test("cancel merge and collapse panels without changing state",async({page})=>{
   await page.getByTitle("Collapse sidebar").click();
   await page.locator(".expand-side").click();
   await expect(page.getByText("WORKSPACE",{exact:true})).toBeVisible();
+});
+
+test("local changes uses the available workspace and keeps history accessible",async({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await page.goto("/");
+  const workspace=page.locator(".changes-workspace");
+  await expect(workspace).toBeVisible();
+  await expect(page.locator(".main-area>.history-panel")).toHaveCount(0);
+  const bounds=await workspace.boundingBox();
+  const main=await page.locator(".main-area").boundingBox();
+  expect(Math.abs(bounds.y+bounds.height-main.y-main.height)).toBeLessThan(3);
+  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
+  await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
+  await page.getByRole("complementary").getByRole("button",{name:/Local changes/}).click();
+  await expect(workspace).toBeVisible();
+});
+
+test("Git log opens directly on the commit list",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("complementary").getByRole("button",{name:"Git log"}).click();
+  await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
+  await expect(page.locator(".history-page .log-table")).toBeVisible();
+  await expect(page.getByText(/Commit history for/)).toHaveCount(0);
+  await expect(page.locator(".main-area>.history-panel")).toHaveCount(0);
 });
