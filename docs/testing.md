@@ -226,6 +226,14 @@ workspace alone cannot verify every changed flow.
   height and that Git log remains accessible from Navigation. Inspect dark and
   light themes and narrow windows during visual review.
 
+### Workspace navigation and Git remotes
+
+- The workspace E2E suite checks that the top selector appears for multiple
+  workspaces and that project drafts survive switching.
+- The repository tools E2E suite checks remote URL redaction, editing and
+  removal confirmation. The native `remote_configuration_and_url_validation`
+  test exercises Git remote operations in a disposable repository.
+
 ### Windows P0 desktop validation
 
 On Windows, build the test-only release configuration and run the WebView2

@@ -31,8 +31,8 @@ export function SettingsDialog({settings,onChange,onClose}) {
   </section></div>;
 }
 
-export function ConnectDialog({repo,onClose,onOpen,onAddRemote,onError,onLogs}) {
-  const [tab,setTab]=useState("clone"), [url,setUrl]=useState(""), [name,setName]=useState(""), [busy,setBusy]=useState(false);
+export function ConnectDialog({repo,onClose,onOpen,onAddRemote,onError,onLogs,initialTab="clone"}) {
+  const [tab,setTab]=useState(initialTab), [url,setUrl]=useState(""), [name,setName]=useState(""), [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [nameEdited,setNameEdited]=useState(false);
   const [remoteName,setRemoteName]=useState("origin");

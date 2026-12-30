@@ -18,7 +18,7 @@ test("settings persist and affect the workspace",async({page})=>{
   await expect(page.getByLabel("Theme")).toHaveValue("dark");
 });
 
-test("remote tabs group projects and restore per-project drafts",async({page})=>{
+test("workspace tabs appear for multiple groups and restore per-project drafts",async({page})=>{
   await page.addInitScript(()=>{
     const paths=["/repos/alpha","/repos/beta","/repos/gamma"];
     const projects=Object.fromEntries(paths.map((path,i)=>[path,{
@@ -46,11 +46,14 @@ test("remote tabs group projects and restore per-project drafts",async({page})=>
   await page.getByLabel("Commit message").fill("alpha draft");
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("beta");
-  await expect(page.getByRole("button",{name:/github.com\/team/})).toBeVisible();
+  await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
+  await expect(page.locator(".workspace-identity strong")).toHaveText("team");
+  await expect(page.locator(".project-section .branch-item")).toHaveCount(2);
   await page.locator(".project-section").getByRole("button",{name:"alpha",exact:true}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("gamma");
+  await expect(page.getByRole("navigation",{name:"Workspaces"})).toBeVisible();
   await page.getByRole("button",{name:/github.com\/team/}).click();
   await expect(page.locator(".repo-picker")).toContainText(/alpha|beta/);
   await expect(page.locator(".project-section .branch-item")).toHaveCount(2);

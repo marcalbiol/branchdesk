@@ -6,9 +6,9 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 
 ## Features
 
-- Remote workspace tabs grouped by hosting namespace, with multiple local projects per tab.
+- Workspaces grouped by hosting namespace, with projects listed in the sidebar. A workspace selector appears when multiple groups are available.
 - Per-project context for the selected file, view, draft commit message and panel state.
-- Clone a remote repository, open an existing local repository or add a Git remote.
+- Clone a remote repository or open an existing local repository. Manage Git remotes in **Repository tools → Remotes**.
 - Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.
 - Fold unchanged context in either diff view and expand individual regions as needed.
 - Text previews and partial staging support UTF-8 files up to 2 MiB per side. Larger and binary files can still be staged as whole files.
@@ -57,7 +57,7 @@ still required for development.
 
 For a browser-only preview, run `pnpm dev` and open http://127.0.0.1:1420/. The preview uses example data. Real repository operations require the desktop application.
 
-Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple remote tabs when its Git remotes belong to different namespaces.
+Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple workspaces when its Git remotes belong to different namespaces. A single workspace is identified in the sidebar.
 
 If cloning or another Git operation fails, open **Operation logs** in the sidebar to select or copy the error text. Clone errors also appear in the connection dialog. Logs are kept in memory for the current session and can be cleared; common credential formats are redacted.
 
