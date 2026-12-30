@@ -44,7 +44,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
 - Stage and unstage files, commit, fetch, fast-forward pull and push.
-- Create, switch and merge branches. Browse recent commits with a branch graph.
+- Create branches from a compact dialog and choose whether to check them out immediately. Switch and merge branches, then browse recent commits with a branch graph.
 - Browse local branches, remote branches and tags in the sidebar tree. Filter or search references, fold groups and select a reference to inspect its history without checking it out. Main and master appear first with a home icon. The checked-out branch has a Current badge.
 - Group branches by directory to fold shared prefixes. Toggle Group by directory for a flat list. Branchdesk remembers the preference.
 - Show or hide Recent branches to revisit recently checked-out local branches. The list is kept per repository and removes deleted branches.

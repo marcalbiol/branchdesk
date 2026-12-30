@@ -10,7 +10,9 @@ test("toolbar offers operations while navigation stays in the sidebar", async ({
   await sidebar.getByRole("button", {name:"Branches", exact:true}).click();
   await expect(page.getByRole("heading", {name:"Branches"})).toBeVisible();
   await bar.getByRole("button", {name:"New branch"}).click();
-  await expect(page.getByPlaceholder("New branch name")).toBeFocused();
+  const createBranch=page.getByRole("dialog",{name:"Create branch"});
+  await expect(createBranch.getByLabel("Branch name")).toBeFocused();
+  await createBranch.getByRole("button",{name:"Cancel"}).click();
   await bar.getByRole("button", {name:"Commit", exact:true}).click();
   await expect(page.getByLabel("Commit message")).toBeFocused();
   await expect(bar.getByRole("button", {name:"Stage all changes"})).toBeDisabled();
@@ -50,7 +52,7 @@ test("narrow toolbar keeps actions available in More", async ({page}) => {
   await expect(bar.getByRole("button", {name:"New branch"})).toHaveCount(0);
   await bar.getByLabel("More Git actions").click();
   await bar.getByRole("button", {name:/New branch/}).click();
-  await expect(page.getByPlaceholder("New branch name")).toBeFocused();
+  await expect(page.getByRole("dialog",{name:"Create branch"}).getByLabel("Branch name")).toBeFocused();
 });
 
 test("More stays above project navigation and panels at different widths",async({page})=>{
