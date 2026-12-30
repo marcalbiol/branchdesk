@@ -38,9 +38,10 @@ test("branch creation, checkout, history and action search",async({page})=>{
   await page.getByRole("button",{name:"Branches",exact:true}).click();
   await page.getByPlaceholder("New branch name").fill("feature/test");
   await page.locator(".branch-form").getByRole("button",{name:"Create branch",exact:true}).click();
-  await expect(page.locator(".branch-card").filter({hasText:"feature/test"})).toContainText("Current");
-  await page.locator(".branch-card").filter({hasText:"main"}).getByRole("button",{name:"Checkout"}).click();
-  await expect(page.locator(".branch-card").filter({hasText:"main"})).toContainText("Current");
+  await expect(page.locator(".branch-browser").getByRole("button",{name:"feature/test",exact:true})).toHaveClass(/active-branch/);
+  await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+  await page.getByRole("menuitem",{name:"Checkout",exact:true}).click();
+  await expect(page.locator(".branch-browser").getByRole("button",{name:"main",exact:true})).toHaveClass(/active-branch/);
   await page.keyboard.press("Control+k");
   await page.getByPlaceholder("Search actions…").fill("View history");
   await page.getByRole("button",{name:"View history"}).click();

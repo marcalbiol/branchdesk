@@ -9,11 +9,12 @@ export default function BranchContextMenu({menu,repo,busy,theme,onClose,onAction
   const root=useRef(null);
   useEffect(()=>{
     let live=true;
+    if(menu.kind&&menu.kind!=="branch")return;
     if(repo.demo){setInfo({current:repo.branch===menu.branch,remotes:[],remoteBranches:[]});return;}
     request(repo.path,"branch_info",menu.branch).then(i=>{if(live)setInfo(i);})
       .catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
-  },[repo.path,repo.demo,menu.branch]);
+  },[repo.path,repo.demo,menu.branch,menu.kind]);
   useLayoutEffect(()=>{
     const el=root.current;if(!el)return;
     const rect=el.getBoundingClientRect();
@@ -30,7 +31,9 @@ export default function BranchContextMenu({menu,repo,busy,theme,onClose,onAction
   },[onClose]);
   const current=repo.branch===menu.branch;
   const mutate=busy||repo.demo||!!repo.inProgress;
-  const groups=[
+  const groups=menu.kind&&menu.kind!=="branch"?[
+    ["View",[[History,"View reference history","history",false],[Copy,"Copy reference name","copy",false]]]
+  ]:[
     ["View",[[History,"View branch history","history",false],[ArrowRightLeft,"Compare with current","compare",current||!repo.branch],[Copy,"Copy branch name","copy",false]]],
     ["Local branch",[[GitBranch,"Checkout","checkout",current||busy||!!repo.inProgress],
       [FolderPlus,"Create branch from here","create",mutate],[Pencil,"Rename branch","rename",mutate],
@@ -70,7 +73,7 @@ export default function BranchContextMenu({menu,repo,busy,theme,onClose,onAction
       <div className="branch-context-label">{label}</div>
       {items.map(([Icon,title,id,disabled])=><button key={id} role="menuitem" disabled={disabled}
         className={id.includes("delete")?"danger-action":""}
-        onClick={()=>onAction(id,menu.branch,info)}><Icon size={15}/><span>{title}</span></button>)}
+        onClick={()=>onAction(id,menu.branch,info,menu.kind||"branch")}><Icon size={15}/><span>{title}</span></button>)}
     </div>)}
     {error&&<div role="alert" className="branch-context-label">{error}</div>}
   </div>,document.body);

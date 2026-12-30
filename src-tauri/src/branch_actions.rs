@@ -99,8 +99,28 @@ fn backup(repo: &Path, head: &str) -> Result<(), String> {
 pub fn run(repo: &Path, action: &str, name: &str, value: &str) -> Result<Value, String> {
     match action {
         "branch_info" => return info(repo, name),
-        "branch_log" => {
-            let reference = local(repo, name)?;
+        "remote_list" => {
+            let raw = git(repo, &["for-each-ref", "--format=%(refname)%00%(symref)", "refs/remotes/"])?;
+            let names: Vec<&str> = raw.lines().filter_map(|line| {
+                let (reference, symref) = line.split_once('\0')?;
+                if !symref.is_empty() { return None; }
+                reference.strip_prefix("refs/remotes/")
+            }).collect();
+            return Ok(json!(names));
+        }
+        "branch_log" | "tag_log" | "remote_log" => {
+            let reference = if action != "branch_log" {
+                if name.is_empty() || name.starts_with('-') || name.contains(['\n', '\r', '\0']) {
+                    return Err("Invalid reference name".into());
+                }
+                let prefix = if action == "tag_log" { "refs/tags/" } else { "refs/remotes/" };
+                let reference = format!("{prefix}{name}");
+                git(repo, &["check-ref-format", &reference])?;
+                git(repo, &["show-ref", "--verify", &reference])?;
+                reference
+            } else {
+                local(repo, name)?
+            };
             let offset: usize = value.parse().map_err(|_| "Invalid history offset")?;
             if offset > 1_000_000 {
                 return Err("History offset exceeds limit".into());

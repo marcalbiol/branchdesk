@@ -18,7 +18,9 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
 - Stage and unstage files, commit, fetch, fast-forward pull and push.
 - Create, switch and merge branches. Browse recent commits with a branch graph.
-- Right-click a local branch in the sidebar or Branches list for its history, comparison, checkout, creation, rename, tags, worktrees, integration and remote actions. Use Shift+F10 or the branch action button for keyboard access. Destructive operations ask for confirmation. Rewrites and forced deletion save a recovery reference under `refs/branchdesk/branch-backups/`.
+- Browse local branches, remote branches and tags in the sidebar tree. Filter or search references, fold groups and select a reference to inspect its history without checking it out. Main and master appear first with a home icon. The checked-out branch has a Current badge.
+- Workspace navigation uses compact icons. Open Navigation labels to show their names.
+- Right-click a local branch or use Shift+F10 for history, comparison, checkout, creation, rename, tags, worktrees, integration and remote actions. Remote branches and tags offer history and copy actions. Destructive operations ask for confirmation. Rewrites and forced deletion save a recovery reference under `refs/branchdesk/branch-backups/`.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
 - Configure theme, density, default diff view, refresh interval and session restoration.
 - Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.

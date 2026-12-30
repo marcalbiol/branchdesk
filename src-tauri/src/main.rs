@@ -206,7 +206,7 @@ fn execute(
     match action {
         "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
         | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"
-        | "branch_rebase" | "branch_reset" | "branch_log" | "branch_fetch"
+        | "branch_rebase" | "branch_reset" | "branch_log" | "tag_log" | "remote_log" | "remote_list" | "branch_fetch"
         | "branch_merge_current" | "branch_rebase_onto_current" => {
             branch_actions::run(&repo, action, a, v)
         }
@@ -967,6 +967,12 @@ mod tests {
         let logs = call("branch_log", "feature/topic", "0").unwrap();
         assert_eq!(logs[0]["subject"], "base");
         assert!(call("branch_log", "feature/topic", "--all").is_err());
+        git(&f.repo, &["update-ref", "refs/remotes/origin/topic", "HEAD"]).unwrap();
+        let remotes = call("remote_list", "", "").unwrap();
+        assert_eq!(remotes[0], "origin/topic");
+        let remote_log = call("remote_log", "origin/topic", "0").unwrap();
+        assert_eq!(remote_log[0]["subject"], "base");
+        assert!(call("remote_log", "--all", "0").is_err());
         let bare = f.dir.join("remote.git");
         git(&f.dir, &["init", "--bare", bare.to_str().unwrap()]).unwrap();
         git(&f.repo, &["remote", "add", "origin", bare.to_str().unwrap()]).unwrap();
@@ -1475,6 +1481,10 @@ mod tests {
             .is_err());
         let tags = f.call("tag_create", Some("v1"), Some(hash)).unwrap();
         assert_eq!(tags[0]["name"], "v1");
+        let tag_log = f.call("tag_log", Some("v1"), Some("0")).unwrap();
+        assert_eq!(tag_log[0]["subject"], "base");
+        assert!(f.call("tag_log", Some("--all"), Some("0")).is_err());
+        assert!(f.call("tag_log", Some("missing"), Some("0")).is_err());
         assert!(f.call("tag_create", Some("--bad"), None).is_err());
         assert_eq!(
             f.call("tag_delete", Some("v1"), None)
