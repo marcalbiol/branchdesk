@@ -1,7 +1,11 @@
 export const DEFAULT_SETTINGS = {
   theme: "dark", density: "comfortable", diffMode: "split",
-  refreshSeconds: 15, restoreWorkspace: true
+  refreshSeconds: 15, restoreWorkspace: true, autoFetch: false, autoFetchMinutes: 5
 };
+export function fetchIntervalMs(settings) {
+  const minutes=Number(settings.autoFetchMinutes);
+  return settings.autoFetch && Number.isFinite(minutes) && minutes>=1 && minutes<=1440 ? minutes*60000 : 0;
+}
 export const EMPTY_WORKSPACE = {groups: [], activeGroup: "", activePath: ""};
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }

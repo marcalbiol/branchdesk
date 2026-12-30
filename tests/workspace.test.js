@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {remoteGroup,registerProject,saveContext,removeProject,EMPTY_WORKSPACE} from "../src/workspace.js";
+import {remoteGroup,registerProject,saveContext,removeProject,EMPTY_WORKSPACE,fetchIntervalMs} from "../src/workspace.js";
 
 test("groups SSH and HTTPS by namespace without storing credentials",()=>{
   assert.deepEqual(remoteGroup("git@github.com:team/project.git"),{id:"github.com/team",label:"github.com/team"});
@@ -24,4 +24,10 @@ test("local repositories have a workspace without a remote",()=>{
   const w=registerProject(EMPTY_WORKSPACE,{path:"/local",name:"local"});
   assert.equal(w.activeGroup,"local");
   assert.equal(w.activePath,"/local");
+});
+test("auto-fetch is opt-in and rejects invalid intervals",()=>{
+  assert.equal(fetchIntervalMs({autoFetch:false,autoFetchMinutes:5}),0);
+  assert.equal(fetchIntervalMs({autoFetch:true,autoFetchMinutes:12}),720000);
+  for(const minutes of ["",0,-1,1441,Infinity,"bad"])
+    assert.equal(fetchIntervalMs({autoFetch:true,autoFetchMinutes:minutes}),0);
 });

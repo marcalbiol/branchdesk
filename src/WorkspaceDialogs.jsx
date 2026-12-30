@@ -19,6 +19,13 @@ export function SettingsDialog({settings,onChange,onClose}) {
       <label>Refresh interval <select value={settings.refreshSeconds} onChange={e=>set("refreshSeconds",Number(e.target.value))}>
         <option value={0}>Manual only</option><option value={5}>5 seconds</option><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>60 seconds</option></select></label>
       <label>Restore last workspace on startup <input type="checkbox" checked={settings.restoreWorkspace} onChange={e=>set("restoreWorkspace",e.target.checked)}/></label>
+      <h3>Git synchronization</h3>
+      <label>Enable automatic fetch <input type="checkbox" checked={settings.autoFetch} onChange={e=>set("autoFetch",e.target.checked)}/></label>
+      <label>Auto-fetch interval (minutes) <input aria-label="Auto-fetch interval (minutes)" type="number" min="1" max="1440"
+        value={settings.autoFetchMinutes} onChange={e=>set("autoFetchMinutes",e.target.value===""?"":Number(e.target.value))}
+        onBlur={()=>{if(!Number.isFinite(Number(settings.autoFetchMinutes))||Number(settings.autoFetchMinutes)<1||Number(settings.autoFetchMinutes)>1440)
+          set("autoFetchMinutes",5);}}/></label>
+      <p className="help-text">Fetches all configured remotes of the active repository while Branchdesk is open.</p>
     </div>
     <footer className="merge-footer"><button className="secondary" onClick={()=>onChange(DEFAULT_SETTINGS)}>Restore defaults</button><button className="primary" onClick={onClose}>Done</button></footer>
   </section></div>;

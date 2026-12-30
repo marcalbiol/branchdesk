@@ -18,6 +18,8 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - Keep credentials out of logs, fixtures and persisted workspace data.
 - Keep remote operations explicit and surface Git errors.
 - Add regression tests for changed behavior. Browser tests use example data or mocked IPC. Native tests exercise real Git.
+- For each feature in `docs/roadmap.md`, implement a small increment and add automated tests. Run the relevant tests and the build. Investigate failures, fix the cause and rerun until they pass before committing. Report any environment blocker and leave unverified work explicitly marked.
+- Keep commits focused and push only when the user has authorized publishing. Test history-rewriting operations against disposable repositories, including interrupted operations and recovery.
 - Keep lockfiles synchronized. Do not commit generated build outputs, local logs or credentials.
 - Update README and the test strategy when capabilities change.
 - Do not publish, push or create releases unless explicitly requested.

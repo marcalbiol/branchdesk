@@ -14,6 +14,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Create, switch and merge branches. Browse recent commits with a branch graph.
 - Open the pencil on a conflicted file to compare both versions, select conflict blocks or edit the result before staging it.
 - Configure theme, density, default diff view, refresh interval and session restoration.
+- Enable automatic fetch for the active repository and choose an interval from 1 to 1440 minutes in Settings.
 - Search actions with Ctrl+K or Cmd+K.
 
 This is an early development release. Partial staging, interactive rebase, binary merge resolution and hosting-provider pull request integration are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.

@@ -6,7 +6,7 @@ import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop} from "./api";
 import {diffRows} from "./diff";
 import {layoutGraph} from "./graph";
-import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,saveContext} from "./workspace";
+import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,saveContext,fetchIntervalMs} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -43,6 +43,8 @@ function App() {
   const [workspace,setWorkspace]=useState(()=>readStored("branchdesk.workspace",EMPTY_WORKSPACE));
   const [dialog,setDialog]=useState("");
   const activePath=useRef("");
+  const autoFetchTask=useRef(null);
+  const [fetchStatus,setFetchStatus]=useState(null);
   const [repo,setRepo]=useState(createDemo);
   const [selected,setSelected]=useState("src/services/auth.service.ts");
   const [content,setContent]=useState(demoContents["src/services/auth.service.ts"]);
@@ -161,6 +163,23 @@ function App() {
     const timer=setInterval(()=>{if(!busy&&!merge)refresh().catch(()=>{});},settings.refreshSeconds*1000);
     return()=>clearInterval(timer);
   },[repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds]);
+  autoFetchTask.current=async()=>{
+    const current=repo;
+    if(current.demo||busy||merge||!current.remotes.length)return;
+    setBusy(true);
+    try {
+      await request(current.path,"fetch");
+      if(activePath.current===current.path){await refresh(current);setFetchStatus({path:current.path,time:Date.now()});}
+    } catch(e) {
+      if(activePath.current===current.path)setFetchStatus({path:current.path,error:String(e),time:Date.now()});
+    } finally {setBusy(false);}
+  };
+  const fetchMs=fetchIntervalMs(settings);
+  useEffect(()=>{
+    if(!fetchMs||repo.demo||!repo.remotes.length||busy||merge)return;
+    const timer=setTimeout(()=>autoFetchTask.current?.(),fetchMs);
+    return()=>clearTimeout(timer);
+  },[fetchMs,repo.path,repo.demo,repo.remotes.length,busy,merge]);
   async function openMerge(path) {
     setSelected(path);
     try {const data=repo.demo?demoConflict:await request(repo.path,"conflict",path);setMerge({path,data});}
@@ -288,7 +307,9 @@ function App() {
         </section>
       </main>
     </div>
-    <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
+    <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/><span><ArrowUpFromLine size={13}/> {repo.aheadBehind?.split(/\s+/)[0]||0} ahead</span><span><ArrowDownToLine size={13}/> {repo.aheadBehind?.split(/\s+/)[1]||0} behind</span>
+      {fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
+      <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}

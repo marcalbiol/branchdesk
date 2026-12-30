@@ -21,6 +21,7 @@
 .project-section{margin-top:16px;border-bottom:1px solid var(--border);padding-bottom:12px;max-height:24vh;overflow:auto}
 .settings-dialog{width:min(490px,92vw);border:1px solid #494653;border-radius:11px;background:#252730;box-shadow:0 15px 65px #0008;overflow:hidden}
 .settings-dialog h2{font-size:18px}
+.settings-dialog{max-height:92vh;overflow-y:auto}
 .settings-body{padding:18px;display:flex;flex-direction:column;gap:12px}
 .settings-body h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);margin-top:4px}
 .settings-body label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#d8d9e4}
