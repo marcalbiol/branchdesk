@@ -13,10 +13,22 @@ function TerminalView({tab,active,handlers,onStatus}) {
   const host=useRef(null),term=useRef(null),fit=useRef(null),started=useRef(false),queue=useRef(Promise.resolve());
   useEffect(()=>{
     let live=true;
+    let pendingAck=0,ackTimer;
+    function flushAck(){
+      clearTimeout(ackTimer);ackTimer=undefined;
+      if(!pendingAck)return;
+      const bytes=pendingAck;pendingAck=0;
+      invoke("terminal_ack",{id:tab.id,bytes}).catch(()=>{});
+    }
     const t=new XTerminal({cursorBlink:true,scrollback:3000,fontSize:13,theme:{background:"#17191f",foreground:"#d7dbe5"}});
     const addon=new FitAddon();t.loadAddon(addon);t.open(host.current);term.current=t;fit.current=addon;
     try{if(active)addon.fit();}catch{}
-    handlers.current.set(tab.id,bytes=>t.write(Uint8Array.from(bytes)));
+    handlers.current.set(tab.id,bytes=>t.write(Uint8Array.from(bytes),()=>{
+      if(!live)return;
+      pendingAck+=bytes.length;
+      if(pendingAck>=65536)flushAck();
+      else if(ackTimer===undefined)ackTimer=setTimeout(flushAck,16);
+    }));
     const input=t.onData(data=>{
       if(!started.current)return;
       queue.current=queue.current.catch(()=>{}).then(async()=>{
@@ -35,7 +47,7 @@ function TerminalView({tab,active,handlers,onStatus}) {
       invoke("terminal_resize",{id:tab.id,rows:t.rows,cols:t.cols}).catch(()=>{});
     }).catch(e=>{started.current=false;if(live){t.writeln("Unable to start terminal: "+String(e));onStatus(tab.id,"failed");}});
     return()=>{
-      live=false;handlers.current.delete(tab.id);observer.disconnect();input.dispose();resize.dispose();t.dispose();
+      live=false;clearTimeout(ackTimer);handlers.current.delete(tab.id);observer.disconnect();input.dispose();resize.dispose();t.dispose();
       if(started.current)invoke("terminal_close",{id:tab.id}).catch(()=>{});
       started.current=false;
     };
@@ -56,10 +68,11 @@ export default function TerminalPanel({repo,visible,openRequest,onHide}) {
     Promise.all([
       listen("terminal-output",e=>handlers.current.get(e.payload.id)?.(e.payload.data)),
       listen("terminal-exit",e=>status(e.payload.id,"exited"+(e.payload.code==null?"":" ("+e.payload.code+")"))),
+      listen("terminal-output-error",e=>status(e.payload.id,"output interrupted")),
       invoke("terminal_profiles")
-    ]).then(([a,b,p])=>{
-      if(!live){a();b();return;}
-      unlisten=[a,b];setProfiles(p);
+    ]).then(([a,b,c,p])=>{
+      if(!live){a();b();c();return;}
+      unlisten=[a,b,c];setProfiles(p);
       let saved="";try{saved=localStorage.getItem("branchdesk.terminalShell")||"";}catch{}
       setShell(p.find(x=>x.id===saved)?.id||p[0]?.id||"");setReady(true);
     }).catch(e=>{if(live)setError(String(e));});

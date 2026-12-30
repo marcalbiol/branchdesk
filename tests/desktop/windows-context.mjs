@@ -23,6 +23,7 @@ try {
     "commit.gpgSign": "false", "core.hooksPath": join(root, "no-hooks") }))
     git(A, "config", "--local", key, value);
   writeFileSync(join(A, "file.txt"), "base\n");
+  writeFileSync(join(A, "other.txt"), "base\n");
   git(A, "add", "."); git(A, "commit", "-m", "base");
   git(root, "clone", "--bare", A, remote);
   git(A, "remote", "add", "origin", remote);
@@ -32,6 +33,7 @@ try {
   git(A, "worktree", "add", "-b", "topic", B);
   writeFileSync(join(A, "file.txt"), "only A\n");
   writeFileSync(join(B, "file.txt"), "only B\n");
+  writeFileSync(join(B, "other.txt"), "stage B\n");
   const server = createServer();
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   const port = server.address().port;
@@ -66,10 +68,22 @@ try {
   await page.getByLabel("Commit message").fill("draft A");
   await page.getByRole("navigation", { name: "Git actions" }).getByRole("button", { name: "Fetch", exact: true }).click();
   await expect.poll(() => existsSync(marker), { timeout: 15000 }).toBe(true);
+  // A mutation in the linked worktree must wait for the shared-repository fetch.
+  await page.evaluate(path => {
+    window.stageFinished = false;
+    window.stageTask = window.__TAURI_INTERNALS__.invoke("git_request", {
+      path, action: "stage", arg: "other.txt"
+    }).then(() => { window.stageFinished = true; });
+  }, B);
+  await sleep(300);
+  if (await page.evaluate(() => window.stageFinished)) throw Error("Mutation bypassed the fetch lock");
   await page.keyboard.press("Alt+2");
   await expect(page.locator(".diff-scroll")).toContainText("only B");
   await page.getByLabel("Commit message").fill("draft B");
   await expect.poll(() => existsSync(done), { timeout: 15000 }).toBe(true);
+  await page.evaluate(() => window.stageTask);
+  if (git(B, "diff", "--cached", "--name-only") !== "other.txt" ||
+      git(A, "diff", "--cached", "--name-only") !== "") throw Error("Worktree index isolation failed");
   await sleep(1000);
   await expect(page.locator(".diff-scroll")).toContainText("only B");
   await page.keyboard.press("Alt+1");

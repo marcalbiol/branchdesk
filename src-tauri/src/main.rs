@@ -6,6 +6,7 @@ mod blob_preview;
 mod branch_actions;
 mod history_actions;
 mod history_page;
+mod operation_gate;
 mod partial;
 mod project_files;
 mod read_cancel;
@@ -542,7 +543,9 @@ fn clone_into(url: &str, parent: &Path, name: &str) -> Result<PathBuf, String> {
 
 #[tauri::command]
 async fn clone_repository(url: String, parent: String, name: String) -> Result<String, String> {
+    let permit = operation_gate::standalone().await?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
         if !valid_remote_url(&url) {
             return Err("Invalid repository URL".into());
         }
@@ -564,7 +567,16 @@ async fn git_request(
     let id = request_id.filter(|id| id.len() <= 100 &&
         matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page"));
     let token = id.as_deref().map(read_cancel::register);
+    let permit = operation_gate::acquire(&path, &action).await;
+    let permit = match permit {
+        Ok(permit) => permit,
+        Err(error) => {
+            if let Some(id) = id { read_cancel::finish(&id); }
+            return Err(error);
+        }
+    };
     let result = tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
         let result = read_cancel::with_token(token.clone(), || execute(&path, &action, arg.as_deref(), value.as_deref()));
         if read_cancel::is_cancelled(&token) { Err("Git read cancelled".into()) } else { result }
     }).await.map_err(|e| e.to_string());
@@ -602,6 +614,7 @@ fn main() {
             terminal::terminal_profiles,
             terminal::terminal_start,
             terminal::terminal_write,
+            terminal::terminal_ack,
             terminal::terminal_resize,
             terminal::terminal_close
         ])

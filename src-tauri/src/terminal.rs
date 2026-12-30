@@ -6,7 +6,8 @@ use std::{
     env,
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
+    time::{Duration, Instant},
 };
 use tauri::{Emitter, State, WebviewWindow};
 
@@ -14,9 +15,45 @@ struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     child: Arc<Mutex<Box<dyn Child + Send + Sync>>>,
+    output: Arc<OutputFlow>,
+}
+const OUTPUT_WINDOW: usize = 256 * 1024;
+struct OutputFlow {
+    state: Mutex<(usize, bool)>,
+    changed: Condvar,
+}
+impl OutputFlow {
+    fn new() -> Self {
+        Self { state: Mutex::new((0, false)), changed: Condvar::new() }
+    }
+    fn reserve(&self, bytes: usize) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        while !state.1 && state.0 + bytes > OUTPUT_WINDOW {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() { return false; }
+            state = self.changed.wait_timeout(state, remaining).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        if state.1 { return false; }
+        state.0 += bytes;
+        true
+    }
+    fn acknowledge(&self, bytes: usize) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.0 = state.0.saturating_sub(bytes);
+        self.changed.notify_all();
+    }
+    fn close(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.1 = true;
+        self.changed.notify_all();
+    }
 }
 #[derive(Clone, Default)]
-pub struct Terminals(Arc<Mutex<HashMap<String, Session>>>);
+pub struct Terminals(
+    Arc<Mutex<HashMap<String, Session>>>,
+    Arc<Mutex<HashMap<String, Arc<OutputFlow>>>>,
+);
 
 fn locate(name: &str) -> Option<PathBuf> {
     let path = Path::new(name);
@@ -104,6 +141,7 @@ fn size(rows: u16, cols: u16) -> PtySize {
     }
 }
 fn stop(session: Session) {
+    session.output.close();
     let Ok(mut child) = session.child.lock() else {
         return;
     };
@@ -177,17 +215,22 @@ impl Terminals {
             .map_err(|e| e.to_string())?;
         drop(pair.slave);
         let child = Arc::new(Mutex::new(child));
+        let output = Arc::new(OutputFlow::new());
+        self.1.lock().map_err(|e| e.to_string())?.insert(id.clone(), output.clone());
         sessions.insert(
             id.clone(),
             Session {
                 master: pair.master,
                 writer: Arc::new(Mutex::new(writer)),
                 child: child.clone(),
+                output: output.clone(),
             },
         );
         drop(sessions);
         let output_window = window.clone();
         let output_id = id.clone();
+        let output_manager = self.clone();
+        let output_for_monitor = output.clone();
         std::thread::spawn(move || {
             let mut reader = reader;
             let mut buffer = [0u8; 8192];
@@ -195,11 +238,28 @@ impl Terminals {
                 match reader.read(&mut buffer) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
-                        let _ = output_window.emit(
+                        if !output.reserve(n) || output_window.emit(
                             "terminal-output",
                             json!({"id":output_id,"data":&buffer[..n]}),
-                        );
+                        ).is_err() {
+                            let session = output_manager.0.lock().ok().and_then(|mut m| {
+                                if m.get(&output_id).is_some_and(|s| Arc::ptr_eq(&s.output, &output)) {
+                                    m.remove(&output_id)
+                                } else { None }
+                            });
+                            if let Some(session) = session {
+                                stop(session);
+                                let _ = output_window.emit("terminal-output-error", json!({"id":output_id}));
+                            }
+                            break;
+                        }
                     }
+                }
+            }
+            output.close();
+            if let Ok(mut flows) = output_manager.1.lock() {
+                if flows.get(&output_id).is_some_and(|flow| Arc::ptr_eq(flow, &output)) {
+                    flows.remove(&output_id);
                 }
             }
         });
@@ -218,7 +278,11 @@ impl Terminals {
                     Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
                 }
             };
-            let session = manager.0.lock().ok().and_then(|mut m| m.remove(&id));
+            let session = manager.0.lock().ok().and_then(|mut m| {
+                if m.get(&id).is_some_and(|s| Arc::ptr_eq(&s.output, &output_for_monitor)) {
+                    m.remove(&id)
+                } else { None }
+            });
             drop(session);
             let _ = window.emit("terminal-exit", json!({"id":id,"code":code}));
         });
@@ -231,6 +295,12 @@ pub fn terminal_profiles() -> Vec<Profile> {
         .into_iter()
         .map(|(id, label, _)| Profile { id, label })
         .collect()
+}
+#[tauri::command]
+pub fn terminal_ack(state: State<'_, Terminals>, id: String, bytes: usize) {
+    if let Ok(flows) = state.1.lock() {
+        if let Some(flow) = flows.get(&id) { flow.acknowledge(bytes.min(OUTPUT_WINDOW)); }
+    }
 }
 #[tauri::command]
 pub async fn terminal_start(
@@ -304,6 +374,23 @@ pub async fn terminal_close(state: State<'_, Terminals>, id: String) -> Result<(
 mod tests {
     use super::*;
     use std::{sync::mpsc, time::Duration};
+
+    #[test]
+    fn output_window_waits_for_ack_and_close_wakes_readers() {
+        let flow = Arc::new(OutputFlow::new());
+        assert!(flow.reserve(OUTPUT_WINDOW));
+        let (tx, rx) = mpsc::channel();
+        let worker = flow.clone();
+        std::thread::spawn(move || {
+            tx.send(worker.reserve(1)).unwrap();
+            tx.send(worker.reserve(OUTPUT_WINDOW)).unwrap();
+        });
+        assert!(rx.recv_timeout(Duration::from_millis(30)).is_err());
+        flow.acknowledge(1);
+        assert!(rx.recv_timeout(Duration::from_secs(2)).unwrap());
+        flow.close();
+        assert!(!rx.recv_timeout(Duration::from_secs(2)).unwrap());
+    }
 
     #[test]
     fn ids_and_dimensions_are_bounded() {
