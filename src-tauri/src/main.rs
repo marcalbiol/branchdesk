@@ -284,7 +284,7 @@ fn execute(
                 .to_string();
             let refs = git(
                 &repo,
-                &["for-each-ref", "--format=%(refname)%09%(objectname)"],
+                &["for-each-ref", "--format=%(refname)%09%(objectname)%09%(upstream)"],
             )?;
             // Include all log-visible refs so external commits and fetches invalidate history.
             let mut history_hasher = std::collections::hash_map::DefaultHasher::new();
@@ -302,7 +302,7 @@ fn execute(
                 .map(history_actions::operation_at)
                 .unwrap_or_else(|| history_actions::in_progress(&repo));
             let (remotes, remote_details) = remote_metadata(&repo);
-            let sync = sync_status::read(&repo, &branch);
+            let sync = sync_status::read(&repo, &branch, &refs);
             let upstream = if sync["state"] == "tracking" {
                 format!("{}\t{}", sync["ahead"], sync["behind"])
             } else { String::new() };

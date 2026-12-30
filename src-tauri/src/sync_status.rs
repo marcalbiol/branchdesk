@@ -2,15 +2,15 @@ use super::git;
 use serde_json::{json, Value};
 use std::path::Path;
 
-pub fn read(repo: &Path, branch: &str) -> Value {
+pub fn read(repo: &Path, branch: &str, refs: &str) -> Value {
     if branch.is_empty() { return json!({"state":"detached"}); }
     let reference = format!("refs/heads/{branch}");
-    let refs = match git(repo, &["for-each-ref", "--format=%(refname)%00%(upstream)", &reference]) {
-        Ok(raw) => raw,
-        Err(_) => return json!({"state":"error","message":"Could not read the branch upstream"}),
-    };
-    let upstream = refs.lines().filter_map(|line|line.split_once('\0'))
-        .find(|(name,_)|*name == reference).map(|(_,upstream)|upstream).unwrap_or("");
+    let upstream = refs.lines().filter_map(|line|{
+        let mut fields = line.splitn(3, '\t');
+        let name = fields.next()?;
+        fields.next()?;
+        Some((name, fields.next().unwrap_or("")))
+    }).find(|(name,_)|*name == reference).map(|(_,upstream)|upstream).unwrap_or("");
     if upstream.is_empty() { return json!({"state":"no_upstream"}); }
     match git(repo, &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]) {
         Ok(raw) => {
