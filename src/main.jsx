@@ -7,7 +7,7 @@ import {request,isDesktop} from "./api";
 import {diffRows} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
-import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary} from "./workspace";
+import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,workspaceName} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
@@ -557,17 +557,19 @@ function App() {
     </header>
     <WorkspaceToolbar repo={repo} busy={busy} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}/>
-    <div className="remote-tabs" aria-label="Remote workspaces">
-      <span className="remote-caption">REMOTES</span>
-      <button className={repo.demo?"remote-tab active":"remote-tab"} onClick={showDemo}><GitFork size={15}/> Example</button>
-      {workspace.groups.map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"remote-tab active":"remote-tab"}
+    {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
+      <span className="workspace-caption">WORKSPACES</span>
+      <button className={repo.demo?"workspace-tab active":"workspace-tab"} onClick={showDemo}><GitFork size={15}/> Example</button>
+      {workspace.groups.map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"workspace-tab active":"workspace-tab"}
         onClick={()=>{if(!opening&&!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
         <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
-      <button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
-    </div>
+    </nav>}
     <div className="body-layout">
       <aside className={"sidebar "+(collapsed?"collapsed":"")}>
-        <div className="side-heading"><span>WORKSPACE</span><button className="icon-btn" title="Collapse sidebar" onClick={()=>setCollapsed(!collapsed)}><PanelLeftClose size={16}/></button></div>
+        <div className="side-heading"><div className="workspace-identity"><span>WORKSPACE</span>
+          <strong title={repo.demo?"Example workspace":activeGroup?.label}>{workspaceName(repo.demo?null:activeGroup)}</strong></div>
+          <div className="workspace-heading-actions"><button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
+          <button className="icon-btn" title="Collapse sidebar" onClick={()=>setCollapsed(!collapsed)}><PanelLeftClose size={16}/></button></div></div>
         <div className="repo-wrap" onClick={e=>e.stopPropagation()}>
           <button className="repo-picker" onClick={()=>toggleMenu("repo")}><div className="repo-icon"><Folder size={19}/></div><span className="repo-text"><b>{repo.name}</b><small>{repo.demo?"Example repository":"Local repository"}</small></span><ChevronsUpDown size={15}/></button>
           {menu==="repo"&&<div className="dropdown repo-dropdown"><button onClick={chooseRepo}><FolderOpen size={15}/> Open repository…</button>
@@ -632,7 +634,8 @@ function App() {
                 <DiffView content={content} mode={mode}/></div>}
             </section>
           </div>
-        </>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
+        </>:page==="operationLogs"?<OperationLogs/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
+          onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?<section className="full-page history-page"><LogTable log={log} selected={historySelected} onSelect={setHistorySelected} virtual/>
           {historyMore&&!repo.demo&&<button className="secondary history-more" disabled={historyLoading} onClick={loadHistoryPage}>{historyLoading?"Loading…":"Load more commits"}</button>}
           <RevisionInspector repo={repo} target={log[historySelected]?.hash||""} onAction={confirmHistory} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
         page==="branchHistory"?<BranchHistory repo={repo} branch={branchHistory}
@@ -686,7 +689,7 @@ function App() {
     </section></div>}
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
-    {dialog==="connect"&&<ConnectDialog repo={repo} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onLogs={()=>{setDialog("");setPage("operationLogs");}}/>}
+    {(dialog==="connect"||dialog==="remote")&&<ConnectDialog repo={repo} initialTab={dialog==="remote"?"remote":"clone"} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onLogs={()=>{setDialog("");setPage("operationLogs");}}/>}
     {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor key={merge.path} file={merge.path} data={merge.data} busy={busy} conflictCount={conflictCount} onNext={()=>{const files=repo.changes.filter(c=>c.conflict);const i=files.findIndex(c=>c.path===merge.path);openMerge(files[(i+1)%files.length].path);}} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>

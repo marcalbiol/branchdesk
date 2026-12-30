@@ -21,6 +21,7 @@ test("repository tools navigate and guard mutations",async({page})=>{
   await page.goto("/");
   await page.locator(".repo-picker").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".repo-text b")).toHaveText("repo");
   await page.getByRole("button",{name:"Repository tools"}).click();
   await expect(page.getByText("/repo",{exact:true})).toBeVisible();
   await page.getByRole("tab",{name:"Reflog"}).click();
@@ -36,4 +37,42 @@ test("repository tools navigate and guard mutations",async({page})=>{
   await page.getByPlaceholder("Repository file path").fill("file.txt");
   await page.getByRole("button",{name:"Show blame"}).click();
   await expect(page.getByText("hello",{exact:true})).toBeVisible();
+});
+
+test("Git remotes are managed from repository tools",async({page})=>{
+  await page.addInitScript(()=>{
+    let remotes=[{name:"origin",url:"https://user:secret@github.com/team/repo.git"}];
+    window.calls=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return "/repo";
+      if(cmd!=="git_request")throw Error("Unexpected "+cmd);
+      window.calls.push(args.action);
+      if(args.action==="remote_set_url"){remotes=remotes.map(r=>r.name===args.arg?{...r,url:args.value}:r);return true;}
+      if(args.action==="remote_remove"){remotes=remotes.filter(r=>r.name!==args.arg);return true;}
+      if(["log","tag_list","remote_list","worktree_list"].includes(args.action))return [];
+      return {path:"/repo",name:"repo",branch:"main",branches:["main"],remotes:remotes.map(r=>r.name),remoteDetails:remotes,changes:[]};
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".repo-text b")).toHaveText("repo");
+  await page.getByRole("button",{name:"Repository tools"}).click();
+  await page.getByRole("tab",{name:"Remotes"}).click();
+  await expect(page.getByText("origin",{exact:true})).toBeVisible();
+  await expect(page.locator(".remote-card")).not.toContainText("secret");
+  await page.getByRole("button",{name:"Edit fetch URL"}).click();
+  await page.getByLabel("New fetch URL").fill("https://gitlab.com/team/repo.git");
+  await page.getByRole("button",{name:"Save URL"}).click();
+  await expect(page.getByRole("dialog",{name:"Edit fetch URL"})).toHaveCount(0);
+  await expect(page.locator(".workspace-identity strong")).toHaveText("team");
+  await page.getByRole("button",{name:"Remove",exact:true}).click();
+  await page.getByRole("dialog",{name:"Remove remote"}).getByRole("button",{name:"Cancel"}).click();
+  expect(await page.evaluate(()=>window.calls.includes("remote_remove"))).toBe(false);
+  await page.getByRole("button",{name:"Remove",exact:true}).click();
+  await page.getByRole("dialog",{name:"Remove remote"}).getByRole("button",{name:"Remove remote"}).click();
+  await expect(page.getByText("No Git remotes configured for this repository.")).toBeVisible();
+  await expect(page.locator(".workspace-identity strong")).toHaveText("Local repositories");
+  await page.getByRole("button",{name:"Add remote",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"Connect repository"}).getByRole("button",{name:"Add remote",exact:true}).last()).toBeVisible();
 });

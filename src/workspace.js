@@ -33,6 +33,11 @@ export function remoteGroup(raw) {
   const id = (host + "/" + namespace).toLowerCase();
   return {id, label: host + "/" + namespace};
 }
+export function workspaceName(group) {
+  if (!group) return "Example workspace";
+  const slash = group.label.indexOf("/");
+  return slash < 0 ? group.label : group.label.slice(slash + 1);
+}
 export function registerProject(workspace, repo) {
   const groups = (repo.remoteDetails || []).map(r=>remoteGroup(r.url)).filter(Boolean);
   const unique = [...new Map(groups.map(g=>[g.id,g])).values()];

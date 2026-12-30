@@ -1,22 +1,23 @@
 import React, {useEffect,useState} from "react";
-import {FolderOpen, History, Tag, FileText} from "lucide-react";
+import {FolderOpen, History, Tag, FileText, GitFork} from "lucide-react";
 import {request} from "./api";
+import RemoteTools from "./RemoteTools";
 
-const tabs=[["worktrees","Worktrees",FolderOpen],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
-export default function RepositoryTools({repo,onOpen,onChanged}) {
+const tabs=[["worktrees","Worktrees",FolderOpen],["remotes","Remotes",GitFork],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
+export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRemoteAction}) {
   const [tab,setTab]=useState("worktrees"),[entries,setEntries]=useState([]),[error,setError]=useState("");
   const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
   const [branch,setBranch]=useState(""),[reference,setReference]=useState("HEAD"),[busy,setBusy]=useState(false);
   const [file,setFile]=useState(""),[blameFile,setBlameFile]=useState("");
   async function load(kind=tab) {
-    if(repo.demo){setEntries([]);return;}
+    if(repo.demo||kind==="remotes"){setEntries([]);return;}
     const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[kind];
     if(kind==="blame"&&!blameFile){setEntries([]);return;}
     setEntries(await request(repo.path,action,kind==="blame"?blameFile:""));
   }
   useEffect(()=>{
     let live=true;setEntries([]);setError("");setDialog(null);
-    if(repo.demo||tab==="blame"&&!blameFile)return;
+    if(repo.demo||tab==="remotes"||tab==="blame"&&!blameFile)return;
     const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[tab];
     request(repo.path,action,tab==="blame"?blameFile:"").then(r=>{if(live)setEntries(r);})
       .catch(e=>{if(live)setError(String(e));});
@@ -45,6 +46,7 @@ export default function RepositoryTools({repo,onOpen,onChanged}) {
       className={tab===id?"chosen":""} onClick={()=>setTab(id)}><Icon size={15}/> {label}</button>)}</div>
     {repo.demo&&<p>Open a local repository to use these tools.</p>}
     {error&&!dialog&&<div role="alert" className="empty-list">{error}</div>}
+    {tab==="remotes"&&<RemoteTools repo={repo} onAdd={onAddRemote} onAction={onRemoteAction}/>}
     {tab==="worktrees"&&<><button className="primary back-branches" disabled={repo.demo} onClick={()=>start("worktree_add")}>Add worktree</button>
       {entries.map(e=><div className="branch-card" key={e.path}><FolderOpen size={16}/><b>{e.path}</b><span>{e.branch||"Detached"}</span>
         <div className="branch-actions"><button className="secondary" onClick={()=>onOpen(e.path)}>Open</button>

@@ -399,6 +399,20 @@ fn execute(
             git(&repo, &["remote", "add", "--", a, v])?;
             Ok(json!(true))
         }
+        "remote_remove" | "remote_set_url" => {
+            if a.is_empty() || a.starts_with('-') || !git(&repo, &["remote"])?.lines().any(|name| name == a) {
+                return Err("Unknown remote".into());
+            }
+            if action == "remote_remove" {
+                git(&repo, &["remote", "remove", "--", a])?;
+            } else {
+                if !valid_remote_url(v) {
+                    return Err("Invalid remote URL".into());
+                }
+                git(&repo, &["remote", "set-url", "--", a, v])?;
+            }
+            Ok(json!(true))
+        }
         "fetch" => {
             git(&repo, &["fetch", "--all", "--prune"])?;
             Ok(json!(true))
@@ -1221,6 +1235,14 @@ mod tests {
             Some("ext::command")
         )
         .is_err());
+        assert!(f.call("remote_set_url", Some("missing"), Some(url)).is_err());
+        assert!(f.call("remote_set_url", Some("origin"), Some("ext::command")).is_err());
+        let updated = "https://gitlab.com/example/project.git";
+        f.call("remote_set_url", Some("origin"), Some(updated)).unwrap();
+        assert_eq!(f.call("status", None, None).unwrap()["remoteDetails"][0]["url"], updated);
+        f.call("remote_remove", Some("origin"), None).unwrap();
+        assert!(f.call("remote_remove", Some("origin"), None).is_err());
+        assert!(f.call("status", None, None).unwrap()["remotes"].as_array().unwrap().is_empty());
     }
     #[test]
     fn invalid_paths_and_unknown_actions_are_rejected() {

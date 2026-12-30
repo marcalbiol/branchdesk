@@ -13,11 +13,20 @@
 .branch-actions{display:flex;gap:8px;margin-left:auto}.confirm-dialog{width:min(430px,90vw);border:1px solid #494653;border-radius:10px;background:#252730;padding:20px;box-shadow:0 12px 50px #0008}.confirm-dialog h2{font-size:19px}.confirm-dialog p{color:var(--muted);line-height:1.55;margin:12px 0 18px}.confirm-dialog>div{display:flex;justify-content:flex-end;gap:8px}
 
 /* Remote workspaces and preferences */
-.remote-tabs{display:flex;align-items:center;gap:5px;height:40px;padding:0 15px;background:#24252e;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto}
-.remote-caption{font-size:10px;font-weight:700;letter-spacing:1.2px;color:var(--muted);margin-right:8px}
-.remote-tab{height:32px;display:flex;align-items:center;gap:7px;padding:0 10px;border:1px solid transparent;border-radius:6px;color:var(--muted);white-space:nowrap;font-size:12px}
-.remote-tab.active{background:#383148;color:#d5c6ff;border-color:#55476f}
-.remote-tab span{font-size:10px;color:var(--muted)}
+.workspace-tabs{display:flex;align-items:center;gap:5px;height:40px;padding:0 15px;background:#24252e;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto}
+.workspace-caption{font-size:10px;font-weight:700;letter-spacing:1.2px;color:var(--muted);margin-right:8px}
+.workspace-tab{height:32px;display:flex;align-items:center;gap:7px;padding:0 10px;border:1px solid transparent;border-radius:6px;color:var(--muted);white-space:nowrap;font-size:12px}
+.workspace-tab.active{background:#383148;color:#d5c6ff;border-color:#55476f}
+.workspace-tab span{font-size:10px;color:var(--muted)}
+.workspace-identity{display:flex;flex-direction:column;gap:4px;min-width:0}
+.workspace-identity strong{font-size:13px;letter-spacing:0;color:#e5e2ef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-heading-actions{display:flex;align-items:center;flex-shrink:0}
+.remote-card{flex-wrap:wrap}
+.remote-card code{overflow-wrap:anywhere;min-width:0;color:var(--muted)}
+.remote-card .branch-actions .secondary{margin-left:0}
+.remote-tools>p{margin-top:12px;color:var(--muted)}
+.remote-tools .confirm-dialog label{display:grid;gap:6px}
+.remote-tools .confirm-dialog input{width:100%;padding:8px;background:var(--bg);color:inherit;border:1px solid var(--border);border-radius:5px}
 .project-section{margin-top:16px;border-bottom:1px solid var(--border);padding-bottom:12px;max-height:24vh;overflow:auto}
 .settings-dialog{width:min(490px,92vw);border:1px solid #494653;border-radius:11px;background:#252730;box-shadow:0 15px 65px #0008;overflow:hidden}
 .settings-dialog h2{font-size:18px}
@@ -38,11 +47,13 @@
 .density-compact .page-heading{padding-top:12px;padding-bottom:12px}
 .density-compact .log-row,.density-compact .graph{height:24px}
 .app-shell[data-theme=light]{--bg:#f4f5f8;--surface:#fff;--panel:#f3f4f8;--border:#d4d7e1;--muted:#5e6677;--faint:#737b8a;--accent:#7050bb;--accent-bg:#eee8fb;color:#242838;background:#f4f5f8}
-[data-theme=light] :is(.titlebar,.sidebar,.workspace-bar,.remote-tabs,.main-area,.files-panel,.changes-workspace,.diff-panel,.commit-box,.diff-head,.diff-labels,.history-panel,.history-head,.statusbar,.settings-dialog,.merge-dialog,.merge-header,.merge-tools,.pane-label,.merge-footer,.dropdown,.palette,.confirm-dialog){background:#f5f6fa;color:#303445;border-color:#d4d7e1}
+[data-theme=light] :is(.titlebar,.sidebar,.workspace-bar,.workspace-tabs,.main-area,.files-panel,.changes-workspace,.diff-panel,.commit-box,.diff-head,.diff-labels,.history-panel,.history-head,.statusbar,.settings-dialog,.merge-dialog,.merge-header,.merge-tools,.pane-label,.merge-footer,.dropdown,.palette,.confirm-dialog){background:#f5f6fa;color:#303445;border-color:#d4d7e1}
 [data-theme=light] :is(h1,.brand strong,.repo-text b,.breadcrumb b,.diff-file b,.history-toggle,.panel-title,.settings-body label){color:#25283a}
 [data-theme=light] :is(.repo-picker,.search-trigger,.stat,.secondary,.scope-tabs,.commit-box textarea,.settings-body select,.settings-body input,.branch-form input,.diff-controls){background:#fff;color:#34384b;border-color:#cdd0dc}
+[data-theme=light] .scope-tabs button.chosen{color:var(--accent);border-color:var(--accent)}
 [data-theme=light] :is(.file-row,.nav-item,.branch-item,.tool,.log-row,.folder-row,.diff-path){color:#444b5e}
-[data-theme=light] :is(.selected,.current,.log-selected,.remote-tab.active,.diff-controls .on){background:#e8e0f9;color:#51368d}
+[data-theme=light] :is(.selected,.current,.log-selected,.workspace-tab.active,.diff-controls .on){background:#e8e0f9;color:#51368d}
+[data-theme=light] .workspace-identity strong{color:#25283a}
 [data-theme=light] .diff-cell.add,[data-theme=light] .unified-line.add{background:#d9f0e2}
 [data-theme=light] .diff-cell.remove,[data-theme=light] .unified-line.remove{background:#f6dce1}
 [data-theme=light] .diff-cell.blank{background:#e9eaf0}
