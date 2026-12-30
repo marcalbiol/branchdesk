@@ -11,7 +11,7 @@
 .changes-workspace[data-files-side=right]>.files-panel{order:2}
 .layout-controls,.project-selector{position:relative}
 .layout-controls{margin-left:auto}
-.layout-popover{width:245px;padding:10px;display:flex;flex-direction:column;gap:3px;z-index:1400;overflow:auto}
+.layout-popover{position:fixed;width:245px;padding:10px;display:flex;flex-direction:column;gap:3px;z-index:1400;overflow:auto}
 .layout-popover>strong,.layout-caption{padding:5px 7px}
 .layout-caption{font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:5px}
 .layout-popover button{display:flex;align-items:center;gap:7px;text-align:left;padding:6px;border-radius:4px}
