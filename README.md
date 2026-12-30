@@ -39,7 +39,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.
 - Fold unchanged context in either diff view and expand individual regions as needed.
 - Text previews and partial staging support UTF-8 files up to 2 MiB per side. Larger and binary files can still be staged as whole files.
-- Inspect commits and compare branches. Create, inspect, apply, pop and drop stashes.
+- Inspect commits with text/hash, author and date filters, and compare branches. Create, inspect, apply, pop and drop stashes.
 - Browse older commits in the Git log with **Load more commits**. The graph renders rows near the viewport.
 - Cherry-pick, revert, amend and undo with confirmation and recovery controls. Amend and undo protect commits reachable from remote-tracking refs.
 - Manage worktrees and local tags, inspect the reflog and line attribution, and recover a reflog commit as a new branch.
