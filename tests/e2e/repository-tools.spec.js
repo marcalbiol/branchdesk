@@ -14,6 +14,8 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
       window.worktreeCalls.push(args);
       if(args.action==="log")return [];
       if(args.action==="status"&&args.path===repo.path)return {...repo,branch:window.currentWorktreeBranch};
+      if(args.action==="worktree_status")return {changes:[]};
+      if(args.action==="status_metadata")return {...repo,path:args.path,branch:args.path===repo.path?window.currentWorktreeBranch:"topic"};
       if(args.action==="worktree_list")return [
         {path:repo.path,branch:"main",head:"123456789abc",current:true},
         {path:"/linked/checkout",branch:"topic",locked:true},

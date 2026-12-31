@@ -31,12 +31,13 @@ test("filesystem notices refresh only the required data and rescan after loss", 
   await expect(page.locator(".diff-scroll")).toContainText("first");
   await page.waitForFunction(() => window.watchCount > 0);
   const statusBefore = await page.evaluate(() => window.calls.status || 0);
+  const worktreeBefore = await page.evaluate(() => window.calls.worktree_status || 0);
   await page.evaluate(() => {
     window.version = "second";
     window.notice({ payload: { path: "/repos/alpha", kind: "worktree" } });
   });
   await expect(page.locator(".diff-scroll")).toContainText("second");
-  expect(await page.evaluate(() => window.calls.worktree_status)).toBe(1);
+  expect(await page.evaluate(() => window.calls.worktree_status)).toBe(worktreeBefore + 1);
   expect(await page.evaluate(() => window.calls.status || 0)).toBe(statusBefore);
   await page.evaluate(() => {
     window.version = "third";
