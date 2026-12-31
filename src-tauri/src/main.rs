@@ -7,6 +7,7 @@ mod branch_actions;
 mod history_actions;
 mod history_page;
 mod sync_status;
+mod workspace_sync;
 mod commit_context;
 mod git_console;
 mod operation_gate;
@@ -449,6 +450,7 @@ fn execute(
             git(&repo, &["pull", "--ff-only"])?;
             Ok(json!(true))
         }
+        "workspace_pull" => workspace_sync::pull(&repo),
         "push" => {
             git(&repo, &["push"])?;
             Ok(json!(true))
@@ -605,7 +607,7 @@ async fn git_request(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         let record = !background.unwrap_or(false) && matches!(action.as_str(), "stage" | "unstage" | "stage_all" | "unstage_all" |
-            "commit" | "fetch" | "pull" | "push" | "switch" | "branch" | "merge" | "cherry_pick" |
+            "commit" | "fetch" | "pull" | "workspace_pull" | "push" | "switch" | "branch" | "merge" | "cherry_pick" |
             "revert" | "amend" | "undo" | "continue" | "abort" | "stash_create" | "stash_apply" |
             "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" |
             "rebase_start" | "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" |
@@ -1362,6 +1364,48 @@ mod tests {
         assert_eq!(state["changes"][0]["conflict"], false);
         assert_eq!(state["changes"][0]["index"], "M");
         f.call("commit", Some("merge"), None).unwrap();
+    }
+
+    #[test]
+    fn workspace_pull_skips_dirty_and_diverged_and_fast_forwards_clean() {
+        let f = Fixture::new();
+        f.write("file.txt", "one\n");
+        f.commit("one");
+        let path = f.repo.to_str().unwrap();
+        assert_eq!(execute(path, "workspace_pull", None, None).unwrap()["state"], "skipped");
+        let remote = f.dir.join("remote.git");
+        fs::create_dir_all(&remote).unwrap();
+        git(&remote, &["init", "--bare", "-b", "main"]).unwrap();
+        git(&f.repo, &["remote", "add", "origin", remote.to_str().unwrap()]).unwrap();
+        git(&f.repo, &["push", "-u", "origin", "main"]).unwrap();
+        let clone = f.dir.join("clone");
+        git(&f.dir, &["clone", remote.to_str().unwrap(), clone.to_str().unwrap()]).unwrap();
+        let clone_path = clone.to_str().unwrap();
+        f.write("file.txt", "two\n");
+        f.commit("two");
+        git(&f.repo, &["push"]).unwrap();
+        fs::write(clone.join("local.txt"), "unsaved").unwrap();
+        let result = execute(clone_path, "workspace_pull", None, None).unwrap();
+        assert_eq!(result["state"], "skipped");
+        assert!(result["reason"].as_str().unwrap().contains("dirty"));
+        assert_eq!(fs::read_to_string(clone.join("file.txt")).unwrap().replace("\r\n", "\n"), "one\n");
+        fs::remove_file(clone.join("local.txt")).unwrap();
+        assert_eq!(execute(clone_path, "workspace_pull", None, None).unwrap()["state"], "completed");
+        assert_eq!(fs::read_to_string(clone.join("file.txt")).unwrap().replace("\r\n", "\n"), "two\n");
+        git(&clone, &["config", "user.name", "Test User"]).unwrap();
+        git(&clone, &["config", "user.email", "test@example.invalid"]).unwrap();
+        git(&clone, &["config", "commit.gpgsign", "false"]).unwrap();
+        git(&clone, &["config", "core.hooksPath", "disabled-hooks"]).unwrap();
+        fs::write(clone.join("local.txt"), "local").unwrap();
+        git(&clone, &["add", "local.txt"]).unwrap();
+        git(&clone, &["commit", "-m", "local"]).unwrap();
+        f.write("file.txt", "three\n");
+        f.commit("three");
+        git(&f.repo, &["push"]).unwrap();
+        let result = execute(clone_path, "workspace_pull", None, None).unwrap();
+        assert_eq!(result["state"], "skipped");
+        assert!(result["reason"].as_str().unwrap().contains("diverged"));
+        assert_eq!(fs::read_to_string(clone.join("file.txt")).unwrap().replace("\r\n", "\n"), "two\n");
     }
 
     #[test]

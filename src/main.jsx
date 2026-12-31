@@ -13,6 +13,7 @@ import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,
   orderedWorkspaces,workspaceProject,selectWorkspace,saveCustomWorkspace,removeCustomWorkspace,updateProjectStatus} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
 import ManageWorkspaces,{WorkspaceIcon} from "./ManageWorkspaces";
+import useWorkspaceSync from "./useWorkspaceSync";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
 import StashManager from "./StashManager";
@@ -208,6 +209,15 @@ function App() {
   const [fetchTick,setFetchTick]=useState(0);
   const refreshTask=useRef(null);
   const latest=useRef(null);
+  const workspaceSync=useWorkspaceSync(path=>{
+    forgetSummary(path);
+    if(!latest.current.repo.demo&&latest.current.repo.path===path) {
+      return latest.current.refreshAfterWrite();
+    } else {
+      const checkedAt=Date.now();
+      return request(path,"status").then(state=>setWorkspace(current=>updateProjectStatus(current,state,checkedAt)));
+    }
+  });
   const [fetchStatus,setFetchStatus]=useState(null);
   const [repo,setRepo]=useState(createDemo);
   const [home,setHome]=useState(()=>import.meta.env.VITE_BRANCHDESK_TEST_EXAMPLE !== "1" || new URLSearchParams(location.search).has("home"));
@@ -908,7 +918,7 @@ function App() {
     </section></div>}
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
-    {dialog==="workspaces"&&<ManageWorkspaces workspace={workspace} initialGroup={workspaceToManage}
+    {dialog==="workspaces"&&<ManageWorkspaces workspace={workspace} initialGroup={workspaceToManage} sync={workspaceSync}
       onSave={draft=>setWorkspace(current=>saveCustomWorkspace(current,draft))}
       onRemove={id=>setWorkspace(current=>removeCustomWorkspace(current,id))}
       onOpen={openWorkspace} onClose={()=>setDialog("")}/>}

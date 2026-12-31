@@ -11,12 +11,14 @@ export function WorkspaceIcon({group}) {
   return group.favorite?<Star size={15} style={{color}}/>:<LayoutGrid size={15} style={{color}}/>;
 }
 
-function ProjectStatus({project,onOpen}) {
+function ProjectStatus({project,onOpen,checked,onCheck,result,onRetry,running}) {
   const {status}=project;
   const noUpstream=status?.syncState==="no_upstream"||status?.syncState==="detached";
   const upstream=status?.upstream?.replace(/^refs\/(remotes|heads)\//,"")||(noUpstream?"No upstream":"Upstream unavailable");
   const changes=status?.count?`${status.count} changed`:"Clean";
   return <li className="workspaces-project-status">
+    <label className="workspace-sync-select"><input type="checkbox" checked={checked}
+      aria-label={`Select ${project.name} for sync`} onChange={event=>onCheck(event.target.checked)}/> Include in sync</label>
     <button className="workspaces-project-link" aria-label={`Open ${project.path}`} onClick={onOpen}>
       <FolderGit2 size={17}/>
       <span><strong>{project.name}</strong><small>{project.path}</small></span>
@@ -32,10 +34,47 @@ function ProjectStatus({project,onOpen}) {
       {status.changesUpdatedAt>status.updatedAt&&<small>Changes checked <time dateTime={new Date(status.changesUpdatedAt).toISOString()}>
         {dateFormat.format(status.changesUpdatedAt)}</time></small>}
     </> : <small>Status unavailable. Open the project to check.</small>}
+    {result&&<div className="workspace-sync-result" role="status">
+      <span>{result.action==="pull"?"Pull":"Fetch"} · {result.state}{result.reason?` · ${result.reason}`:""}</span>
+      {result.state==="failed"&&<button className="secondary" disabled={running} onClick={()=>onRetry(result.action,project.path)}>Retry</button>}
+    </div>}
   </li>;
 }
 
-export default function ManageWorkspaces({workspace,initialGroup,onSave,onRemove,onOpen,onClose}) {
+function WorkspaceSyncList({group,sync,open}) {
+  const [selected,setSelected]=useState(()=>new Set(group.projects.map(p=>p.path)));
+  const [pullPaths,setPullPaths]=useState(null);
+  const paths=group.projects.filter(p=>selected.has(p.path)).map(p=>p.path);
+  function start(action,targets=paths) {
+    if(action==="pull") {setPullPaths(targets);return;}
+    sync.run(targets,action);
+  }
+  function toggle(path,checked) {
+    setSelected(current=>{const next=new Set(current);if(checked)next.add(path);else next.delete(path);return next;});
+  }
+  return <>
+    <div className="workspace-sync-controls">
+      <span>{paths.length} of {group.projects.length} selected</span>
+      <button className="secondary" onClick={()=>setSelected(new Set(paths.length===group.projects.length?[]:group.projects.map(p=>p.path)))}>
+        {paths.length===group.projects.length?"Clear selection":"Select all"}
+      </button>
+      <button className="secondary" disabled={sync.running||!paths.length} onClick={()=>start("fetch")}>Fetch selected</button>
+      <button className="secondary" disabled={sync.running||!paths.length} onClick={()=>start("pull")}>Pull selected</button>
+    </div>
+    {pullPaths&&<div className="workspace-sync-confirm" role="group" aria-label="Confirm workspace pull">
+      <span>Fast-forward {pullPaths.length} selected repositor{pullPaths.length===1?"y":"ies"}? Dirty or diverged worktrees will be skipped.</span>
+      <button className="secondary" onClick={()=>setPullPaths(null)}>Cancel</button>
+      <button className="primary" disabled={sync.running} onClick={()=>{sync.run(pullPaths,"pull");setPullPaths(null);}}>Confirm pull</button>
+    </div>}
+    <ul className="workspaces-status-list" aria-label="Repository status">
+      {group.projects.map(project=><ProjectStatus key={project.path} project={project} onOpen={()=>open(project)}
+        checked={selected.has(project.path)} onCheck={checked=>toggle(project.path,checked)}
+        result={sync.results[project.path]} running={sync.running} onRetry={(action,path)=>start(action,[path])}/>)}
+    </ul>
+  </>;
+}
+
+export default function ManageWorkspaces({workspace,initialGroup,onSave,onRemove,onOpen,onClose,sync}) {
   const groups=orderedWorkspaces(workspace);
   const projects=workspaceProjects(workspace);
   const [selected,setSelected]=useState(initialGroup||workspace.activeGroup||groups[0]?.id||"");
@@ -119,9 +158,7 @@ export default function ManageWorkspaces({workspace,initialGroup,onSave,onRemove
           </> : <><button className="secondary" onClick={()=>edit(group)}>Edit workspace</button>
             <button className="secondary" onClick={()=>setConfirmDelete(true)}>Delete workspace</button></>}
         </div>}
-        {group?.projects.length>0&&<ul className="workspaces-status-list" aria-label="Repository status">
-          {group.projects.map(project=><ProjectStatus key={project.path} project={project} onOpen={()=>open(project)}/>)}
-        </ul>}
+        {group?.projects.length>0&&<WorkspaceSyncList key={group.id} group={group} sync={sync} open={open}/>}
         {group&&group.projects.length===0&&<p className="help-text">Edit this workspace to add connected projects.</p>}
       </div>
       <footer className="merge-footer">

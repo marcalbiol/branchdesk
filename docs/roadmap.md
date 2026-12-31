@@ -12,6 +12,8 @@ Prioritize the following increments using the existing Linear issues before crea
 4. Add hosted review queues and pull-request context when needed (MAR-10). System Git already handles local operations against configured remotes.
 5. Treat execution profiles and service management as optional follow-ups (MAR-12, MAR-24, MAR-26). Never run project scripts automatically when opening a project.
 
+MAR-22 adds explicit workspace synchronization with bounded concurrency, per-repository results and guarded fast-forward pulls.
+
 The milestones below retain the earlier delivery history and acceptance criteria. The direction above governs their priority.
 
 ## Delivery loop

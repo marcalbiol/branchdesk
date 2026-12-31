@@ -32,6 +32,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 
 - Automatic workspaces grouped by hosting namespace and custom workspaces with a name, color and favorite toggle. A checkout can belong to several workspaces. Projects appear in a configurable dropdown or tab bar.
 - **Manage workspaces** shows the last observed branch, upstream, changes, operations and time checked for each project. Project data is read when a project is opened or refreshed.
+- Select projects in **Manage workspaces** to fetch or pull them together. Pull requires confirmation and only fast-forwards clean checkouts. Results and retries are shown per project.
 - Drag a workspace panel's title bar to float and move it. Use its dock button to return it, or drag the lower-right corner to resize it. Docked panels expose splitters where applicable. Panel positions and sizes are saved locally.
 - A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File-type icons identify common source, config, script, markup and image files. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.

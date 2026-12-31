@@ -1,4 +1,7 @@
-.settings-dialog.workspaces-dialog{width:min(650px,92vw);color:inherit;padding:0}
+.settings-dialog.workspaces-dialog{width:min(650px,92vw);color:inherit;padding:0;overflow:hidden}
+.workspaces-dialog[open],.workspaces-dialog>form{display:flex;flex-direction:column;min-height:0}
+.workspaces-dialog .settings-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.workspaces-dialog .merge-header,.workspaces-dialog .merge-footer{flex-shrink:0}
 .workspaces-dialog::backdrop{background:#0b0c12b8}
 .workspaces-picker{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
 .workspaces-picker label{flex:1;min-width:145px}
@@ -13,3 +16,9 @@
 .workspaces-project-link{display:flex;align-items:center;gap:8px;text-align:left;padding:2px 0}
 .workspaces-status-details{display:flex;gap:4px 12px;flex-wrap:wrap;margin:5px 0;overflow-wrap:anywhere}
 .workspaces-status-details span{min-width:0;color:var(--muted)}
+.workspace-sync-controls,.workspace-sync-result,.workspace-sync-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-sync-controls span,.workspace-sync-result,.workspace-sync-select{color:var(--muted);font-size:12px}
+.workspace-sync-select{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.workspace-sync-confirm{padding:10px;border:1px solid var(--border);border-radius:7px}
+.workspace-sync-confirm span{flex-basis:100%}
+.workspace-sync-result{overflow-wrap:anywhere;margin-top:6px}

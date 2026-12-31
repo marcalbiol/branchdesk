@@ -354,3 +354,10 @@ rescan. A configured refresh interval of zero disables automatic refresh.
 With notifications available, a full fallback scan runs at least every
 60 seconds or at the configured interval when longer. If watching fails,
 the configured interval remains the fallback.
+
+### Workspace synchronization (MAR-22)
+
+The Node tests cover bounded concurrency and independent results. Native tests
+use disposable repositories and local bare remotes to verify guarded pulls.
+The workspace Playwright flow covers selection, pull confirmation, retry and
+footer visibility at 800×650. Review the dialog in both themes.
