@@ -8,7 +8,7 @@ termination and a temporary system credential. The test removes its credential a
 
 Package script positions and invalid JSON are covered by `tests/package-scripts.test.js`.
 `tests/e2e/package-scripts.spec.js` covers the toolbar, gutter and explicit start/stop with mocked IPC.
-The Windows WebView test also runs a temporary package script through the toolbar and gutter.
+The Windows WebView test also runs temporary package scripts through the toolbar and gutter, checks the integrated terminal output, and sends input to an interactive script.
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 

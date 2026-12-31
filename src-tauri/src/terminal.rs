@@ -183,6 +183,7 @@ impl Terminals {
         id: String,
         path: String,
         shell: String,
+        script: Option<(String, String, String)>,
         rows: u16,
         cols: u16,
     ) -> Result<(), String> {
@@ -190,10 +191,30 @@ impl Terminals {
             return Err("Invalid terminal ID".into());
         }
         let repo = super::root(&path)?;
-        let profile = profiles()
-            .into_iter()
-            .find(|(name, _, _)| name == &shell)
-            .ok_or("Shell is unavailable")?;
+        let mut command;
+        if let Some((package_path, name, manager)) = script {
+            let (cwd, executable) = super::run_profiles::package_command(&path, &package_path, &name, &manager)?;
+            #[cfg(windows)]
+            {
+                let powershell = profiles().into_iter().find(|(id, _, _)| id == "powershell").ok_or("PowerShell is unavailable")?;
+                command = CommandBuilder::new(powershell.2);
+                command.args(["-NoLogo", "-NoProfile", "-Command", "& $env:BRANCHDESK_PM run $env:BRANCHDESK_SCRIPT; exit $LASTEXITCODE"]);
+                command.env("BRANCHDESK_PM", executable);
+                command.env("BRANCHDESK_SCRIPT", name);
+            }
+            #[cfg(not(windows))]
+            {
+                command = CommandBuilder::new(executable);
+                command.args(["run", &name]);
+            }
+            command.cwd(cwd);
+        } else {
+            let profile = profiles().into_iter().find(|(name, _, _)| name == &shell).ok_or("Shell is unavailable")?;
+            command = CommandBuilder::new(profile.2);
+            command.cwd(repo);
+            #[cfg(windows)]
+            if shell == "powershell" || shell == "pwsh" { command.arg("-NoLogo"); }
+        }
         let mut sessions = self.0.lock().map_err(|e| e.to_string())?;
         if sessions.contains_key(&id) || sessions.len() >= 16 {
             return Err("Terminal limit reached or ID already in use".into());
@@ -203,12 +224,6 @@ impl Terminals {
             .map_err(|e| e.to_string())?;
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
-        let mut command = CommandBuilder::new(profile.2);
-        command.cwd(repo);
-        #[cfg(windows)]
-        if shell == "powershell" || shell == "pwsh" {
-            command.arg("-NoLogo");
-        }
         let child = pair
             .slave
             .spawn_command(command)
@@ -313,9 +328,18 @@ pub async fn terminal_start(
     cols: u16,
 ) -> Result<(), String> {
     let manager = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || manager.start(window, id, path, shell, rows, cols))
+    tauri::async_runtime::spawn_blocking(move || manager.start(window, id, path, shell, None, rows, cols))
         .await
         .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn terminal_start_script(
+    window: WebviewWindow, state: State<'_, Terminals>, id: String, path: String,
+    package_path: String, script: String, manager: String, rows: u16, cols: u16,
+) -> Result<(), String> {
+    let terminals = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || terminals.start(window, id, path, String::new(),
+        Some((package_path, script, manager)), rows, cols)).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn terminal_write(

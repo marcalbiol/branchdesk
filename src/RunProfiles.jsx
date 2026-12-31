@@ -1,5 +1,4 @@
-import React,{useEffect,useImperativeHandle,useRef,useState} from "react";
-import {createPortal} from "react-dom";
+import React,{useEffect,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import {Play,Square,Plus,Pencil,Trash2,KeyRound} from "lucide-react";
 import {parseRunProfile,profileForm} from "./runProfileModel.js";
@@ -7,7 +6,7 @@ import {readStored,writeStored} from "./workspace";
 import "./run-profiles.css";
 
 const STORAGE="branchdesk.runProfiles.v1";
-export default function RunProfiles({repo,visible,onClose,controller,consoleVisible,onHideConsole,onRunningChange,dockHost}) {
+export default function RunProfiles({repo,visible,onClose}) {
   const [all,setAll]=useState(()=>readStored(STORAGE,{})),[runs,setRuns]=useState([]);
   const [form,setForm]=useState(null),[error,setError]=useState("");
   const [reference,setReference]=useState(""),[secret,setSecret]=useState(""),[secretMessage,setSecretMessage]=useState("");
@@ -57,21 +56,7 @@ export default function RunProfiles({repo,visible,onClose,controller,consoleVisi
       setRuns(list=>[...list,{id,path:repo.path,project:repo.name,name:p.name,command:[executable,...args].join(" "),status:"running",output:""}]);
     }catch(e){setError(String(e));}
   }
-  useImperativeHandle(controller,()=>({
-    async startScript(packagePath,script,manager) {
-      const id=crypto.randomUUID();
-      await invoke("run_package_start",{id,path:repo.path,packagePath,script,manager});
-      setRuns(list=>[...list,{id,path:repo.path,project:repo.name,name:script,
-        packagePath,script,manager,command:manager+" run "+script+" · "+packagePath,status:"running",output:""}]);
-    },
-    stopScript(packagePath,script) {
-      const run=current.current.findLast(r=>r.path===repo.path&&r.status==="running"&&r.packagePath===packagePath&&r.script===script);
-      if(run)stop(run.id);
-    },
-  }));
   const activeRuns=runs.filter(r=>r.path===repo.path);
-  useEffect(()=>{onRunningChange?.(runs.filter(r=>r.path===repo.path&&r.status==="running"&&r.packagePath)
-    .map(({packagePath,script,manager})=>({packagePath,script,manager})));},[runs,repo.path,onRunningChange]);
   const renderOutput=r=><article className="run-output" key={r.id}>
     <header><b>{r.name}</b><span role="status">{r.status}{r.code==null?"":" · exit "+r.code}</span>
       {r.status==="running"?<button className="secondary run-stop" onClick={()=>stop(r.id)}><Square size={14}/> Stop</button>:
@@ -125,9 +110,5 @@ export default function RunProfiles({repo,visible,onClose,controller,consoleVisi
     </>}
     <h3>Run output</h3>
     {activeRuns.map(renderOutput)}
-  </section>
-  {consoleVisible&&!visible&&dockHost&&createPortal(<section className="run-console" aria-label="Run output">
-    <header><b>Run</b><button className="secondary" onClick={onHideConsole}>Hide</button></header>
-    {activeRuns.map(renderOutput)}
-  </section>,dockHost)}</>;
+  </section></>;
 }

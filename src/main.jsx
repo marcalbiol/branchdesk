@@ -251,9 +251,8 @@ function App() {
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const fileDrafts=useFileDrafts();
   const [packageInfo,setPackageInfo]=useState(null),[packageScript,setPackageScript]=useState("");
-  const [consoleVisible,setConsoleVisible]=useState(false),[packageRuns,setPackageRuns]=useState([]);
-  const [runDockHost,setRunDockHost]=useState(null);
-  const runController=useRef(null),packageRequest=useRef(0);
+  const [packageRuns,setPackageRuns]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
+  const terminalController=useRef(null),packageRequest=useRef(0);
   const filesPreviousPage=useRef("changes");
   const [mode,setMode]=useState(settings.diffMode);
   const [log,setLog]=useState(demoLog);
@@ -334,7 +333,7 @@ function App() {
     }
   }
   useEffect(()=>{
-    setPackageInfo(null);setPackageScript("");setConsoleVisible(false);
+    setPackageInfo(null);setPackageScript("");setScriptRequest(null);
     if(home||repo.demo||!isDesktop())return;
     openPackage("package.json",repo.path);
     return()=>{packageRequest.current++;};
@@ -349,17 +348,16 @@ function App() {
       if(!manager){flash("Select an available package manager in the top bar.");return;}
     }
     if(latest.current.repo.path!==path)return;
-    try {
-      await runController.current?.startScript(file,script,manager);
-      if(latest.current.repo.path===path){setPackageScript(script);setConsoleVisible(true);}
-    }catch(e){flash(String(e));}
+    setPackageScript(script);
+    setScriptRequest({id:crypto.randomUUID(),path,packagePath:file,script,manager});
+    setTerminalOpened(true);setTerminalVisible(true);
   }
   function packageIsRunning(file,script,manager) {
-    return packageRuns.some(r=>r.packagePath===file&&r.script===script);
+    return packageRuns.some(r=>r.path===repo.path&&r.packagePath===file&&r.script===script);
   }
   async function runEditorScript(file,script) {
     const info=packageInfo?.worktree===repo.path&&packageInfo.path===file?packageInfo:await openPackage(file);
-    if(info&&packageIsRunning(file,script))runController.current?.stopScript(file,script);
+    if(info&&packageIsRunning(file,script))terminalController.current?.stopScript(file,script,repo.path);
     else if(info)await runPackage(file,script,info.manager);
   }
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
@@ -898,7 +896,7 @@ function App() {
         <PackageRunToolbar info={packageInfo} script={packageScript} manager={packageInfo.manager||""}
           onScript={setPackageScript} onManager={manager=>setPackageInfo(i=>({...i,manager}))}
           onRun={runPackage} running={packageIsRunning(packageInfo.path,packageScript,packageInfo.manager)}
-          onStop={()=>runController.current?.stopScript(packageInfo.path,packageScript)}/>}
+          onStop={()=>terminalController.current?.stopScript(packageInfo.path,packageScript,repo.path)}/>}
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Manage workspaces" aria-label="Manage workspaces" disabled={busy||!!opening}
         onClick={()=>manageWorkspaces()}><LayoutGrid size={18}/></button>
@@ -936,7 +934,7 @@ function App() {
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
       {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
-      <main className="main-area" ref={setRunDockHost}>
+      <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches",runs:"Run configurations"}[page]||"Branches"}</h1></div>
           <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
@@ -990,7 +988,7 @@ function App() {
           </div>
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
-          runningPackageScripts={packageInfo?.worktree===repo.path?packageRuns.filter(r=>r.packagePath===packageInfo.path).map(r=>r.script):[]}
+          runningPackageScripts={packageInfo?.worktree===repo.path?packageRuns.filter(r=>r.path===repo.path&&r.packagePath===packageInfo.path).map(r=>r.script):[]}
           runningPackagePath={packageInfo?.path}
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
@@ -1017,7 +1015,8 @@ function App() {
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
             <p className="branch-empty">No local branches</p>}
         </section>}
-        {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}/></Suspense>}
+        {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}
+          scriptRequest={scriptRequest} controller={terminalController} onRunningChange={setPackageRuns}/></Suspense>}
       </main>
     </div>
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/>
@@ -1029,8 +1028,7 @@ function App() {
         onClick={()=>{setTerminalVisible(true);setTerminalRequest(n=>n+1);}}><Terminal size={14}/> Terminal</button>}
       <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </>}
-    <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")} controller={runController}
-      consoleVisible={!home&&consoleVisible} onHideConsole={()=>setConsoleVisible(false)} onRunningChange={setPackageRuns} dockHost={runDockHost}/>
+    <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}/>
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">
       <h2>Remove project</h2><p>Remove <b>{projectToRemove.name}</b> from Branchdesk? Its files and Git repository will remain on disk.</p>
       <div><button className="secondary" onClick={()=>setProjectToRemove(null)}>Cancel</button>

@@ -689,6 +689,7 @@ fn main() {
             clone_repository,
             terminal::terminal_profiles,
             terminal::terminal_start,
+            terminal::terminal_start_script,
             terminal::terminal_write,
             terminal::terminal_ack,
             terminal::terminal_resize,

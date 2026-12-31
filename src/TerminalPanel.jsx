@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useImperativeHandle,useRef,useState} from "react";
 import {Terminal as XTerminal} from "@xterm/xterm";
 import {FitAddon} from "@xterm/addon-fit";
 import {invoke} from "@tauri-apps/api/core";
@@ -41,7 +41,9 @@ function TerminalView({tab,active,handlers,onStatus}) {
     const observer=new ResizeObserver(()=>{try{if(host.current?.clientWidth&&host.current?.clientHeight)addon.fit();}catch{}});
     observer.observe(host.current);
     started.current=true;
-    invoke("terminal_start",{id:tab.id,path:tab.path,shell:tab.shell,rows:t.rows,cols:t.cols}).then(()=>{
+    const launch=tab.script?"terminal_start_script":"terminal_start";
+    const args=tab.script?{packagePath:tab.packagePath,script:tab.script,manager:tab.manager}:{shell:tab.shell};
+    invoke(launch,{id:tab.id,path:tab.path,...args,rows:t.rows,cols:t.cols}).then(()=>{
       if(!live){invoke("terminal_close",{id:tab.id}).catch(()=>{});return;}
       started.current=true;
       invoke("terminal_resize",{id:tab.id,rows:t.rows,cols:t.cols}).catch(()=>{});
@@ -56,15 +58,28 @@ function TerminalView({tab,active,handlers,onStatus}) {
   return <div className="terminal-view" style={{display:active?"block":"none"}} ref={host}/>;
 }
 
-export default function TerminalPanel({repo,visible,openRequest,onHide}) {
+export default function TerminalPanel({repo,visible,openRequest,onHide,scriptRequest,controller,onRunningChange}) {
   const [profiles,setProfiles]=useState([]),[ready,setReady]=useState(false),[error,setError]=useState("");
   const [tabs,setTabs]=useState([]),[active,setActive]=useState(""),[shell,setShell]=useState("");
   const [closing,setClosing]=useState(""),height=280;
-  const handlers=useRef(new Map()),tabsRef=useRef([]),lastRequest=useRef(0),dragTab=useRef(null);
+  const handlers=useRef(new Map()),tabsRef=useRef([]),lastRequest=useRef(0),lastScript=useRef(""),dragTab=useRef(null);
   tabsRef.current=tabs;
   const projectTabs=tabs.filter(tab=>tab.path===repo.path);
   const activeTab=projectTabs.some(tab=>tab.id===active)?active:projectTabs.at(-1)?.id||"";
   const status=(id,value)=>setTabs(list=>list.map(t=>t.id===id?{...t,status:value}:t));
+  useImperativeHandle(controller,()=>({
+    stopScript(packagePath,script,path) {
+      const tab=tabsRef.current.findLast(t=>t.path===path&&t.packagePath===packagePath&&t.script===script&&t.status==="running");
+      if(tab){status(tab.id,"stopped");invoke("terminal_close",{id:tab.id}).catch(()=>{});}
+    }
+  }));
+  useEffect(()=>{
+    if(!scriptRequest||lastScript.current===scriptRequest.id)return;
+    lastScript.current=scriptRequest.id;
+    setTabs(list=>[...list,{...scriptRequest,name:scriptRequest.script,status:"running"}]);
+    setActive(scriptRequest.id);
+  },[scriptRequest]);
+  useEffect(()=>{onRunningChange?.(tabs.filter(t=>t.script&&t.status==="running"));},[tabs,onRunningChange]);
   useEffect(()=>{
     let live=true,unlisten=[];
     Promise.all([
@@ -99,7 +114,7 @@ export default function TerminalPanel({repo,visible,openRequest,onHide}) {
 
     <header className="terminal-header"><TerminalIcon size={16}/><b>Terminal</b>
       <div className="terminal-tabs">{projectTabs.map(t=><div key={t.id} draggable onDragStart={e=>{dragTab.current=t.id;e.dataTransfer.setData("text/plain",t.id);}} onDragOver={e=>{if(dragTab.current)e.preventDefault();}} onDrop={e=>{e.preventDefault();const ids=moveItem(tabsRef.current.map(t=>t.id),dragTab.current,t.id);setTabs(ids.map(id=>tabsRef.current.find(t=>t.id===id)));dragTab.current=null;}} onDragEnd={()=>{dragTab.current=null;}} className={activeTab===t.id?"terminal-tab active":"terminal-tab"}>
-        <button title={t.path} onClick={()=>setActive(t.id)}>{t.name} · {t.shell}</button>
+        <button title={t.path} onClick={()=>setActive(t.id)}>{t.name} · {t.script?t.manager:t.shell}</button>
         <button aria-label={"Close terminal "+t.name} onClick={()=>t.status==="running"?setClosing(t.id):close(t.id)}><X size={13}/></button>
       </div>)}</div>
       <select aria-label="Terminal shell" value={shell} onChange={e=>{setShell(e.target.value);try{localStorage.setItem("branchdesk.terminalShell",e.target.value);}catch{}}}>{profiles.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>

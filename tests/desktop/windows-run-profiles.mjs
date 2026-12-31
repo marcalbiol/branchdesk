@@ -19,7 +19,8 @@ try {
     mkdirSync(path);
     execFileSync("git",["init","-b","main",path],{env,stdio:"pipe"});
   }
-  writeFileSync(join(paths[0],"package.json"),JSON.stringify({scripts:{fixture:"node -e \"console.log('package-ok')\""}},null,2));
+  writeFileSync(join(paths[0],"package.json"),JSON.stringify({scripts:{fixture:"node -e \"console.log('package'+'-ok')\"",
+    interactive:"node -e \"console.log('input-'+'ready');process.stdin.once('data',d=>{console.log('received:'+d.toString().trim());process.exit(0)})\""}},null,2));
   const server=createServer();
   await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
   const port=server.address().port;await new Promise(ok=>server.close(ok));
@@ -42,16 +43,28 @@ try {
   const invoke=(cmd,args)=>page.evaluate(({cmd,args})=>window.__TAURI_INTERNALS__.invoke(cmd,args),{cmd,args});
   await expect(page.getByLabel("Package script",{exact:true})).toHaveValue("fixture");
   await page.getByRole("button",{name:"Run fixture"}).click();
-  await expect(page.getByLabel("Run output")).toContainText("package-ok");
+  await expect(page.getByLabel("Integrated terminal")).toBeVisible();
+  await expect(page.locator(".xterm-rows").last()).toContainText("package-ok",{timeout:20000});
   await expect(page.getByRole("button",{name:"Run fixture"})).toBeVisible();
-  await page.getByRole("button",{name:"Hide",exact:true}).click();
+  await page.getByTitle("Hide terminal").click();
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await page.getByRole("treeitem",{name:"package.json"}).click();
-  await expect(page.locator(".run-script-glyph")).toHaveCount(1,{timeout:20000});
-  await page.locator(".run-script-glyph").click();
-  await expect(page.locator(".run-output pre").last()).toContainText("package-ok");
+  await expect(page.locator(".run-script-glyph")).toHaveCount(2,{timeout:20000});
+  await page.locator(".run-script-glyph").first().click();
+  await expect(page.locator(".xterm-rows").last()).toContainText("package-ok",{timeout:20000});
   await expect(page.getByRole("button",{name:"Run fixture"})).toBeVisible();
-  await page.getByRole("button",{name:"Hide",exact:true}).click();
+  await page.getByLabel("Package script",{exact:true}).selectOption("interactive");
+  await page.getByRole("button",{name:"Run interactive"}).click();
+  await expect(page.locator(".xterm-rows").last()).toContainText("input-ready",{timeout:20000});
+  if(process.env.BRANCHDESK_SCRIPT_SCREENSHOT)await page.screenshot({path:process.env.BRANCHDESK_SCRIPT_SCREENSHOT});
+  await page.locator(".xterm-helper-textarea").last().focus();
+  await page.keyboard.type("hello");await page.keyboard.press("Enter");
+  await expect(page.locator(".xterm-rows").last()).toContainText("received:hello",{timeout:20000});
+  await page.getByRole("button",{name:"Run interactive"}).click();
+  await expect(page.locator(".xterm-rows").last()).toContainText("input-ready",{timeout:20000});
+  await page.getByRole("button",{name:"Stop interactive"}).click();
+  await expect(page.getByRole("button",{name:"Run interactive"})).toBeVisible();
+  await page.getByTitle("Hide terminal").click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Run configurations"}).click();
   await page.getByRole("button",{name:"New configuration"}).click();
   await page.getByLabel("Name",{exact:true}).fill("Fixture");

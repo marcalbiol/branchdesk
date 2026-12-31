@@ -257,6 +257,36 @@ fn package_info(root: &Path, path: &str) -> Result<PackageInfo, String> {
     let manager = detected.filter(|m| available.iter().any(|a| a == m)).map(str::to_string);
     Ok(PackageInfo { path: path.into(), scripts, manager, available })
 }
+pub(crate) fn package_command(path: &str, package_path: &str, script: &str, manager: &str) -> Result<(PathBuf, PathBuf), String> {
+    let root = super::root(path)?;
+    if fs::canonicalize(&root).map_err(|e| e.to_string())? != fs::canonicalize(path).map_err(|e| e.to_string())? {
+        return Err("Expected the active worktree root".into());
+    }
+    let info = package_info(&root, package_path)?;
+    if !MANAGERS.contains(&manager) || !info.available.iter().any(|m| m == manager) || !info.scripts.iter().any(|s| s == script) {
+        return Err("Script or package manager is unavailable".into());
+    }
+    #[cfg(windows)]
+    if !script.chars().all(|c| c.is_alphanumeric() || " :._-/@+".contains(c)) {
+        return Err("Script name contains characters unsupported by the Windows terminal launcher".into());
+    }
+    let cwd = Path::new(package_path).parent().unwrap_or(Path::new("."));
+    let cwd = working_dir(&root, &cwd.to_string_lossy())?;
+    // PowerShell and cmd launchers do not treat Windows verbatim drive paths as a local cwd.
+    #[cfg(windows)]
+    let cwd = {
+        let text = cwd.to_string_lossy();
+        match text.strip_prefix(r"\\?\") {
+            Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+            _ => cwd.clone(),
+        }
+    };
+    #[cfg(windows)]
+    let executable = executable_path(manager);
+    #[cfg(not(windows))]
+    let executable = PathBuf::from(manager);
+    Ok((cwd, executable))
+}
 #[tauri::command]
 pub async fn run_package_info(path: String, package_path: String) -> Result<PackageInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
