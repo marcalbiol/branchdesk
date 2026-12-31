@@ -11,6 +11,7 @@ import "./terminal.css";
 
 function TerminalView({tab,active,handlers,onStatus}) {
   const host=useRef(null),term=useRef(null),fit=useRef(null),started=useRef(false),queue=useRef(Promise.resolve());
+  const statusRef=useRef(tab.status);statusRef.current=tab.status;
   useEffect(()=>{
     let live=true;
     let pendingAck=0,ackTimer;
@@ -44,7 +45,7 @@ function TerminalView({tab,active,handlers,onStatus}) {
     const launch=tab.script?"terminal_start_script":"terminal_start";
     const args=tab.script?{packagePath:tab.packagePath,script:tab.script,manager:tab.manager}:{shell:tab.shell};
     invoke(launch,{id:tab.id,path:tab.path,...args,rows:t.rows,cols:t.cols}).then(()=>{
-      if(!live){invoke("terminal_close",{id:tab.id}).catch(()=>{});return;}
+      if(!live||statusRef.current==="stopped"){invoke("terminal_close",{id:tab.id}).catch(()=>{});return;}
       started.current=true;
       invoke("terminal_resize",{id:tab.id,rows:t.rows,cols:t.cols}).catch(()=>{});
     }).catch(e=>{started.current=false;if(live){t.writeln("Unable to start terminal: "+String(e));onStatus(tab.id,"failed");}});
