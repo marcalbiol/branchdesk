@@ -1,15 +1,25 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, 'integration/**', 'MAR-*']
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  check:
+  node:
+    name: node
     runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.suite.outputs.count }}
+      seconds: ${{ steps.suite.outputs.seconds }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
@@ -17,18 +27,128 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install Linux dependencies
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm build
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - id: suite
+        run: node scripts/ci-suite.mjs node
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
-          path: test-results/
+          name: node-failure
+          path: .branchdesk/ci/
+          include-hidden-files: true
           retention-days: 7
+          if-no-files-found: ignore
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    outputs:
+      seconds: ${{ steps.suite.outputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: suite
+        run: node scripts/ci-suite.mjs build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-failure
+          path: .branchdesk/ci/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+  rust:
+    name: rust
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.suite.outputs.count }}
+      seconds: ${{ steps.suite.outputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - id: suite
+        run: node scripts/ci-suite.mjs rust
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rust-failure
+          path: .branchdesk/ci/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.suite.outputs.count }}
+      seconds: ${{ steps.suite.outputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - id: suite
+        run: node scripts/ci-suite.mjs e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-failure
+          path: |
+            .branchdesk/ci/
+            test-results/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+  gate:
+    name: ci-gate
+    if: always()
+    needs: [node, build, rust, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize and enforce all suites
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          VALIDATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {appendFileSync} from 'node:fs';
+          const results = JSON.parse(process.env.RESULTS);
+          const url = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+          const rows = ['| Suite | Result | Tests | Seconds |', '| --- | --- | ---: | ---: |'];
+          for (const name of ['node', 'rust', 'e2e', 'build']) {
+            const job = results[name];
+            rows.push(`| ${name} | ${job.result} | ${job.outputs?.count || '—'} | ${job.outputs?.seconds || '—'} |`);
+          }
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Branchdesk CI\n\nSHA: \`${process.env.VALIDATED_SHA}\` · [Run](${url})\n\n${rows.join('\n')}\n`);
+          if (Object.values(results).some(job => job.result !== 'success')) process.exitCode = 1;
+          NODE

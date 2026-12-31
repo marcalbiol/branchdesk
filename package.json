@@ -12,6 +12,8 @@
     "test:e2e": "playwright test",
     "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "validate:app": "node scripts/validation-gate.mjs run",
+    "validate:focus": "node scripts/validation-gate.mjs focus",
+    "validate:ci": "node scripts/validation-gate.mjs ci",
     "validate:review": "node scripts/validation-gate.mjs review",
     "test:all": "pnpm test && pnpm test:native && pnpm test:e2e"
   },

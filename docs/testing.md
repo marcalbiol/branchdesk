@@ -205,39 +205,70 @@ branches and a common relative filename. Record the version of Git.
 4. Refresh while staging, then compare the visible index to `git diff --cached`.
    Repeat with a slow repository. The automated renderer test controls IPC
    order explicitly. The desktop timing still needs verification.
+
 ### Preview size limits
 
 Run `pnpm test:native` and `pnpm exec playwright test preview-limits.spec.js` to verify that large and binary files show a clear preview message. Native tests also check the index, revisions and partial staging, and confirm whole-file staging remains available.
+
 ## Codex application validation
 
-The project includes the `ui-validator` custom agent, the `validate-app` skill
-and a Codex `Stop` hook. Open the project as trusted in Codex and review the hook
-with `/hooks` in the CLI where available. New or changed hooks require trust
-before Codex runs them.
+Run checks according to the changed behavior. The full CI workflow runs Node,
+Rust, renderer E2E and the production build on pull requests and pushes to
+integration branches or main. The `ci-gate` job requires all four suites.
+Configure it as a required check in branch protection where available.
+The workflow checks out the PR head SHA explicitly. Integration must use the
+same SHA or obtain a new successful run for the resulting merge commit.
 
-Run the affected specs first with `pnpm exec playwright test <spec-path> ...`.
-Resolve failures and inspect the changed flows, then assign one owner to run
-`pnpm validate:app` from the repository root for the final revision. It runs
-the full Playwright suite and saves example workspace screenshots under
-`.branchdesk/validation/screenshots`. Inspect the affected flows and screenshots,
-then run `pnpm validate:review -- "describe what you inspected"`. The local
-report is tied to the current application files and screenshot contents.
-Changes invalidate the report. The hook compares application files at the start
-and end of each turn, so pre-existing edits alone do not trigger validation.
-It requests validation once for new changes without current evidence and reports
-an unresolved blocker if continuation cannot complete it.
+### Focused checks
 
-Set `BRANCHDESK_TEST_WORKERS` to a positive integer to override the default of
-two workers for `pnpm validate:app`. When comparing counts, run the full
-suite sequentially on the same revision and browser and check that all tests
-passed in both runs. The validation report records the worker count.
+```sh
+pnpm validate:focus -- node tests/ci-validation.test.js
+pnpm validate:focus -- playwright workspace.spec.js
+pnpm validate:focus -- native
+pnpm validate:focus -- build
+```
 
-Use the browser channel configured in Playwright. On Windows, an installed Edge
-can be selected with `PLAYWRIGHT_CHANNEL=msedge`. Set
-`BRANCHDESK_TEST_PORT` if the default port is busy. Native WebView and IPC
-changes still require the appropriate Tauri checks. Run tests that mutate Git
-in disposable repositories with local bare remotes when needed. Screenshots of
-the example workspace alone cannot verify every changed flow.
+Select only relevant commands during development. Node accepts test files,
+Playwright accepts spec paths and options, and native accepts a Cargo test
+filter. The wrapper reports a compact result on success and prints useful
+failure output. Use disposable repositories for Git mutations. Git adapter
+changes require real native tests. IPC, process and WebView changes also need
+the applicable desktop checks on the affected platform.
+
+For visual changes, inspect the actual affected views in relevant themes and
+window sizes. `pnpm validate:app` captures the example workspace screenshots
+under `.branchdesk/validation/screenshots`. Inspect them and the changed
+flow, then record the actual review with
+`pnpm validate:review -- "describe what you inspected"`. The review is tied
+to the visual files and screenshot contents. Example screenshots alone cannot
+establish correctness of an unvisited flow. The trusted Codex Stop hook checks
+current evidence and reports unresolved blockers. Trust changed hooks in
+`/hooks` where supported.
+
+### Integration evidence
+
+Commit the task, wait for the full CI run and inspect its summary first. On a
+clean tree, run `pnpm validate:ci -- <run-id>`. This verifies the repository,
+workflow, completed run, exact SHA and success of each required job through
+the GitHub API. For private or rate-limited repositories authenticate `gh`.
+The local evidence is invalidated by a different SHA or dirty tree. Focused
+checks do not replace the integration gate. Prefer fast-forward integration;
+a new merge commit needs its own successful CI run. Check the remote before
+pushing and respect branch protections. Close the issue after the verified
+main push succeeds.
+
+The CI summary contains suite results, executed test counts when available,
+duration, SHA and run link. Build has no test count. Open failure artifacts
+only when a check fails. Logs are redacted for common credential formats and
+artifacts expire after seven days. Use synthetic fixtures only. Playwright
+runs in Chromium with example data or mocked IPC and does not establish native
+desktop correctness. CI minutes and Codex tokens are separate measures.
+
+The manual Native platform validation workflow runs real Rust tests and
+desktop builds on Windows, macOS and Linux. Select the installer option for
+release-risk validation. It creates no releases. Run relevant desktop smoke
+checks on the affected platform when IPC, processes or WebView behavior changes.
+The existing release workflow remains separate.
 
 ### Project removal and changes layout
 

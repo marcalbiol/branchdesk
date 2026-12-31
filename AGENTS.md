@@ -17,7 +17,7 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - Install Node.js 24, pnpm 11.25, stable Rust, Git and Tauri platform prerequisites.
 - Run `pnpm install --frozen-lockfile` and `pnpm desktop` for the desktop app.
 - Use `pnpm dev` for the example-only browser preview.
-- Run `pnpm test`, `pnpm test:native`, `pnpm test:e2e` and `pnpm build` for validation. Install Playwright Chromium with `pnpm exec playwright install chromium` first.
+- Run focused checks for the affected behavior with `pnpm validate:focus`. CI runs the complete Node, Rust, E2E and build suites. Install Playwright Chromium with `pnpm exec playwright install chromium` for local browser checks.
 
 ## Safety and conventions
 
@@ -26,8 +26,8 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 - Keep credentials out of logs, fixtures and persisted workspace data.
 - Keep remote operations explicit and surface Git errors.
 - Add regression tests for changed behavior. Browser tests use example data or mocked IPC. Native tests exercise real Git.
-- After every application change, review the affected flow in the app and run the relevant Playwright or end-to-end tests before marking it complete. For visual changes, inspect the rendered result in the affected theme and window size. Use Tauri desktop validation when the behavior depends on the native WebView or IPC. Record the results and any environment blockers or unverified behavior.
-- Follow the `validate-app` skill for application changes. When subagents are available, delegate the independent review to `ui-validator` and wait for its results before completion. Run `pnpm validate:app`, inspect the affected views, then record the actual review with `pnpm validate:review`. If validation is blocked, report the limitation.
+- Validate according to risk. Run affected regression tests per task. For visual changes inspect the actual affected views in relevant themes and sizes. Git adapter changes require real native tests using disposable repositories. IPC, process and WebView changes require relevant native desktop checks on affected platforms. Record limitations.
+- Follow the `validate-app` skill for application changes. Capture and review visual evidence with `pnpm validate:app` and `pnpm validate:review` when visual changes warrant it. Coordinate one owner for final validation. Never record a review that did not happen.
 - For each feature in `docs/roadmap.md`, implement a small increment and add automated tests. Run the relevant tests and the build. Investigate failures, fix the cause and rerun until they pass before committing. Report any environment blocker and leave unverified work explicitly marked.
 - Keep commits focused. Push verified task merges to `origin/main` as described below. Test history-rewriting operations against disposable repositories, including interrupted operations and recovery.
 - Keep lockfiles synchronized. Do not commit generated build outputs, local logs or credentials.
@@ -47,6 +47,6 @@ Branchdesk is a Tauri 2 desktop Git client. The UI lives in `src/` and the Rust 
 
 - Treat each Linear task as a separate unit of work. Create a dedicated Git branch for it, using the issue identifier in the branch name. Keep unrelated changes and other people's work intact.
 - Implement and commit only that task's changes on its branch. Run the relevant tests and build, follow `validate-app` for application changes, and record the actual validation results in Linear.
-- Every time a task is completed and its tests pass, merge its branch into local `main`, verify the merged result, then push `main` to `origin`. Close the Linear issue as Done after the push succeeds. Repeat for every task, including follow-up fixes. This authorizes pushing verified task merges to `origin/main`.
+- Before integration require a successful complete CI run and build for the exact commit to integrate. Import it with `pnpm validate:ci -- <run-id>` on a clean committed tree. Prefer a fast-forward to that commit when possible. If merging produces a new commit, validate that exact merge SHA before pushing. Check the remote state and protections. Push verified `main` to `origin` without force, then confirm the main CI and close the Linear issue as Done. This authorizes pushing verified task merges to `origin/main`. Do not bypass protections.
 - Leave blocked or unverified tasks open with the reason recorded. Do not merge unrelated or unverified changes. If the integration working tree has existing changes, preserve them and use a separate worktree or resolve the integration safely.
 - Check the remote state before pushing. If the push is rejected or `main` contains unrelated unpublished changes, preserve the work and report the blocker. Never force-push without explicit authorization.
