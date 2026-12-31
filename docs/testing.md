@@ -331,6 +331,11 @@ process. Renderer tests cover stale responses, pending opens and manual and
 automatic fetches. Fetches finish in their original repository when switching
 projects, since they can update Git references.
 
+Run `node tests/desktop/windows-switch-latency.mjs` separately from the other
+suites to measure warm switching in a Windows release. The test verifies
+the branch and fresh diff for each observed switch. See the [desktop baseline](desktop-baseline.md#mar-79--resumen-caliente-y-diff-actualizado)
+for the measurements and fixture details.
+
 ### Selective Git refresh
 
 Run `node tests/desktop/windows-watch.mjs` against a Windows release. The

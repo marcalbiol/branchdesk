@@ -65,3 +65,49 @@ frente a 2125 / 2184 ms en la línea base. Status pequeño con IPC midió
 los siete procesos sumaron 487 MB de working set, 233 MB privados y
 un 0,34 % de un núcleo. Una sola ejecución por versión no permite atribuir
 las diferencias a la cancelación.
+
+## MAR-79 · Resumen caliente y diff actualizado
+
+El ensayo alterna dos worktrees vinculados y desechables en un release de
+Windows con perfil WebView2 aislado. Después de calentar ambos checkouts,
+mide desde el clic hasta el primer resumen que corresponde al destino,
+hasta el resumen confirmado por Git y hasta el diff que muestra la edición
+nueva del checkout de destino. El resumen de caché lleva
+`Last seen` en la interfaz. Cada muestra exige un texto de diff distinto al
+de la última visita a ese worktree.
+
+El objetivo de p95 por debajo de 150 ms se aplica al primer resumen correcto
+tras el calentamiento. Las tres medidas se registran por separado. MAR-15
+y MAR-17 medían el tiempo total de cambio con otro protocolo.
+
+Compila con `pnpm exec tauri build --no-bundle` y ejecuta
+`node tests/desktop/windows-switch-latency.mjs`. Define
+`BRANCHDESK_RELEASE_EXE` si usas un binario en otra ruta y
+`BRANCHDESK_RELEASE_REVISION` con el commit que se compiló. El ensayo hace
+cuatro cambios de calentamiento y mide 40 alternancias. Toma ambos extremos
+de cada intervalo en WebView2, durante el clic y en el primer cuadro con
+los elementos esperados. Guarda las muestras, el origen de cada resumen,
+las versiones y el SHA-256 del binario en
+`.branchdesk/validation/MAR-79/results.json`.
+
+### Resultado en Windows
+
+Release `8185104`, dos worktrees vinculados, 40 muestras tras cuatro
+alternancias de calentamiento. Los 40 primeros resúmenes procedían de la
+caché y mostraban `Last seen`. El tiempo se mide desde el clic dentro de
+WebView2 hasta el primer cuadro DOM observado.
+
+| Métrica | p50 | p95 |
+| --- | ---: | ---: |
+| Primer resumen correcto, último dato observado | 14,4 ms | 14,7 ms |
+| Resumen confirmado por Git | 231,5 ms | 232,9 ms |
+| Diff con edición nueva | 431,2 ms | 433,0 ms |
+
+El resumen de caché cumple el objetivo de 150 ms. La confirmación Git
+supera ese umbral. El ensayo usa un archivo modificado por checkout y mide
+cuadros DOM, sin medir la presentación física de la pantalla.
+
+Equipo AMD Ryzen 7 7800X3D, 16 procesadores lógicos, 33.409.626.112 bytes
+de RAM, Windows 10.0.26300, WebView2 159.0.4402.78, Git 2.56.1 y Node 24.22.3.
+SHA-256 del ejecutable
+`6da33daa24522157442ffc83448d6743248d3b9721bd94d52f534a1ad127a2b8`.
