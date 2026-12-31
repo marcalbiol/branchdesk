@@ -31,8 +31,10 @@ test.beforeEach(async({page})=>{
       if(action==="revision_files")return {files:[],target:value,base:""};
       if(action==="log")return [{hash:"1234567",subject:label+" history",author:"test",date:"today"}];
       if(action==="content")return {original:"old",modified:label+" content "+value};
+      const changes=[{path:"same.txt",index:staged?"M":" ",work:staged&&!window.mixed?" ":"M",conflict:false}];
+      if(action==="worktree_status")return {changes};
       return {path,name:label,branch:window.branches[name]||"main",branches:["main"],remotes:[],remoteDetails:[],
-        changes:[{path:"same.txt",index:staged?"M":" ",work:staged&&!window.mixed?" ":"M",conflict:false}]};
+        changes:["open_light","status_metadata"].includes(action)?[]:changes};
     }};
   });
   await page.goto("/");

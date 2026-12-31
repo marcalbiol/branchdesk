@@ -52,7 +52,7 @@ test("diff becomes available before synchronization metadata",async({page})=>{
       if(cmd!=="git_request")throw Error(cmd);
       if(args.action==="status_metadata")await new Promise(resolve=>{window.finishMetadata=resolve;});
       if(args.action==="content")return {original:"old",modified:"ready diff"};
-      const state={path:args.path,name:"nt-fe",branch:"main",branches:["main"],remotes:[],remoteDetails:[]};
+      const state={path:args.path,name:"nt-fe",branch:"main",branches:["main"],remotes:[],remoteDetails:[],changes:[]};
       if(args.action==="worktree_status")return {changes:[{path:"file.ts",index:" ",work:"M",conflict:false}]};
       return state;
     }};

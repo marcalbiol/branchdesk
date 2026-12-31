@@ -380,8 +380,17 @@ function App() {
   }
   async function refresh(r=repo,kind="full",forceHistory=false) {
     if(r.demo||!isCurrent()) return;
-    if(refreshTask.current?.session===session)return refreshTask.current.promise;
-    const task={session};
+    if(refreshTask.current?.session===session){
+      const running=refreshTask.current;
+      if(forceHistory&&running.initial){
+        await running.promise;
+        if(!isCurrent())return;
+        if(refreshTask.current===running)refreshTask.current=null;
+        return refresh(latest.current.repo,"full",true);
+      }
+      return running.promise;
+    }
+    const task={session,initial:!!r.loadingStatus&&kind==="full"};
     const valid=()=>isCurrent()&&refreshTask.current===task;
     refreshTask.current=task;
     task.promise=(async()=>{
@@ -421,7 +430,8 @@ function App() {
         const desired=selectedRestore.current;selectedRestore.current="";
         setSelected(visible.find(c=>c.path===desired)?.path||visible[0]?.path||"");
       } else if(!visible.some(c=>c.path===current.selected))setSelected(visible[0]?.path||"");
-      else if(unchanged&&current.page==="changes"&&!visible.find(c=>c.path===current.selected)?.conflict) {
+      else if(!task.initial&&current.page==="changes"&&!visible.find(c=>c.path===current.selected)?.conflict&&
+        ["index","work","conflict"].every(key=>previous.changes.find(c=>c.path===current.selected)?.[key]===visible.find(c=>c.path===current.selected)?.[key])) {
         // File contents can change while the Git status remains the same.
         const {selected:file,scope:tab}=current;
         const sequence=++contentSequence.current;
@@ -882,8 +892,8 @@ function App() {
         {page==="changes"?<>
           <div className="changes-workspace" data-files-side={layout.filesSide} style={{"--files-width":layout.filesWidth+"px"}}>
             <PanelWindow id="changes-files" title="Changed files" className="files-panel">
-              <div className="panel-title"><span>Changes</span><span className="count">{repo.changes.length}</span></div>
-              <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{stagedCount}</b></button></div>
+              <div className="panel-title"><span>Changes</span><span className="count">{repo.loadingStatus?"…":repo.changes.length}</span></div>
+              <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{repo.loadingStatus?"…":changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{repo.loadingStatus?"…":stagedCount}</b></button></div>
               <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">{repo.loadingStatus?"Loading local changes…":`No ${scope} changes`}</div>}
                 {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
