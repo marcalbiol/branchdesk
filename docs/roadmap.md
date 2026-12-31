@@ -13,6 +13,7 @@ Prioritize the following increments using the existing Linear issues before crea
 5. Treat execution profiles and service management as optional follow-ups (MAR-12, MAR-24, MAR-26). Never run project scripts automatically when opening a project.
 
 MAR-22 adds explicit workspace synchronization with bounded concurrency, per-repository results and guarded fast-forward pulls.
+MAR-81 adds a push review with commit and file previews, editable targets and an explicitly confirmed force-with-lease option.
 
 The milestones below retain the earlier delivery history and acceptance criteria. The direction above governs their priority.
 

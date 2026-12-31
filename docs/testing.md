@@ -361,3 +361,13 @@ The Node tests cover bounded concurrency and independent results. Native tests
 use disposable repositories and local bare remotes to verify guarded pulls.
 The workspace Playwright flow covers selection, pull confirmation, retry and
 footer visibility at 800×650. Review the dialog in both themes.
+
+### Push review (MAR-81)
+
+Native tests use local bare remotes to check normal and force pushes, stale
+references and protected branches. Playwright covers commit and file review,
+target changes, force confirmation and failed pushes. Review the dialog in
+both themes and at narrow window sizes.
+On Windows, build with `pnpm exec tauri build --debug --no-bundle`, then run
+`node tests/desktop/push-review.mjs` against the built executable. The test
+uses a disposable local bare remote and verifies normal and force pushes in WebView2.

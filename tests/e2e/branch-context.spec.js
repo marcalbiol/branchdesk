@@ -36,6 +36,9 @@ test("branch dialogs target the selected branch and retain errors",async({page})
       if(action==="branch_info")return {current:arg==="main",checkedOut:arg==="main",
         upstream:"",remote:"",remotes:["origin"],remoteBranches:["refs/remotes/origin/main"]};
       if(action==="branch_rename")throw Error("Name already exists");
+      if(action==="push_review_preview")return {branch:arg,head:"a".repeat(40),remotes:["origin"],remote:"origin",destination:arg,remoteHead:null,token:"test",commits:[],forceAllowed:false};
+      if(action==="push_review_files")return {files:[]};
+      if(action==="push_review_execute")return true;
       if(action==="branch_create"||action==="branch_push")return true;
       return state;
     }};
@@ -64,10 +67,10 @@ test("branch dialogs target the selected branch and retain errors",async({page})
     .toMatchObject({arg:"child",value:"topic"});
   await topic.click({button:"right"});
   await menu.getByRole("menuitem",{name:/Publish/}).click();
-  dialog=page.getByRole("dialog",{name:"Push branch"});
-  await dialog.getByRole("button",{name:"Confirm"}).click();
+  dialog=page.getByRole("dialog",{name:"Push commits"});
+  await dialog.getByRole("button",{name:"Push",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  const push=await page.evaluate(()=>window.branchCalls.find(c=>c.action==="branch_push"));
+  const push=await page.evaluate(()=>window.branchCalls.find(c=>c.action==="push_review_execute"));
   expect(push.arg).toBe("topic");
-  expect(JSON.parse(push.value)).toEqual({remote:"origin",destination:"topic",setUpstream:true});
+  expect(JSON.parse(push.value)).toMatchObject({remote:"origin",destination:"topic",force:false,setUpstream:true});
 });

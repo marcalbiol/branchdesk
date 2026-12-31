@@ -11,6 +11,7 @@ mod workspace_sync;
 mod commit_context;
 mod git_console;
 mod operation_gate;
+mod push_review;
 mod partial;
 mod project_files;
 mod read_cancel;
@@ -232,6 +233,9 @@ fn execute(
         (root(path)?, None)
     };
     match action {
+        "push_review_preview" => push_review::preview(&repo, a, v),
+        "push_review_files" => push_review::files(&repo, a, v),
+        "push_review_execute" => push_review::execute(&repo, a, v),
         "worktree_status" => Ok(json!({ "changes": changes(&repo)? })),
         "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
         "project_file_search" => project_files::search(&repo, a, v == "show-hidden"),
@@ -607,7 +611,7 @@ async fn git_request(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         let record = !background.unwrap_or(false) && matches!(action.as_str(), "stage" | "unstage" | "stage_all" | "unstage_all" |
-            "commit" | "fetch" | "pull" | "workspace_pull" | "push" | "switch" | "branch" | "merge" | "cherry_pick" |
+            "commit" | "fetch" | "pull" | "workspace_pull" | "push" | "push_review_execute" | "switch" | "branch" | "merge" | "cherry_pick" |
             "revert" | "amend" | "undo" | "continue" | "abort" | "stash_create" | "stash_apply" |
             "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" |
             "rebase_start" | "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" |

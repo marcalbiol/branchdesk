@@ -25,6 +25,7 @@ import {HistoryConsoleTabs, OperationConsoleTabs} from "./GitConsole";
 import PullRequests from "./PullRequests";
 import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
+import PushReviewDialog from "./PushReviewDialog";
 import CreateBranchDialog from "./CreateBranchDialog";
 import BranchHistory from "./BranchHistory";
 import CommitHistoryLayout from "./CommitHistoryLayout";
@@ -713,6 +714,7 @@ function App() {
     else if(id==="manage_remotes"){setToolsTab("remotes");setPage("tools");}
     else if(id==="closeFiles"){setPage(filesPreviousPage.current||"changes");}
     else if(id==="files"){filesPreviousPage.current=page==="files"?"changes":page;setPage("files");}
+    else if(id==="push")setBranchDialog({id:"push",branch:""});
     else if(id==="terminal"){setTerminalOpened(true);setTerminalVisible(true);setTerminalRequest(n=>n+1);}
     else if(id==="create_stash"){setStashCreateRequest(n=>n+1);setPage("stashes");}
     else if(id==="new_branch"){
@@ -745,7 +747,7 @@ function App() {
     ["View local changes",()=>{setPage("changes");setPalette(false)}],["View history",()=>{setPage("history");setPalette(false)}],
     ["Stage all changes",()=>{if(!busy&&changedCount&&!conflictCount)operation("stage_all");}],["Unstage all",()=>{if(!busy&&stagedCount&&!conflictCount)operation("unstage_all");}],
     ["Settings",()=>setDialog("settings")],["Connect repository",()=>setDialog("connect")],
-    ["Fetch all remotes",()=>operation("fetch")],["Push",()=>operation("push")],["Pull",()=>operation("pull")]
+    ["Fetch all remotes",()=>operation("fetch")],["Push",()=>workspaceAction("push")],["Pull",()=>operation("pull")]
   ];
   const activeGroup=workspace.groups.find(g=>g.id===workspace.activeGroup);
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
@@ -899,7 +901,10 @@ function App() {
     {pendingMerge&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true"><h2>Merge branch</h2><p>Merge <b>{pendingMerge}</b> into <b>{repo.branch}</b>? Git may create a merge commit or report conflicts.</p><div><button className="secondary" onClick={()=>setPendingMerge("")}>Cancel</button><button className="primary" onClick={()=>{const b=pendingMerge;setPendingMerge("");if(repo.demo){flash("Merge is available in a local repository.");return;}operation("merge",b).then(()=>setPage("changes"));}}><GitMerge size={15}/> Merge</button></div></section></div>}
     {branchMenu&&<BranchContextMenu key={repo.path+":"+branchMenu.kind+":"+branchMenu.branch} menu={branchMenu} repo={repo} busy={busy}
       theme={settings.theme} onClose={closeBranchMenu} onAction={branchAction}/>}
-    {branchDialog&&<BranchActionDialog key={branchDialog.id+":"+branchDialog.branch} action={branchDialog.id}
+    {branchDialog?.id==="push"?<PushReviewDialog key={repo.path+":"+branchDialog.branch} repo={repo}
+      branch={branchDialog.branch} renderDiff={renderHistoryDiff} onClose={()=>setBranchDialog(null)}
+      onDone={async result=>{if(!repo.demo){try{await refreshAfterWrite();}catch(e){flash("Push completed. Refresh failed: "+String(e));return;}}flash(result?.warning||"Push completed");}}/>:
+    branchDialog&&<BranchActionDialog key={branchDialog.id+":"+branchDialog.branch} action={branchDialog.id}
       branch={branchDialog.branch} info={branchDialog.info} repo={repo} onClose={()=>setBranchDialog(null)}
       onRefresh={()=>refreshAfterWrite()} onDone={async()=>{
         try{await refreshAfterWrite();flash("Branch operation completed");}
