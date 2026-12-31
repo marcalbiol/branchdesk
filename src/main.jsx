@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useState,useRef,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
-import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
+import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
 import {request,isDesktop,cancelReads} from "./api";
@@ -9,8 +9,10 @@ import useRepoWatch from "./useRepoWatch";
 import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
-import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,loadSummaryCache,saveSummaryCache,workspaceName} from "./workspace";
+import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,loadSummaryCache,saveSummaryCache,workspaceName,
+  orderedWorkspaces,workspaceProject,selectWorkspace,saveCustomWorkspace,removeCustomWorkspace,updateProjectStatus} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
+import ManageWorkspaces,{WorkspaceIcon} from "./ManageWorkspaces";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
 import StashManager from "./StashManager";
@@ -183,6 +185,7 @@ function App() {
   useEffect(()=>{writeStored("branchdesk.layout",layout);},[layout]);
   const [workspace,setWorkspace]=useState(()=>readStored("branchdesk.workspace",EMPTY_WORKSPACE));
   const [dialog,setDialog]=useState("");
+  const [workspaceToManage,setWorkspaceToManage]=useState("");
   const [projectToRemove,setProjectToRemove]=useState(null);
   // A failed open keeps the current session usable. Each successful open
   // gets a fresh identity, even when returning to the same worktree.
@@ -292,6 +295,7 @@ function App() {
   },[home,dialog,merge,partial,page]);
   useEffect(()=>{
     const key=e=>{
+      if(dialog==="workspaces")return;
       if((e.ctrlKey||e.metaKey)&&e.key.charCodeAt(0)===96&&!repo.demo){
         e.preventDefault();setTerminalOpened(true);
         if(terminalVisible)setTerminalVisible(false);
@@ -299,7 +303,7 @@ function App() {
       }
     };
     window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
-  },[repo.demo,terminalVisible]);
+  },[repo.demo,terminalVisible,dialog]);
   useEffect(()=>{writeStored("branchdesk.settings",settings);},[settings]);
   useEffect(()=>{
     const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
@@ -354,6 +358,8 @@ function App() {
       if(!valid())return;
       const state=kind==="worktree"?{...latest.current.repo,...response}:response;
       recordSummary(state);
+      const checkedAt=Date.now();
+      setWorkspace(current=>updateProjectStatus(current,state,checkedAt,kind==="worktree"));
       const previous=latest.current.repo;
       const next={...state,demo:false};
       const unchanged=JSON.stringify(previous)===JSON.stringify(next);
@@ -413,8 +419,7 @@ function App() {
       cancelReads();
       const from=latest.current;
       const saved=from.repo.demo?from.workspace:saveContext(from.workspace,from.repo.path,from.context());
-      const registered=registerProject(saved,state);
-      if(groupId&&registered.groups.some(g=>g.id===groupId&&g.projects.some(p=>p.path===state.path)))registered.activeGroup=groupId;
+      const registered=registerProject(saved,state,groupId);
       const ctx=registered.groups.flatMap(g=>g.projects).find(p=>p.path===state.path)?.context||{};
       activeSession.current=sequence;
       openTask.current=null;
@@ -450,6 +455,20 @@ function App() {
     forgetSummary(project.path);
     setProjectToRemove(null);
     flash("Project disconnected. Local files were kept.");
+  }
+  function manageWorkspaces(groupId="") {
+    setWorkspaceToManage(groupId);
+    setDialog("workspaces");
+  }
+  function openWorkspace(group,project=workspaceProject(workspace,group.id)) {
+    if(busy)return;
+    if(!project){manageWorkspaces(group.id);return;}
+    if(dialog==="workspaces")setDialog("");
+    if(!opening&&!home&&!repo.demo&&repo.path===project.path){
+      setWorkspace(current=>selectWorkspace(current,group.id,project.path));
+      return;
+    }
+    openRepo(project.path,group.id);
   }
   function showHome() {
     cancelReads();
@@ -539,11 +558,12 @@ function App() {
   },[selected,scope,repo,demoIndex]);
   useEffect(()=>{
     const key=e=>{
+      if(dialog==="workspaces")return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setPalette(p=>!p);setQuery("");}
       if(e.key==="Escape"){setMenu("");setPalette(false);}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r"){e.preventDefault();refresh().catch(e=>flash(String(e)));}
     };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
-  },[repo,selected]);
+  },[repo,selected,dialog]);
   const watching=useRepoWatch(!repo.demo&&settings.refreshSeconds?repo.path:null,async(path,kind)=>{
     const owner=activeSession.current;
     if(latest.current.repo.path!==path)return;
@@ -735,6 +755,8 @@ function App() {
         </div>}
       </div>
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
+      <button className="icon-btn" title="Manage workspaces" aria-label="Manage workspaces" disabled={busy||!!opening}
+        onClick={()=>manageWorkspaces()}><LayoutGrid size={18}/></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
     </header>
     {home ? <WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
@@ -742,13 +764,13 @@ function App() {
     <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}
       onAddRemote={()=>workspaceAction("add_remote")} onManageRemotes={()=>workspaceAction("manage_remotes")}/>
-    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
+    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||dialog==="workspaces"} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
       <span className="workspace-caption">WORKSPACES</span>
       <button className="workspace-tab" onClick={showHome}><FolderOpen size={15}/> Home</button>
-      {workspace.groups.map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"workspace-tab active":"workspace-tab"}
-        onClick={()=>{if(!opening&&!repo.demo&&workspace.activeGroup===g.id)return;const p=g.projects.find(p=>p.path===workspace.activePath)||g.projects[0];if(p)openRepo(p.path,g.id);}}>
-        <GitFork size={15}/> {g.label}<span>{g.projects.length}</span></button>)}
+      {orderedWorkspaces(workspace).map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"workspace-tab active":"workspace-tab"}
+        aria-current={!repo.demo&&workspace.activeGroup===g.id?"page":undefined} disabled={busy} onClick={()=>openWorkspace(g)}>
+        {g.custom?<WorkspaceIcon group={g}/>:<GitFork size={15}/>} {g.label}<span>{g.projects.length}</span></button>)}
     </nav>}
     <div className="body-layout" data-sidebar-side={layout.sidebarSide}>
       <WorkspaceNavigation order={layout.navOrder} onReorder={navOrder=>setLayout(l=>({...l,navOrder}))} page={page} onNavigate={workspaceAction} changes={repo.changes.length}
@@ -886,6 +908,10 @@ function App() {
     </section></div>}
     {notice&&<div className="toast" role="status">{notice}<button className="icon-btn" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     {dialog==="settings"&&<SettingsDialog settings={settings} onChange={setSettings} onClose={()=>setDialog("")}/>}
+    {dialog==="workspaces"&&<ManageWorkspaces workspace={workspace} initialGroup={workspaceToManage}
+      onSave={draft=>setWorkspace(current=>saveCustomWorkspace(current,draft))}
+      onRemove={id=>setWorkspace(current=>removeCustomWorkspace(current,id))}
+      onOpen={openWorkspace} onClose={()=>setDialog("")}/>}
     {(dialog==="connect"||dialog==="remote")&&<ConnectDialog repo={repo} initialTab={dialog==="remote"?"remote":"clone"} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onLogs={()=>{setDialog("");setPage("operationLogs");}}/>}
     {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor key={merge.path} file={merge.path} data={merge.data} busy={busy} conflictCount={conflictCount} onNext={()=>{const files=repo.changes.filter(c=>c.conflict);const i=files.findIndex(c=>c.path===merge.path);openMerge(files[(i+1)%files.length].path);}} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}

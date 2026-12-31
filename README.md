@@ -8,7 +8,7 @@ Branchdesk brings the version-control and project navigation parts of an IDE int
 
 Git actions remain available when needed, with explicit confirmation for destructive operations. The conflict editor is a focused exception for resolving Git conflicts. The integrated terminal is optional and opens on demand.
 
-Today, projects are grouped by remote namespace and selected in the Projects bar. Each project retains its view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. User-defined workspaces and hosted pull-request review remain planned. See the [roadmap](docs/roadmap.md) for priorities.
+Projects are selected in the Projects bar. Use **Manage workspaces** to group connected projects by work, client or any other name alongside the automatic remote namespace groups. Each workspace remembers its selected project, and each checkout retains its own view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. See the [roadmap](docs/roadmap.md) for priorities.
 
 ## Review workflow
 
@@ -21,7 +21,7 @@ File previews and text diffs have size and binary limits. Hosted review queues a
 
 ## Priorities for a lighter workspace
 
-- Fast switching with named workspaces, recent projects and clear repository, branch and worktree identity.
+- Fast switching with recent projects and clear repository, branch and worktree identity.
 - Read-only file browsing and reliable diff navigation, with on-demand loading and bounded previews.
 - Worktree-aware state restoration and measurements of switching latency, idle CPU and memory across multiple repositories.
 - Optional provider review and execution profiles after the core reading workflow is reliable. Avoid automatic script execution or background code indexing.
@@ -30,7 +30,8 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 
 ## Features
 
-- Workspaces grouped by hosting namespace, with projects in a configurable dropdown or tab bar. A workspace selector appears when multiple groups are available.
+- Automatic workspaces grouped by hosting namespace and custom workspaces with a name, color and favorite toggle. A checkout can belong to several workspaces. Projects appear in a configurable dropdown or tab bar.
+- **Manage workspaces** shows the last observed branch, upstream, changes, operations and time checked for each project. Project data is read when a project is opened or refreshed.
 - Drag a workspace panel's title bar to float and move it. Use its dock button to return it, or drag the lower-right corner to resize it. Docked panels expose splitters where applicable. Panel positions and sizes are saved locally.
 - A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File-type icons identify common source, config, script, markup and image files. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.
@@ -91,7 +92,7 @@ still required for development.
 
 For a browser-only preview, run `pnpm dev` and open http://127.0.0.1:1420/. The preview uses example data. Real repository operations require the desktop application.
 
-Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. A project may appear in multiple workspaces when its Git remotes belong to different namespaces. A single workspace is identified in the sidebar.
+Use **Connect repository** to clone a remote or open a local directory. Git uses the credentials and SSH configuration already installed on the machine. Branchdesk does not store GitHub tokens. Select connected projects by checkout path when editing a custom workspace. The active workspace is identified in the sidebar.
 
 If cloning or another Git operation fails, open **Operation logs** in the sidebar to select or copy the error text. Clone errors also appear in the connection dialog. Logs are kept in memory for the current session and can be cleared; common credential formats are redacted.
 

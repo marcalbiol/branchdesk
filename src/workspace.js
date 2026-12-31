@@ -7,6 +7,7 @@ export function fetchIntervalMs(settings) {
   return settings.autoFetch && Number.isFinite(minutes) && minutes>=1 && minutes<=1440 ? minutes*60000 : 0;
 }
 export const EMPTY_WORKSPACE = {groups: [], activeGroup: "", activePath: ""};
+export const WORKSPACE_COLORS = {purple:"#a78bfa",teal:"#2cb5aa",blue:"#5599ed",orange:"#df8b42",pink:"#d47d9e"};
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
@@ -35,32 +36,99 @@ export function remoteGroup(raw) {
 }
 export function workspaceName(group) {
   if (!group) return "Example workspace";
+  if (group.custom) return group.label;
   const slash = group.label.indexOf("/");
   return slash < 0 ? group.label : group.label.slice(slash + 1);
 }
-export function registerProject(workspace, repo) {
-  const groups = (repo.remoteDetails || []).map(r=>remoteGroup(r.url)).filter(Boolean);
-  const unique = [...new Map(groups.map(g=>[g.id,g])).values()];
-  if (!unique.length) unique.push({id:"local",label:"Local repositories"});
-  const next = workspace.groups.map(g=>({...g,projects:[...g.projects]}));
-  for (const group of unique) {
-    let target=next.find(g=>g.id===group.id);
-    if (!target) {target={...group,projects:[]};next.push(target);}
-    const previous=workspace.groups.flatMap(g=>g.projects).find(p=>p.path===repo.path);
-    const entry={path:repo.path,name:repo.name,branch:repo.branch||"",context:previous?.context||{}};
-    const index=target.projects.findIndex(p=>p.path===repo.path);
-    if(index<0)target.projects.push(entry);else target.projects[index]=entry;
+export function workspaceProjects(workspace) {
+  const projects=new Map();
+  for(const group of workspace.groups){
+    for(const project of group.projects){
+      if(!projects.has(project.path)||!group.custom)projects.set(project.path,{...project,group:group.id});
+    }
   }
-  for(const g of next)if(!unique.some(u=>u.id===g.id))g.projects=g.projects.filter(p=>p.path!==repo.path);
-  return {groups:next.filter(g=>g.projects.length),activeGroup:unique.find(g=>g.id===workspace.activeGroup)?.id||unique[0].id,activePath:repo.path};
+  return [...projects.values()];
+}
+export function orderedWorkspaces(workspace) {
+  return [...workspace.groups].sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite));
+}
+export function workspaceProject(workspace,id) {
+  const group=workspace.groups.find(g=>g.id===id);
+  return group?.projects.find(p=>p.path===(group.lastPath||workspace.activePath))||group?.projects[0];
+}
+export function selectWorkspace(workspace,id,path) {
+  if(!workspace.groups.some(g=>g.id===id&&g.projects.some(p=>p.path===path)))return workspace;
+  if(workspace.activeGroup===id&&workspace.activePath===path)return workspace;
+  return {...workspace,groups:workspace.groups.map(g=>g.id===id?{...g,lastPath:path}:g),activeGroup:id,activePath:path};
+}
+function withProjects(group,projects) {
+  return {...group,projects,lastPath:projects.some(p=>p.path===group.lastPath)?group.lastPath:""};
+}
+function withGroups(workspace,groups) {
+  const containing=groups.filter(g=>g.projects.some(p=>p.path===workspace.activePath));
+  const active=containing.find(g=>g.id===workspace.activeGroup)||containing.find(g=>!g.custom)||containing[0];
+  return active?selectWorkspace({...workspace,groups},active.id,workspace.activePath):{...workspace,groups,activeGroup:"",activePath:""};
+}
+export function saveCustomWorkspace(workspace,{id,label,color,favorite,paths}) {
+  const existing=workspace.groups.find(g=>g.id===id);
+  const name=label.trim();
+  if(!name||!id.startsWith("custom:")||(existing&&!existing.custom))return workspace;
+  const projects=workspaceProjects(workspace).filter(project=>paths.includes(project.path)).map(({group,...project})=>project);
+  const group=withProjects({id,label:name,custom:true,color:Object.hasOwn(WORKSPACE_COLORS,color)?color:"purple",favorite:!!favorite,
+    lastPath:existing?.lastPath},projects);
+  return withGroups(workspace,existing?workspace.groups.map(g=>g.id===id?group:g):[...workspace.groups,group]);
+}
+export function removeCustomWorkspace(workspace,id) {
+  return withGroups(workspace,workspace.groups.filter(g=>g.id!==id||!g.custom));
+}
+function projectStatus(repo,updatedAt) {
+  if(!Array.isArray(repo.changes))return undefined;
+  return {branch:repo.branch||"",upstream:repo.syncStatus?.upstream||"",syncState:repo.syncStatus?.state||"",
+    ...worktreeCounts(repo.changes),operation:repo.inProgress||"",updatedAt};
+}
+function worktreeCounts(changes) {
+  return {count:changes.length,conflicts:changes.filter(change=>change.conflict).length};
+}
+export function registerProject(workspace,repo,groupId=workspace.activeGroup) {
+  const namespaces=(repo.remoteDetails||[]).map(r=>remoteGroup(r.url)).filter(Boolean);
+  const automatic=new Map(namespaces.map(g=>[g.id,g]));
+  if(!automatic.size)automatic.set("local",{id:"local",label:"Local repositories"});
+  const previous=workspaceProjects(workspace).find(p=>p.path===repo.path);
+  const entry={path:repo.path,name:repo.name,branch:repo.branch||"",context:previous?.context||{},status:projectStatus(repo,Date.now())};
+  const groups=workspace.groups.map(group=>{
+    const member=group.projects.some(p=>p.path===repo.path);
+    const belongs=group.custom?member:automatic.has(group.id);
+    if(!belongs){
+      return member?withProjects(group,group.projects.filter(p=>p.path!==repo.path)):group;
+    }
+    return {...group,projects:member?group.projects.map(p=>p.path===repo.path?entry:p):[...group.projects,entry]};
+  }).filter(g=>g.custom||g.projects.length);
+  for(const group of automatic.values()){
+    if(!groups.some(g=>g.id===group.id))groups.push({...group,projects:[entry]});
+  }
+  const activeGroup=groups.find(g=>g.id===groupId&&g.projects.some(p=>p.path===repo.path))?.id||automatic.keys().next().value;
+  return {...workspace,groups:groups.map(g=>g.id===activeGroup?{...g,lastPath:repo.path}:g),activeGroup,activePath:repo.path};
+}
+export function updateProjectStatus(workspace,repo,updatedAt=Date.now(),worktreeOnly=false) {
+  if(!Array.isArray(repo.changes))return workspace;
+  const counts=worktreeCounts(repo.changes);
+  const fullStatus=worktreeOnly?null:projectStatus(repo,updatedAt);
+  function update(project) {
+    if(project.path!==repo.path)return project;
+    if(fullStatus)return {...project,branch:fullStatus.branch,status:fullStatus};
+    if(!project.status)return project;
+    return {...project,status:{...project.status,...counts,changesUpdatedAt:updatedAt}};
+  }
+  return {...workspace,groups:workspace.groups.map(group=>group.projects.some(p=>p.path===repo.path)?
+    {...group,projects:group.projects.map(update)}:group)};
 }
 export function saveContext(workspace,path,context) {
   if(!path) return workspace;
   return {...workspace,groups:workspace.groups.map(g=>({...g,projects:g.projects.map(p=>p.path===path?{...p,context}:p)}))};
 }
 export function removeProject(workspace,path) {
-  return {...workspace,groups:workspace.groups.map(g=>({...g,projects:g.projects.filter(p=>p.path!==path)})).filter(g=>g.projects.length),
-    activePath:workspace.activePath===path?"":workspace.activePath};
+  const groups=workspace.groups.map(g=>withProjects(g,g.projects.filter(p=>p.path!==path))).filter(g=>g.custom||g.projects.length);
+  return withGroups(workspace,groups);
 }
 
 // Display only while reopening. Never use cached metadata to enable Git actions.

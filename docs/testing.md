@@ -251,6 +251,17 @@ the example workspace alone cannot verify every changed flow.
 
 - The workspace E2E suite checks that the top selector appears for multiple
   workspaces and that project drafts survive switching.
+- The custom workspace E2E suite covers workspaces spanning Git hosts,
+  overlapping memberships, favorites and restoration by checkout path.
+- On Windows, build a release with `pnpm exec tauri build --no-bundle` and
+  run `node tests/desktop/windows-workspaces.mjs`. Set
+  `BRANCHDESK_RELEASE_EXE` if the executable is elsewhere. The test uses an
+  isolated WebView2 profile, temporary Git repositories and a linked worktree.
+  Hostnames are local remote configuration fixtures and the test blocks
+  network Git transport. It checks three namespace groups, membership in
+  multiple custom workspaces, A → B → A and independent drafts and project
+  selections across a full desktop restart. Screenshots are saved under
+  `.branchdesk/validation/MAR-21/`.
 - The repository tools E2E suite checks remote URL redaction, editing and
   removal confirmation. The native `remote_configuration_and_url_validation`
   test exercises Git remote operations in a disposable repository.

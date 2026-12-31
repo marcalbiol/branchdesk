@@ -1,9 +1,10 @@
 import React from "react";
 import {FolderOpen, GitFork, FolderGit2, X, ArrowUpRight, Clock3} from "lucide-react";
+import {workspaceProjects} from "./workspace.js";
 import "./workspace-home.css";
 
 export default function WorkspaceHome({workspace, opening, onOpen, onClone, onProject, onRemove}) {
-  const projects=[...new Map(workspace.groups.flatMap(g=>g.projects.map(p=>[p.path,{...p,group:g.id}]))).values()];
+  const projects=workspaceProjects(workspace);
   return <main className="workspace-home">
     <div className="home-content">
       <div className="home-intro">

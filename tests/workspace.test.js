@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {remoteGroup,registerProject,saveContext,removeProject,EMPTY_WORKSPACE,fetchIntervalMs} from "../src/workspace.js";
+import {remoteGroup,registerProject,saveContext,removeProject,EMPTY_WORKSPACE,fetchIntervalMs,
+  saveCustomWorkspace,removeCustomWorkspace,workspaceProject,workspaceName,updateProjectStatus} from "../src/workspace.js";
 
 test("groups SSH and HTTPS by namespace without storing credentials",()=>{
   assert.deepEqual(remoteGroup("git@github.com:team/project.git"),{id:"github.com/team",label:"github.com/team"});
@@ -24,6 +25,49 @@ test("local repositories have a workspace without a remote",()=>{
   const w=registerProject(EMPTY_WORKSPACE,{path:"/local",name:"local"});
   assert.equal(w.activeGroup,"local");
   assert.equal(w.activePath,"/local");
+});
+test("custom workspaces persist membership and remember their last worktrees independently",()=>{
+  const [github,bitbucket,forgejo]=["github.com","bitbucket.org","forgejo.local"].map((host,i)=>({
+    path:`/repos/${i}/project`,name:"project",branch:`branch-${i}`,remoteDetails:[{url:`https://${host}/team/project.git`}]
+  }));
+  let w=[github,bitbucket,forgejo].reduce((workspace,repo)=>registerProject(workspace,repo),EMPTY_WORKSPACE);
+  w=saveCustomWorkspace(w,{id:"custom:work",label:"  Work  ",color:"teal",favorite:true,paths:[github.path,bitbucket.path,forgejo.path,"/missing",github.path]});
+  w=saveCustomWorkspace(w,{id:"custom:client",label:"Client / A",color:"purple",paths:[github.path,bitbucket.path]});
+  assert.equal(w.groups.length,5);
+  assert.equal(workspaceName(w.groups.at(-1)),"Client / A");
+  assert.equal(w.groups.find(g=>g.id==="custom:work").projects.length,3);
+  w=registerProject(w,github,"custom:work");
+  assert.equal(w.activeGroup,"custom:work");
+  w=saveContext(w,github.path,{message:"github draft"});
+  w=registerProject(w,bitbucket,"custom:client");
+  w=saveContext(w,bitbucket.path,{message:"bitbucket draft"});
+  w=JSON.parse(JSON.stringify(w));
+  assert.equal(workspaceProject(w,"custom:work").context.message,"github draft");
+  assert.equal(workspaceProject(w,"custom:client").context.message,"bitbucket draft");
+  w=registerProject(w,{...github,remoteDetails:[]},"custom:work");
+  assert.equal(w.groups.find(g=>g.id==="custom:client").projects.length,2);
+  w=removeCustomWorkspace(w,"custom:work");
+  assert.equal(w.activeGroup,"local");
+  assert.equal(w.activePath,github.path);
+  w=removeProject(w,github.path);
+  assert.equal(w.groups.some(g=>g.projects.some(p=>p.path===github.path)),false);
+  w=removeProject(w,bitbucket.path);
+  assert.equal(w.groups.find(g=>g.id==="custom:client").projects.length,0);
+});
+test("workspace status is updated by worktree path without recording private Git data",()=>{
+  const first={path:"/first/project",name:"project",branch:"main",changes:[],syncStatus:{state:"no_upstream"},inProgress:""};
+  const second={...first,path:"/second/project",branch:"topic"};
+  let w=registerProject(registerProject(EMPTY_WORKSPACE,first),second);
+  w=saveCustomWorkspace(w,{id:"custom:work",label:"Work",paths:[first.path,second.path]});
+  w=updateProjectStatus(w,{...first,changes:[{path:"secret",conflict:true}],inProgress:"merge",syncStatus:{state:"tracking",upstream:"origin/main"}},123);
+  const [a,b]=w.groups.find(g=>g.id==="custom:work").projects;
+  assert.deepEqual(a.status,{branch:"main",upstream:"origin/main",syncState:"tracking",count:1,conflicts:1,operation:"merge",updatedAt:123});
+  assert.equal(b.status.branch,"topic");
+  assert.equal(b.status.count,0);
+  assert.equal(JSON.stringify(w).includes("secret"),false);
+  w=updateProjectStatus(w,{path:first.path,changes:[]},321,true);
+  const refreshed=w.groups.find(g=>g.id==="custom:work").projects[0].status;
+  assert.deepEqual(refreshed,{...a.status,count:0,conflicts:0,changesUpdatedAt:321});
 });
 test("auto-fetch is opt-in and rejects invalid intervals",()=>{
   assert.equal(fetchIntervalMs({autoFetch:false,autoFetchMinutes:5}),0);
