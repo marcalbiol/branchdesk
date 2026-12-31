@@ -34,6 +34,12 @@
 .project-file-preview>.code-editor{flex:1;min-height:0}
 .project-file-preview>[role=alert]{color:#e39a71}
 [data-theme=light] .project-file-preview>[role=alert]{color:#925820}
+@media(min-width:801px) and (max-width:1100px) {
+  .file-editor-header{flex-wrap:wrap}
+  .file-editor-header>span{flex:1 1 100%;white-space:nowrap;overflow-wrap:normal}
+  .file-editor-actions{margin-left:0;flex-wrap:wrap}
+  .file-editor-actions .secondary{white-space:nowrap}
+}
 .sensitive-warning{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;color:var(--muted)}
 .sensitive-warning svg{color:#d39a45}
 .file-tree-name svg{margin-left:5px;vertical-align:middle;color:#d39a45}

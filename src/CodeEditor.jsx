@@ -18,9 +18,10 @@ import "monaco-editor/esm/vs/basic-languages/xml/xml.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import {readStored,writeStored} from "./workspace";
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, viewKey=""}) {
+export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, viewKey="",runScripts,onRunScript}) {
   const el=useRef(null), editor=useRef(null), callback=useRef(onChange), setting=useRef(false);
   const save=useRef(onSave);save.current=onSave;
+  const scripts=useRef(runScripts),run=useRef(onRunScript);scripts.current=runScripts;run.current=onRunScript;
   const history=useRef(onHistoryChange);history.current=onHistoryChange;
   callback.current=onChange;
   useImperativeHandle(editorRef,()=>({
@@ -38,6 +39,11 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
       overviewRulerLanes:0, hideCursorInOverviewRuler:true, scrollbar:{verticalScrollbarSize:8}
     });
     editor.current=instance;
+    const clicks=instance.onMouseDown(e=>{
+      if(e.target.type!==monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN)return;
+      const item=scripts.current?.find(s=>s.line===e.target.position?.lineNumber);
+      if(item){e.event.preventDefault();run.current?.(item.name);}
+    });
     const storageKey=viewKey?"branchdesk.editorPosition:"+viewKey:"";
     const saved=storageKey?readStored(storageKey,null):null;
     if(saved){
@@ -50,8 +56,18 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
       queueMicrotask(()=>{const model=editor.current?.getModel();if(model)history.current?.({undo:model.canUndo(),redo:model.canRedo()});});
     });
     return ()=>{if(storageKey)writeStored(storageKey,{position:instance.getPosition(),top:instance.getScrollTop(),left:instance.getScrollLeft()});
-      sub.dispose();const model=instance.getModel();instance.dispose();model?.dispose();editor.current=null;};
+      clicks.dispose();sub.dispose();const model=instance.getModel();instance.dispose();model?.dispose();editor.current=null;};
   },[]);
+  useEffect(()=>{
+    const instance=editor.current;if(!instance)return;
+    instance.updateOptions({glyphMargin:!!runScripts});
+    const decorations=instance.createDecorationsCollection((runScripts||[]).map(s=>({
+      range:new monaco.Range(s.line,1,s.line,1),
+      options:{glyphMarginClassName:"run-script-glyph"+(s.running?" run-script-stop-glyph":""),
+        glyphMarginHoverMessage:{value:(s.running?"Stop ":"Run ")+s.name}}
+    })));
+    return()=>decorations.clear();
+  },[runScripts]);
   useEffect(()=>{editor.current?.updateOptions({readOnly});},[readOnly]);
   useEffect(()=>{if(theme)monaco.editor.setTheme(theme==="light"?"vs":"vs-dark");},[theme]);
   useEffect(()=>{if(editor.current && editor.current.getModel().getValue(undefined,true)!==value) {setting.current=true;editor.current.setValue(value);setting.current=false;}},[value]);

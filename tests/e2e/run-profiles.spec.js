@@ -8,6 +8,7 @@ test(`execution profiles require an explicit start and show output (${theme})`,a
     window.runCalls=[];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd==="plugin:dialog|open")return "/repos/example";
+      if(cmd==="run_package_info")throw Error("No package.json in this fixture");
       if(cmd==="git_request"){
         if(args.action==="log")return [];
         return {path:"/repos/example",name:"example",branch:"main",branches:["main"],remotes:[],remoteDetails:[],changes:[]};

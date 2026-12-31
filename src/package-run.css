@@ -1,0 +1,22 @@
+.package-run-toolbar { display:flex; align-items:center; gap:4px; min-width:0; }
+.package-run-toolbar select { max-width:145px; color:inherit; background:var(--panel); border:1px solid var(--border); border-radius:5px; padding:5px; }
+.package-run-toolbar select[aria-label="Package manager"] { max-width:90px; }
+.package-run-toolbar .icon-btn.package-play { color:#57b981; }
+.package-run-toolbar .icon-btn.package-stop { color:#e35b63; }
+[data-theme=light] .package-run-toolbar .package-play { color:#27834e; }
+[data-theme=light] .package-run-toolbar .package-stop { color:#bf3646; }
+.package-run-label { color:var(--muted); font-size:11px; }
+.run-output .run-stop { color:#e35b63; }
+[data-theme=light] .run-output .run-stop { color:#bf3646; }
+@media(max-width:1100px) {
+  .package-run-label { display:none; }
+  .titlebar:has(.package-run-toolbar) .search-trigger span,
+  .titlebar:has(.package-run-toolbar) .search-trigger kbd { display:none; }
+  .titlebar:has(.package-run-toolbar) .search-trigger { min-width:0; }
+}
+.run-script-glyph { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 2.5 13 8 4 13.5Z' fill='none' stroke='%2357b981' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center center / 15px 15px no-repeat; cursor:pointer; }
+.run-script-stop-glyph { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='3' width='10' height='10' rx='1' fill='none' stroke='%23e35b63' stroke-width='1.5'/%3E%3C/svg%3E"); }
+.run-console { position:relative; order:100; flex-shrink:0; margin:0 12px 8px; max-height:26vh; overflow:auto; background:var(--panel); color:inherit; border:1px solid var(--border); border-radius:7px; padding:10px; }
+.run-console header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.run-console pre { max-height:22vh; overflow:auto; white-space:pre-wrap; background:var(--bg); padding:8px; }
+[data-theme=light] .run-console .run-output pre { background:#e9ecf3; color:#303445; }
