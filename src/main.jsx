@@ -815,7 +815,7 @@ function App() {
           <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length&&!repo.loadingStatus?"context-clean":"")}
             aria-label="Review changed files" title="Review local changes" onClick={()=>workspaceAction("changes")}>
             {conflictCount?<CircleAlert size={14}/>:<Layers3 size={14}/>}
-            {repo.loadingStatus?"Checking changes…":conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
+            {repo.loadingStatus?(["changes","files","tools"].includes(page)?"Checking changes…":"Changes not loaded"):conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
         </div>}
       </div>
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
