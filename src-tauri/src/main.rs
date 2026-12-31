@@ -245,7 +245,7 @@ fn execute(
     // operation markers, which may live outside the checkout.
     let (repo, git_dir) = if let Some(target) = &checkout {
         (target.root.clone(), Some(target.git_dir.clone()))
-    } else if matches!(action, "open" | "status") {
+    } else if matches!(action, "open" | "status" | "status_metadata") {
         let paths = git(
             Path::new(path),
             &["rev-parse", "--show-toplevel", "--absolute-git-dir"],
@@ -317,7 +317,7 @@ fn execute(
                 pair["target"].as_str().ok_or("Missing revision")?,
             )
         }
-        "open" | "open_worktree" | "status" => {
+        "open" | "open_worktree" | "status" | "status_metadata" => {
             let branch = optional_git(&repo, &["branch", "--show-current"])
                 .trim()
                 .to_string();
@@ -345,9 +345,10 @@ fn execute(
             let upstream = if sync["state"] == "tracking" {
                 format!("{}\t{}", sync["ahead"], sync["behind"])
             } else { String::new() };
-            let status = json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
+            let mut status = json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
                 "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes,"remoteDetails":remote_details,
-                "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"syncStatus":sync,"inProgress":operation});
+                "aheadBehind":upstream.trim(),"syncStatus":sync,"inProgress":operation});
+            if action != "status_metadata" { status["changes"] = json!(changes(&repo)?); }
             if let Some(target) = checkout {
                 target.recheck(Path::new(a))?;
             }
@@ -623,7 +624,7 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
+        matches!(action.as_str(), "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "status_metadata" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
             "tag_list" | "remote_list" | "branch_log" | "tag_log" | "remote_log" | "project_files" | "project_file_search" | "project_file_preview" |
             "worktree_list" | "reflog" | "stash_list" | "stash_show" | "blame" | "branch_info" |
             "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"));
@@ -753,6 +754,8 @@ mod tests {
         assert_eq!(light["changes"].as_array().unwrap().len(), 0);
         assert_eq!(light["syncStatus"]["state"], "loading");
         assert_eq!(calls, 4); // root, branch, local refs and remotes
+        let metadata = f.call("status_metadata", None, None).unwrap();
+        assert!(metadata.get("changes").is_none());
         assert_eq!(f.call("status", None, None).unwrap()["changes"][0]["path"], "file.txt");
         git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
         assert_eq!(f.call("open_light", None, None).unwrap()["branch"], "");

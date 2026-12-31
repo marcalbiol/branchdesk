@@ -5,5 +5,5 @@ export function getSyncStatus(repo){
   return {state:repo.branch?"no_upstream":"detached"};
 }
 export function syncLabel(status){
-  return {no_upstream:"No upstream",detached:"Detached HEAD",error:"Sync status unavailable"}[status.state]||"";
+  return {no_upstream:"No upstream",detached:"Detached HEAD",loading:"Checking sync…",error:"Sync status unavailable"}[status.state]||"";
 }

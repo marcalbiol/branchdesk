@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { addLog } from "./operationLog.js";
 export const isDesktop = () => Boolean(window.__TAURI_INTERNALS__);
-const readActions = new Set(["open", "open_worktree", "open_light", "open_worktree_light", "status", "worktree_status", "content", "log", "log_page", "history_search",
+const readActions = new Set(["open", "open_worktree", "open_light", "open_worktree_light", "status", "status_metadata", "worktree_status", "content", "log", "log_page", "history_search",
   "tag_list","remote_list","branch_log","tag_log","remote_log","project_files","project_file_search","project_file_preview","worktree_list","reflog","stash_list","stash_show","blame","branch_info",
   "commit_info","commit_children","commit_tree","commit_file","commit_local_file","commit_compare",
   "push_review_preview","push_review_files"]);
@@ -23,7 +23,7 @@ export async function loggedInvoke(command, args, operation) {
 export async function request(path, action, arg = "", value = "", background = false) {
   const id=++sequence;
   const label=({open:"Opening project",open_light:"Opening project",open_worktree:"Opening worktree",open_worktree_light:"Opening worktree",
-    status:"Checking repository",worktree_status:"Checking changes",log:"Loading Git history",log_page:"Loading Git history",
+    status:"Checking repository",status_metadata:"Checking synchronization",worktree_status:"Checking changes",log:"Loading Git history",log_page:"Loading Git history",
     content:"Loading diff",project_files:"Loading files",project_file_preview:"Loading file",fetch:"Fetching"})[action];
   if(label){tasks.set(id,{id,label,path});publishTasks();}
   try{return await performRequest(path,action,arg,value,background);}

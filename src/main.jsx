@@ -385,7 +385,23 @@ function App() {
     const valid=()=>isCurrent()&&refreshTask.current===task;
     refreshTask.current=task;
     task.promise=(async()=>{
-      const response=await request(r.path,kind==="worktree"?"worktree_status":"status");
+      let response;
+      if(r.loadingStatus&&kind==="full"){
+        const work=await request(r.path,"worktree_status");
+        if(!valid())return;
+        const early={...r,...work,loadingStatus:false};
+        setRepo(early);
+        const visible=early.changes.filter(c=>inScope(c,latest.current.scope));
+        const desired=selectedRestore.current;selectedRestore.current="";
+        setSelected(visible.find(c=>c.path===desired)?.path||visible[0]?.path||"");
+        try{
+          const metadata=await request(r.path,"status_metadata");
+          response={...early,...metadata,changes:work.changes};
+        }catch(error){
+          if(valid())setRepo(current=>({...current,syncStatus:{state:"error",message:String(error)}}));
+          throw error;
+        }
+      }else response=await request(r.path,kind==="worktree"?"worktree_status":"status");
       if(!valid())return;
       const state=kind==="worktree"?{...latest.current.repo,...response}:response;
       recordSummary(state);
