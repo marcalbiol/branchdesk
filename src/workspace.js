@@ -82,6 +82,7 @@ export function removeCustomWorkspace(workspace,id) {
   return withGroups(workspace,workspace.groups.filter(g=>g.id!==id||!g.custom));
 }
 function projectStatus(repo,updatedAt) {
+  if(repo.loadingStatus)return undefined;
   if(!Array.isArray(repo.changes))return undefined;
   return {branch:repo.branch||"",upstream:repo.syncStatus?.upstream||"",syncState:repo.syncStatus?.state||"",
     ...worktreeCounts(repo.changes),operation:repo.inProgress||"",updatedAt};
@@ -94,7 +95,7 @@ export function registerProject(workspace,repo,groupId=workspace.activeGroup) {
   const automatic=new Map(namespaces.map(g=>[g.id,g]));
   if(!automatic.size)automatic.set("local",{id:"local",label:"Local repositories"});
   const previous=workspaceProjects(workspace).find(p=>p.path===repo.path);
-  const entry={path:repo.path,name:repo.name,branch:repo.branch||"",context:previous?.context||{},status:projectStatus(repo,Date.now())};
+  const entry={path:repo.path,name:repo.name,branch:repo.branch||"",context:previous?.context||{},status:projectStatus(repo,Date.now())||previous?.status};
   const groups=workspace.groups.map(group=>{
     const member=group.projects.some(p=>p.path===repo.path);
     const belongs=group.custom?member:automatic.has(group.id);

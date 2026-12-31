@@ -211,6 +211,31 @@ fn execute(
 ) -> Result<Value, String> {
     let a = arg.unwrap_or("");
     let v = value.unwrap_or("");
+    if matches!(action, "open_light" | "open_worktree_light") {
+        let target = if action == "open_worktree_light" {
+            Some(repo_tools::open_worktree(Path::new(path), a)?)
+        } else { None };
+        let requested = target.as_ref().map(|t| t.root.as_path()).unwrap_or_else(|| Path::new(path));
+        let paths = git(requested, &["rev-parse", "--show-toplevel", "--absolute-git-dir"])?;
+        let mut lines = paths.lines();
+        let (repo, git_dir) = match (lines.next(), lines.next(), lines.next()) {
+            (Some(root), Some(dir), None) => (PathBuf::from(root), PathBuf::from(dir)),
+            _ => {
+                let read = |flag| git(requested, &["rev-parse", flag])
+                    .map(|s| PathBuf::from(s.strip_suffix('\n').unwrap_or(&s)));
+                (read("--show-toplevel")?, read("--absolute-git-dir")?)
+            }
+        };
+        let branch = git(&repo, &["branch", "--show-current"])?.trim().to_owned();
+        let refs = git(&repo, &["for-each-ref", "--format=%(refname:strip=2)", "refs/heads/"])?;
+        let branches: Vec<&str> = refs.lines().collect();
+        let (remotes, details) = remote_metadata(&repo);
+        if let Some(target) = target { target.recheck(Path::new(a))?; }
+        return Ok(json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
+            "branch":branch,"branches":branches,"remotes":remotes,"remoteDetails":details,
+            "changes":[],"historyKey":"","inProgress":history_actions::operation_at(&git_dir),
+            "syncStatus":{"state":"loading"}}));
+    }
     let checkout = if action == "open_worktree" {
         Some(repo_tools::open_worktree(Path::new(path), a)?)
     } else {
@@ -598,7 +623,9 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "open_worktree" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
+        matches!(action.as_str(), "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
+            "tag_list" | "remote_list" | "branch_log" | "tag_log" | "remote_log" | "project_files" | "project_file_search" | "project_file_preview" |
+            "worktree_list" | "reflog" | "stash_list" | "stash_show" | "blame" | "branch_info" |
             "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
@@ -712,6 +739,23 @@ mod tests {
     struct Fixture {
         dir: PathBuf,
         repo: PathBuf,
+    }
+
+    #[test]
+    fn light_open_defers_changes_and_history() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n"); f.commit("base");
+        f.write("file.txt", "modified\n");
+        GIT_CALLS.set(0);
+        let light = f.call("open_light", None, None).unwrap();
+        let calls = GIT_CALLS.get();
+        assert_eq!(light["branch"], "main");
+        assert_eq!(light["changes"].as_array().unwrap().len(), 0);
+        assert_eq!(light["syncStatus"]["state"], "loading");
+        assert_eq!(calls, 4); // root, branch, local refs and remotes
+        assert_eq!(f.call("status", None, None).unwrap()["changes"][0]["path"], "file.txt");
+        git(&f.repo, &["switch", "--detach", "HEAD"]).unwrap();
+        assert_eq!(f.call("open_light", None, None).unwrap()["branch"], "");
     }
 
     #[test]

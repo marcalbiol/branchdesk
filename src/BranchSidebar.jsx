@@ -39,7 +39,7 @@ function ReferenceTree({tree,kind,closed,onDirectory,renderItem,root=false}) {
 
 export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onCreate}) {
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
-  const [collapsed,setCollapsed]=useState({});
+  const [collapsed,setCollapsed]=useState(()=>repo.demo?{}:{remote:true,tag:true});
   const [directories,setDirectories]=useState(()=>readStored("branchdesk.groupBranches",true));
   const [closedDirectories,setClosedDirectories]=useState({});
   const [limits,setLimits]=useState({});
@@ -47,6 +47,8 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
   const [showRecent,setShowRecent]=useState(()=>readStored("branchdesk.showRecent",true));
   const [recent,setRecent]=useState({key:"",names:[]});
   const recentKey=repo.demo?"demo:":"repo:"+repo.path;
+  const needTags=filter==="tag"||(filter==="all"&&(!collapsed.tag||!!query.trim()));
+  const needRemotes=filter==="remote"||(filter==="all"&&(!collapsed.remote||!!query.trim()));
   useEffect(()=>{
     const stored=readStored("branchdesk.recentBranches",{});
     const names=recentBranches(stored[recentKey]||[],repo.branch,repo.branches);
@@ -69,10 +71,10 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
     const load=(action,apply)=>request(repo.path,action).then(rows=>{
       if(live)apply(Array.isArray(rows)?rows:[]);
     }).catch(e=>{if(live)setErrors(old=>({...old,[action]:String(e)}));});
-    load("tag_list",rows=>setTags(rows.map(t=>t.name)));
-    load("remote_list",setRemotes);
+    if(needTags)load("tag_list",rows=>setTags(rows.map(t=>t.name)));
+    if(needRemotes)load("remote_list",setRemotes);
     return()=>{live=false;};
-  },[repo.path,repo.demo,repo.historyKey,repo.branches]);
+  },[repo.path,repo.demo,repo.historyKey,needTags,needRemotes]);
   const values=useMemo(()=>({branch:repo.branches,remote:remotes,tag:tags}),[repo.branches,remotes,tags]);
   const matches=name=>name.toLowerCase().includes(query.trim().toLowerCase());
   function renderReference(id,Icon,{name,label=name},isRecent=false) {
@@ -99,7 +101,7 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
     }}/></label>
     <div className="branch-filters" aria-label="Filter references">
       <button aria-pressed={filter==="all"} onClick={()=>setFilter("all")}>All</button>
-      {groups.map(g=><button key={g.id} aria-pressed={filter===g.id} onClick={()=>setFilter(g.id)}>{g.tab}</button>)}
+      {groups.map(g=><button key={g.id} aria-pressed={filter===g.id} onClick={()=>{setFilter(g.id);setCollapsed(old=>({...old,[g.id]:false}));}}>{g.tab}</button>)}
     </div>
     <div className="branch-browser-list" ref={listRef}>
       {showRecent&&(filter==="all"||filter==="branch")&&recentNames.length>0&&<div className="reference-tree-group">

@@ -164,7 +164,7 @@ test("disconnect projects without deleting repositories and restore their regist
   await expect(page.getByRole("heading",{name:"Welcome to Branchdesk"})).toBeVisible();
   await expect(page.locator(".project-section")).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/beta");
-  expect(await page.evaluate(()=>window.gitActions.every(a=>["open","log","content","tag_list","remote_list"].includes(a)))).toBe(true);
+  expect(await page.evaluate(()=>window.gitActions.every(a=>["open","open_light","status","log","content","tag_list","remote_list"].includes(a)))).toBe(true);
   await page.getByRole("button",{name:"Open repository"}).click();
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await page.locator(".project-select-trigger").click();

@@ -21,7 +21,7 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
         {path:"/missing/checkout",branch:"gone",missing:true,prunable:true},
         {path:"/bare/checkout",bare:true}
       ];
-      if(args.action==="open_worktree"){
+      if(["open_worktree","open_worktree_light"].includes(args.action)){
         if(args.arg==="/detached/checkout")throw Error("Worktree path no longer belongs to this repository.");
         if(args.arg==="/linked/checkout"&&args.path===repo.path){
           if(window.delayLinkedOpen){
@@ -32,7 +32,7 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
         }
         throw Error("Unexpected worktree");
       }
-      if(args.action==="open"&&args.path===repo.path)return repo;
+      if(["open","open_light"].includes(args.action)&&args.path===repo.path)return repo;
       throw Error("Unexpected Git action "+args.action);
     }};
   });
@@ -68,7 +68,7 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
   await open("/detached/checkout").click();
   await expect(page.getByRole("status").filter({hasText:"Worktree path no longer belongs to this repository."})).toBeVisible();
   expect(await page.evaluate(()=>{
-    const pending=window.worktreeCalls.find(call=>call.action==="open_worktree");
+    const pending=window.worktreeCalls.find(call=>["open_worktree","open_worktree_light"].includes(call.action));
     return window.cancelledWorktreeReads.includes(pending.requestId);
   })).toBe(true);
   await page.evaluate(async()=>{
@@ -78,7 +78,7 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
   await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("Detached HEAD");
   await open("/linked/checkout").click();
   await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("topic");
-  expect(await page.evaluate(()=>window.worktreeCalls.filter(call=>call.action==="open_worktree")
+  expect(await page.evaluate(()=>window.worktreeCalls.filter(call=>["open_worktree","open_worktree_light"].includes(call.action))
     .map(({path,arg})=>[path,arg]))).toEqual([
     ["/main/checkout","/linked/checkout"],["/main/checkout","/detached/checkout"],["/main/checkout","/linked/checkout"]
   ]);

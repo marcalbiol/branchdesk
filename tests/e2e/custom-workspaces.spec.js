@@ -30,7 +30,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
       if(args.action==="log")return [];
       if(args.action==="content")return {original:"old",modified:args.path};
       const index=paths.indexOf(args.path);
-      if(args.action!=="open"||index<0)throw Error("Unexpected Git read "+args.action);
+      if(!["open","open_light","status"].includes(args.action)||index<0)throw Error("Unexpected Git read "+args.action);
       const branch=branches[index],name=args.path.split("/").at(-1);
       return {path:args.path,name,branch,branches:[branch],remoteDetails:[{name:"origin",url:`https://${hosts[index]}/team/${name}.git`}],
         remotes:["origin"],syncStatus:{state:"tracking",upstream:`refs/remotes/origin/${branch}`,ahead:0,behind:0},

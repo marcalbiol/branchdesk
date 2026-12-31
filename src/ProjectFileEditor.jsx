@@ -22,7 +22,7 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
     setText(value);setError("");onDraft(value===original?null:{original,text:value});
   }
   async function save() {
-    if(!dirty||busy||conflicted)return;
+    if(!dirty||busy||conflicted||repo.loadingStatus)return;
     setBusy(true);setError("");
     try {
       if(repo.demo)onSaved(text);
@@ -42,12 +42,12 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
         <button className="icon-btn" title="Undo" aria-label="Undo" disabled={busy||!history.undo} onClick={()=>editor.current?.undo()}><Undo2 size={16}/></button>
         <button className="icon-btn" title="Redo" aria-label="Redo" disabled={busy||!history.redo} onClick={()=>editor.current?.redo()}><Redo2 size={16}/></button>
         <button className="icon-btn" title="Reload from disk" aria-label="Reload from disk" disabled={busy} onClick={reload}><RotateCcw size={15}/></button>
-        <button className="secondary" disabled={!dirty||busy||conflicted} onClick={save}><Save size={15}/> Save</button>
+        <button className="secondary" disabled={!dirty||busy||conflicted||repo.loadingStatus} onClick={save}><Save size={15}/> Save</button>
       </div>
     </header>
     {conflicted&&<p role="alert">Resolve the Git conflict before saving this file.</p>}
     {error&&<p role="alert">{error}</p>}
     <CodeEditor key={file} viewKey={JSON.stringify([repo.path,file])} value={text} onChange={change} onSave={save} onHistoryChange={setHistory} editorRef={editor} theme={theme}
-      language={fileLanguage(file)} readOnly={busy||conflicted}/>
+      language={fileLanguage(file)} readOnly={busy||conflicted||repo.loadingStatus}/>
   </>;
 }

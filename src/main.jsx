@@ -1,9 +1,9 @@
-import React, {useEffect,useMemo,useState,useRef,lazy,Suspense} from "react";
+import React, {useEffect,useMemo,useState,useRef,useSyncExternalStore,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
 import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {createDemo,demoContents,demoLog} from "./demo";
-import {request,isDesktop,cancelReads} from "./api";
+import {request,isDesktop,cancelReads,subscribeTasks,getTasks} from "./api";
 import {getSyncStatus,syncLabel} from "./syncStatus";
 import useRepoWatch from "./useRepoWatch";
 import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
@@ -58,9 +58,24 @@ import "./project-files.css";
 import "./workspace-rail.css";
 import "./workspace-layout.css";
 import "./panel-window.css";
+import "./task-status.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
+function TaskStatus(){
+  const tasks=useSyncExternalStore(subscribeTasks,getTasks,getTasks);
+  const [visible,setVisible]=useState(false),[expanded,setExpanded]=useState(false);
+  const active=tasks.length>0;
+  useEffect(()=>{
+    if(!active){setVisible(false);setExpanded(false);return;}
+    const timer=setTimeout(()=>setVisible(true),180);return()=>clearTimeout(timer);
+  },[active]);
+  if(!active||!visible)return null;
+  return <div className="task-status"><button className="task-status-button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+    <span className="task-spinner" aria-hidden="true"/><span role="status">{tasks[0].label}…{tasks.length>1?` (+${tasks.length-1})`:""}</span>
+  </button>{expanded&&<div className="task-status-list" aria-label="Background tasks">{tasks.map(task=><div key={task.id}>
+    <span>{task.label}</span><small>{task.path}</small></div>)}</div>}</div>;
+}
 const folderName=p=>p?.split("/").slice(0,-1).join("/")||"";
 const CHANGE_PAGE_SIZE=250;
 function pageChangeGroups(groups,page) {
@@ -196,6 +211,8 @@ function App() {
   const activeSession=useRef(null);
   const historySequence=useRef(0);
   const historyPageTask=useRef(null),historyOffset=useRef(0);
+  const historyOwner=useRef(null),historyRestore=useRef("");
+  const selectedRestore=useRef("");
   const [historyMore,setHistoryMore]=useState(false),[historyLoading,setHistoryLoading]=useState(false);
   const contentSequence=useRef(0);
   const session=activeSession.current;
@@ -210,6 +227,7 @@ function App() {
   const autoFetchInFlight=useRef(new Set());
   const [fetchTick,setFetchTick]=useState(0);
   const refreshTask=useRef(null);
+  const lightRefreshTask=useRef(null);
   const latest=useRef(null);
   const workspaceSync=useWorkspaceSync(path=>{
     forgetSummary(path);
@@ -293,7 +311,7 @@ function App() {
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed,
     historyHash:log[historySelected]?.hash||"",compareTarget});
-  latest.current={repo,selected,scope,workspace,context,refreshAfterWrite,session};
+  latest.current={repo,selected,scope,page,workspace,context,refreshAfterWrite,session};
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
     const key=e=>{
@@ -329,6 +347,7 @@ function App() {
   function flash(s){setNotice(s); }
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),4500);return()=>clearTimeout(t)},[notice]);
   async function readHistory(path,owner,restoreHash="") {
+    historyOwner.current=owner;
     const sequence=++historySequence.current;
     historyPageTask.current=null;historyOffset.current=null;setHistoryLoading(false);setHistoryMore(false);
     let history=await request(path,"log").catch(()=>[]);
@@ -359,7 +378,7 @@ function App() {
     } catch(e){if(valid())flash(String(e));}
     finally{if(valid()){historyPageTask.current=null;setHistoryLoading(false);}}
   }
-  async function refresh(r=repo,kind="full") {
+  async function refresh(r=repo,kind="full",forceHistory=false) {
     if(r.demo||!isCurrent()) return;
     if(refreshTask.current?.session===session)return refreshTask.current.promise;
     const task={session};
@@ -373,17 +392,20 @@ function App() {
       const checkedAt=Date.now();
       setWorkspace(current=>updateProjectStatus(current,state,checkedAt,kind==="worktree"));
       const previous=latest.current.repo;
-      const next={...state,demo:false};
+      const next={...state,demo:false,loadingStatus:false};
       const unchanged=JSON.stringify(previous)===JSON.stringify(next);
       if(!unchanged)setRepo(next);
-      if(!state.historyKey||state.historyKey!==previous.historyKey) {
+      if(historyOwner.current===session&&(forceHistory||(previous.historyKey&&state.historyKey!==previous.historyKey))) {
         await readHistory(r.path,session);
         if(!valid())return;
       }
       const current=latest.current;
       const visible=state.changes.filter(c=>inScope(c,current.scope));
-      if(!visible.some(c=>c.path===current.selected))setSelected(visible[0]?.path||"");
-      else if(unchanged&&!visible.find(c=>c.path===current.selected)?.conflict) {
+      if(previous.loadingStatus&&selectedRestore.current){
+        const desired=selectedRestore.current;selectedRestore.current="";
+        setSelected(visible.find(c=>c.path===desired)?.path||visible[0]?.path||"");
+      } else if(!visible.some(c=>c.path===current.selected))setSelected(visible[0]?.path||"");
+      else if(unchanged&&current.page==="changes"&&!visible.find(c=>c.path===current.selected)?.conflict) {
         // File contents can change while the Git status remains the same.
         const {selected:file,scope:tab}=current;
         const sequence=++contentSequence.current;
@@ -396,6 +418,16 @@ function App() {
     try{return await task.promise;}
     catch(e){if(valid()){forgetSummary(r.path);throw e;}}
     finally{if(refreshTask.current===task)refreshTask.current=null;}
+  }
+  async function refreshLight(path,owner){
+    if(lightRefreshTask.current?.owner===owner)return;
+    const task={owner};lightRefreshTask.current=task;
+    try{
+      const light=await request(path,"open_light");
+      if(activeSession.current!==owner||!latest.current.repo.loadingStatus)return;
+      setRepo(current=>current.path===path&&current.loadingStatus?{...current,...light,loadingStatus:true}:current);
+      if(historyOwner.current===owner)await readHistory(path,owner);
+    } finally {if(lightRefreshTask.current===task)lightRefreshTask.current=null;}
   }
   // A status read started before the write cannot confirm its result.
   function refreshAfterWrite(){
@@ -416,7 +448,7 @@ function App() {
     const pending=openTask.current;
     if(pending?.path===path&&pending.groupId===groupId&&pending.worktreeSource===worktreeSource)return pending.promise;
     const sequence=++openSequence.current;
-    cancelReads(["open","open_worktree"]);
+    cancelReads(["open","open_worktree","open_light","open_worktree_light"]);
     const summary=summaries.current.get(path);
     setOpening({name:summary?.name||path.split(/[\\/]/).pop(),summary});
     const promise=loadRepo(path,groupId,sequence,worktreeSource);
@@ -426,7 +458,8 @@ function App() {
   }
   async function loadRepo(path,groupId,sequence,worktreeSource) {
     try {
-      const state=worktreeSource?await request(worktreeSource,"open_worktree",path):await request(path,"open");
+      const light=worktreeSource?await request(worktreeSource,"open_worktree_light",path):await request(path,"open_light");
+      const state={...light,loadingStatus:true};
       if(sequence!==openSequence.current)return;
       cancelReads();
       const from=latest.current;
@@ -435,7 +468,8 @@ function App() {
       const ctx=registered.groups.flatMap(g=>g.projects).find(p=>p.path===state.path)?.context||{};
       activeSession.current=sequence;
       openTask.current=null;
-      recordSummary(state);
+      historyOwner.current=null;historyRestore.current=ctx.page==="history"?ctx.historyHash||"":"";
+      selectedRestore.current=ctx.selected||"";
       setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
@@ -446,8 +480,6 @@ function App() {
       setScope(ctx.scope||"work");setPage(ctx.page||"changes");setMode(ctx.mode||settings.diffMode);
       setMessage(ctx.message||"");setLogOpen(ctx.logOpen??true);setFolderClosed(ctx.folderClosed||{});
       const next=[state.path,...repos.filter(p=>p!==state.path)];setRepos(next);localStorage.setItem("branchdesk.repos",JSON.stringify(next));
-      flash("Repository opened");
-      await readHistory(state.path,sequence,ctx.page==="history"?ctx.historyHash:"");
     } catch(e){
       if(sequence===openSequence.current){
         forgetSummary(path);
@@ -456,6 +488,13 @@ function App() {
       }
     }
   }
+  useEffect(()=>{
+    if(repo.demo||session===null)return;
+    if(["changes","files","tools"].includes(page)&&repo.loadingStatus)
+      refresh().catch(e=>{if(isCurrent())flash(String(e));});
+    if(page==="history"&&historyOwner.current!==session)
+      readHistory(repo.path,session,historyRestore.current);
+  },[session,repo.path,repo.demo,page]);
   function disconnectProject(project) {
     if(busy||opening)return;
     if(!fileDrafts.discardProject(project))return;
@@ -504,6 +543,9 @@ function App() {
     const path=await open({directory:true,multiple:false});if(path) await openRepo(path);
   }
   async function operation(action,arg="") {
+    if(repo.loadingStatus&&["stage","unstage","stage_all","unstage_all","commit"].includes(action)){
+      flash("Loading local changes. Please try again when ready.");return;
+    }
     if(action==="fetch"&&!repo.demo)return fetchRepository(false);
     if(busy||autoFetchInFlight.current.has(repo.path))return;
     if(!repo.demo)forgetSummary(repo.path);
@@ -559,7 +601,7 @@ function App() {
     let live=true;
     const sequence=++contentSequence.current;
     const valid=()=>live&&isCurrent()&&sequence===contentSequence.current;
-    if(!selected || !selectedChange){setContent({original:"",modified:""});return;}
+    if(page!=="changes"||!selected || !selectedChange){setContent({original:"",modified:""});return;}
     if(repo.demo){
       const source=demoContents[selected]||{original:"",modified:""};
       const index=demoIndex[selected]??(selectedChange.index!==" "&&selectedChange.index!=="?"?source.modified:source.original);
@@ -567,18 +609,22 @@ function App() {
     }
     request(repo.path,"content",selected,scope==="staged"?"staged":"work").then(c=>{if(valid())setContent(c)}).catch(e=>{if(valid())flash(String(e))});
     return()=>{live=false};
-  },[selected,scope,repo,demoIndex]);
+  },[selected,scope,repo.path,repo.demo,selectedChange?.index,selectedChange?.work,selectedChange?.conflict,demoIndex,page]);
   useEffect(()=>{
     const key=e=>{
       if(dialog==="workspaces")return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setPalette(p=>!p);setQuery("");}
       if(e.key==="Escape"){setMenu("");setPalette(false);}
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r"){e.preventDefault();refresh().catch(e=>flash(String(e)));}
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r"){e.preventDefault();refresh(repo,"full",true).catch(e=>flash(String(e)));}
     };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
   },[repo,selected,dialog]);
   const watching=useRepoWatch(!repo.demo&&settings.refreshSeconds?repo.path:null,async(path,kind)=>{
     const owner=activeSession.current;
     if(latest.current.repo.path!==path)return;
+    if(latest.current.repo.loadingStatus){
+      if(kind!=="worktree")refreshLight(path,owner).catch(()=>{});
+      return;
+    }
     await refreshTask.current?.promise?.catch(()=>{});
     if(activeSession.current===owner&&latest.current.repo.path===path)
       refresh(latest.current.repo,kind==="worktree"?"worktree":"full").catch(()=>{});
@@ -588,7 +634,11 @@ function App() {
     if(!settings.refreshSeconds)return;
     // Periodic full scans recover missed events and filesystems without notifications.
     const seconds=watching?Math.max(60,settings.refreshSeconds):settings.refreshSeconds;
-    const timer=setInterval(()=>{if(!document.hidden&&!busy&&!merge)refresh().catch(()=>{});},seconds*1000);
+    const timer=setInterval(()=>{
+      if(document.hidden||busy||merge)return;
+      if(latest.current.repo.loadingStatus)refreshLight(repo.path,session).catch(()=>{});
+      else refresh().catch(()=>{});
+    },seconds*1000);
     return()=>clearInterval(timer);
   },[session,repo.path,repo.demo,selected,busy,merge,settings.refreshSeconds,watching]);
   async function fetchRepository(automatic) {
@@ -762,10 +812,10 @@ function App() {
           <span className="context-project" title={repo.name}><Folder size={15}/> {repo.name}</span>
           <button className="context-branch" aria-label="Browse current branch" title="Browse branches" onClick={()=>workspaceAction("branches")}>
             <GitBranch size={15}/> <span>{repo.branch||"Detached HEAD"}</span></button>
-          <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length?"context-clean":"")}
+          <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length&&!repo.loadingStatus?"context-clean":"")}
             aria-label="Review changed files" title="Review local changes" onClick={()=>workspaceAction("changes")}>
             {conflictCount?<CircleAlert size={14}/>:<Layers3 size={14}/>}
-            {conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
+            {repo.loadingStatus?"Checking changes…":conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
         </div>}
       </div>
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
@@ -800,7 +850,7 @@ function App() {
             {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
             <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
-        <BranchSidebar repo={repo} selection={page==="history"?logReference:selectedReference} onSelect={selectReference}
+        <BranchSidebar key={repo.path} repo={repo} selection={page==="history"?logReference:selectedReference} onSelect={selectReference}
           onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{setPage("branches");setCreateBranchOpen(true);}}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
@@ -818,7 +868,7 @@ function App() {
             <PanelWindow id="changes-files" title="Changed files" className="files-panel">
               <div className="panel-title"><span>Changes</span><span className="count">{repo.changes.length}</span></div>
               <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{stagedCount}</b></button></div>
-              <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">No {scope} changes</div>}
+              <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">{repo.loadingStatus?"Loading local changes…":`No ${scope} changes`}</div>}
                 {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
                   {!folderClosed[dir]&&files.map(c=><div key={c.path} className={"file-row "+(selected===c.path?"selected ":"")+(c.conflict?"conflicted":"")} onClick={()=>{setSelected(c.path);setScope(scope)}}>
@@ -836,7 +886,7 @@ function App() {
               <div className="commit-box"><label htmlFor="commit-msg"><GitCommitHorizontal size={15}/> Commit message</label>
                 <textarea id="commit-msg" placeholder="Describe your changes…" value={message} onChange={e=>setMessage(e.target.value)}/>
                 <button className="primary commit-btn" disabled={busy||!message.trim()||!stagedCount||conflictCount>0} onClick={()=>operation("commit",message)}><Check size={16}/> Commit {stagedCount?stagedCount+" file"+(stagedCount===1?"":"s"):""}</button>
-                {!!log.length&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
+                {(repo.demo||repo.branches.length>0||(!repo.branch&&!repo.loadingStatus))&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
               </div>
             </PanelWindow>
             <ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>
@@ -850,7 +900,7 @@ function App() {
                   <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
               </div>
-              {selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
+              {repo.loadingStatus?<div className="empty-diff">Loading local changes…</div>:selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
               <ReviewScroll key={JSON.stringify([repo.path,selected,scope,mode])}
                 identity={[repo.path,selected,scope,mode]} ready={!!(content.original||content.modified||content.binary||content.tooLarge)}>
                 {mode==="split"&&<div className="diff-labels"><span> {scope==="staged"?"HEAD":"Index"} <small>Original</small></span><span>{scope==="staged"?"Index":"Working tree"} <small>Modified</small></span></div>}
@@ -887,13 +937,13 @@ function App() {
       </main>
     </div>
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/>
-      {getSyncStatus(repo).state==="tracking"?<><span><ArrowUpFromLine size={13}/> {getSyncStatus(repo).ahead} ahead</span><span><ArrowDownToLine size={13}/> {getSyncStatus(repo).behind} behind</span></>:
+      {repo.loadingStatus?<span>Sync status not loaded</span>:getSyncStatus(repo).state==="tracking"?<><span><ArrowUpFromLine size={13}/> {getSyncStatus(repo).ahead} ahead</span><span><ArrowDownToLine size={13}/> {getSyncStatus(repo).behind} behind</span></>:
         <span title={getSyncStatus(repo).message}>{syncLabel(getSyncStatus(repo))}</span>}
       {autoFetchInFlight.current.has(repo.path)?<span role="status"><CloudDownload size={13}/> Fetching…</span>:
         fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       {terminalOpened&&!terminalVisible&&!repo.demo&&<button className="statusbar-terminal" title="Open terminal" aria-label="Open terminal"
         onClick={()=>{setTerminalVisible(true);setTerminalRequest(n=>n+1);}}><Terminal size={14}/> Terminal</button>}
-      <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
+      <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </>}
     <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}/>
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">

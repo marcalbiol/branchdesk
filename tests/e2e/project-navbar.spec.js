@@ -89,12 +89,14 @@ test("project tabs switch by keyboard and restore each worktree draft and diff p
   await page.keyboard.press("Alt+1");
   await expect(page.locator(".project-tab-wrap.active")).toContainText("main");
   await page.getByLabel("Commit message").fill("main draft");
+  await expect(page.locator(".diff-scroll")).toContainText("line 399");
   await page.locator(".diff-scroll").evaluate(el=>el.scrollTop=800);
   await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
   await page.keyboard.press("Alt+2");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   await page.keyboard.press("Alt+1");
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
+  await expect(page.locator(".diff-scroll")).toContainText("line 399");
   await expect.poll(()=>page.locator(".diff-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
   await expect.poll(()=>page.evaluate(()=>{
     const saved=JSON.parse(localStorage.getItem("branchdesk.workspace"));
@@ -118,7 +120,7 @@ test("project tabs remain available while another project opens",async({page})=>
       if(cmd==="cancel_git_reads"){window.cancelled.push(...args.requestIds);return;}
       if(cmd!=="git_request")throw Error(cmd);
       if(args.action==="log")return [];
-      if(args.action==="open"&&args.path==="/trees/b"){
+      if(["open","open_light"].includes(args.action)&&args.path==="/trees/b"){
         window.openB=args.requestId;
         await new Promise(resolve=>{window.finishB=resolve;});
       }

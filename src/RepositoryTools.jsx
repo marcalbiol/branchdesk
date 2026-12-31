@@ -68,7 +68,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
                 <span>{entry.bare?"Bare":branch||"Detached HEAD"}</span>
                 {!entry.bare&&!branch&&head&&<code title={head}>{head.slice(0,8)}</code>}
                 {current&&<span className="stat">Current</span>}
-                {current&&<span>{repo.changes.length?`${repo.changes.length} changed`:"Clean"}</span>}
+                {current&&<span>{repo.loadingStatus?"Checking changes…":repo.changes.length?`${repo.changes.length} changed`:"Clean"}</span>}
                 {entry.locked&&<span className="stat">Locked</span>}
                 {entry.missing&&<span className="stat">Missing</span>}
                 {entry.prunable&&<span className="stat">Prunable</span>}

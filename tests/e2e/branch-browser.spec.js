@@ -141,8 +141,10 @@ test("branch and tag selections request the corresponding history without switch
   await expect(browser.getByRole("button",{name:"master",exact:true}).locator(".primary-branch-icon")).toBeVisible();
   await browser.getByRole("button",{name:"topic",exact:true}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("branch_log:topic");
+  await browser.getByRole("button",{name:"Tags",exact:true}).click();
   await browser.getByRole("button",{name:"v2",exact:true}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("tag_log:v2");
+  await browser.getByRole("button",{name:"Remote",exact:true}).click();
   await browser.getByRole("button",{name:"origin/topic",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"View reference history"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("remote_log:origin/topic");

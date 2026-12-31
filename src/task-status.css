@@ -1,0 +1,9 @@
+.task-status{position:relative;margin-left:auto;display:flex;align-items:center;min-width:0}
+.task-status-button{display:flex;align-items:center;gap:7px;color:inherit;font-size:11px;padding:3px 6px;border-radius:4px}
+.task-status-button:hover{background:var(--accent-bg)}
+.task-spinner{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:task-spin .8s linear infinite}
+@keyframes task-spin{to{transform:rotate(360deg)}}
+.task-status-list{position:absolute;bottom:calc(100% + 8px);right:0;min-width:230px;max-width: min(420px,75vw);max-height:240px;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 20px #0005;padding:6px;z-index:15}
+.task-status-list>div{display:flex;flex-direction:column;gap:3px;padding:6px 8px}
+.task-status-list small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.task-spinner{animation:none}}

@@ -19,7 +19,7 @@ test.beforeEach(async({page})=>{
       if(cmd!=="git_request")throw Error(cmd);
       const {path,action,value,requestId}=args;
       const name=path.split("/").pop();
-      const key=name+"-"+action;
+      const key=name+"-"+(action==="open_light"?"open":action);
       window.requestIds[key]=requestId;
       window.calls[key]=(window.calls[key]||0)+1;
       const staged=window.staged===path;
@@ -79,11 +79,13 @@ for(const action of ["status","log","content"])test("A → B → A ignores old "
   await expect(page.locator(".repo-picker")).toContainText("alpha");
   await page.getByLabel("Commit message").fill("draft A");
   if(action==="status")await page.keyboard.press("Control+r");
+  if(action==="log")await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await waitForRequest(page,key);
   await choose(page,"beta");
   await expect(page.locator(".diff-scroll")).toContainText("beta content");
   await page.getByLabel("Commit message").fill("draft B");
   await choose(page,"alpha");
+  if(action==="log")await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:/Local changes/}).click();
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
@@ -112,9 +114,11 @@ test("A → B → A ignores content from an earlier refresh of the same file",as
 test("a new refresh supersedes pending opening history",async({page})=>{
   await page.evaluate(()=>window.hold("alpha-log"));
   await choose(page,"alpha");
+  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  expect(await page.evaluate(()=>window.calls["alpha-log"]||0)).toBe(0);
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await waitForRequest(page,"alpha-log");
   await page.keyboard.press("Control+r");
-  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
   await release(page,"alpha-log");
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
@@ -162,23 +166,25 @@ test("repeated reads share only an in-flight request for the same activation",as
   await release(page,"alpha-open");
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
   await page.evaluate(()=>window.hold("alpha-status"));
+  const before=await page.evaluate(()=>window.calls["alpha-status"]||0);
   await page.keyboard.press("Control+r");
   await waitForRequest(page,"alpha-status");
   await page.keyboard.press("Control+r");
-  expect(await page.evaluate(()=>window.calls["alpha-status"])).toBe(1);
+  expect(await page.evaluate(()=>window.calls["alpha-status"])).toBe(before+1);
   await release(page,"alpha-status");
   await page.keyboard.press("Control+r");
-  await expect.poll(()=>page.evaluate(()=>window.calls["alpha-status"])).toBe(2);
+  await expect.poll(()=>page.evaluate(()=>window.calls["alpha-status"])).toBe(before+2);
 });
 
 test("staging supersedes an earlier status read",async({page})=>{
   await choose(page,"alpha");
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
   await page.evaluate(()=>window.hold("alpha-status"));
+  const before=await page.evaluate(()=>window.calls["alpha-status"]||0);
   await page.keyboard.press("Control+r");
   await waitForRequest(page,"alpha-status");
   await page.getByTitle("Stage file").click();
-  await expect.poll(()=>page.evaluate(()=>window.calls["alpha-status"])).toBe(2);
+  await expect.poll(()=>page.evaluate(()=>window.calls["alpha-status"])).toBe(before+2);
   const staged=page.getByRole("button",{name:/^Staged/});
   await expect(staged).toContainText("1");
   await release(page,"alpha-status");

@@ -38,6 +38,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - A vertical navigation rail shows change and draft counts. The title bar shows the current project, branch and change status. File-type icons identify common source, config, script, markup and image files. File tree colors and badges indicate Git changes and unsaved drafts.
 - Browse and edit project files from the folder icon. The editor supports syntax highlighting, save, undo, redo, find and replace. Saving checks for external changes.
 - Per-project context for the selected file, view, draft commit message and panel state.
+- Project switching first loads the checkout and local branches. Local changes, Git history, remote references and tags load when their views are opened. Longer requests appear in the status bar.
 - Clone a remote repository or open an existing local repository. Manage Git remotes in **Repository tools → Remotes**.
 - Review staged and unstaged changes in split or inline views. Stage and unstage selected lines or hunks in supported text files.
 - Fold unchanged context in either diff view and expand individual regions as needed.
