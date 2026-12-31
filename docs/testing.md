@@ -1,5 +1,11 @@
 # Testing strategy
 
+Run configuration coverage includes `tests/run-profiles.test.js`, the mocked IPC flow in `tests/e2e/run-profiles.spec.js`, and the Rust `run_profiles` tests using disposable Git worktrees. Native tests exercise working directories and process termination. System credential-store availability requires platform validation.
+
+On Windows, build with `pnpm exec tauri build --debug --no-bundle` and run
+`node tests/desktop/windows-run-profiles.mjs` to exercise the WebView, npm launcher, process
+termination and a temporary system credential. The test removes its credential and temporary worktrees.
+
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 
 `tests/e2e/branch-browser.spec.js` covers compact navigation, reference search, tree expansion, local and remote branch and tag history without checkout, and the checked-out branch accent in both themes. Native tests verify remote reference listing and validated history requests for tags and remote branches.

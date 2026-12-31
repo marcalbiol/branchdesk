@@ -45,6 +45,7 @@ import {FileText} from "lucide-react";
 import WorkspaceHome from "./WorkspaceHome";
 import FileTypeIcon from "./FileTypeIcon";
 import {demoPatch,demoApply} from "./partial";
+import RunProfiles from "./RunProfiles.jsx";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -727,7 +728,7 @@ function App() {
       setPage("changes");
       if(stagedCount)selectScope("staged");
       requestAnimationFrame(()=>document.getElementById("commit-msg")?.focus());
-    } else if(["changes","branches","history","stashes","tools","pullRequests","operationLogs"].includes(id)){
+    } else if(["changes","branches","history","stashes","tools","pullRequests","operationLogs","runs"].includes(id)){
       setPage(id);
     } else if(id==="resolve"){
       const file=repo.changes.find(c=>c.conflict);
@@ -741,6 +742,7 @@ function App() {
   const actions=[
     ["Open repository",chooseRepo],["Refresh repository",()=>refresh().catch(e=>flash(String(e)))],
     ["Commit changes",()=>workspaceAction("commit")],["Manage branches",()=>workspaceAction("branches")],
+    ["Run configurations",()=>workspaceAction("runs")],
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -804,7 +806,7 @@ function App() {
       </aside>
       {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
-        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches"}[page]||"Branches"}</h1></div>
+        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches",runs:"Run configurations"}[page]||"Branches"}</h1></div>
           <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
         </div>
@@ -855,7 +857,7 @@ function App() {
                 <DiffView content={content} mode={mode}/></ReviewScroll>}
             </PanelWindow>
           </div>
-        </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+        </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo}/>:page==="tools"?<RepositoryTools key={repo.path} repo={repo} onOpen={path=>openRepo(path,undefined,repo.path)} onChanged={refreshAfterWrite}
@@ -893,6 +895,7 @@ function App() {
         onClick={()=>{setTerminalVisible(true);setTerminalRequest(n=>n+1);}}><Terminal size={14}/> Terminal</button>}
       <span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </>}
+    <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}/>
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">
       <h2>Remove project</h2><p>Remove <b>{projectToRemove.name}</b> from Branchdesk? Its files and Git repository will remain on disk.</p>
       <div><button className="secondary" onClick={()=>setProjectToRemove(null)}>Cancel</button>

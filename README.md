@@ -68,7 +68,7 @@ Branchdesk is an independent open-source project inspired by the workflow of IDE
 - Resolve text, binary and modify/delete conflicts. Inspect the merge base and navigate conflicted files.
 - Open an integrated terminal in the active repository, with multiple sessions per project, shell selection and Ctrl+backtick. Hiding the panel keeps sessions running, and the status bar can reopen it. Commands run with the current user's permissions.
 
-This is an early development release. Hosting-provider pull request integration and project run configurations are planned. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
+This is an early development release. Run configurations are available from the workspace navigation. Create a build, test, install or start profile with an executable, separate arguments, a worktree-relative directory and optional environment variables. Start and stop are explicit. Secret references use the system credential store and are never saved in workspace profiles. Linux requires a working Secret Service session. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
 
 ## Requirements
 

@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from "react";
 import {moveItem} from "./workspaceLayout.js";
-import {Layers3,History,GitBranch,Archive,GitFork,FileText,PanelTop,PanelLeftOpen,Folder,GitPullRequest} from "lucide-react";
+import {Layers3,History,GitBranch,Archive,GitFork,FileText,PanelTop,PanelLeftOpen,Folder,GitPullRequest,Play} from "lucide-react";
 
 const items=[
   ["files","Project files",Folder],["changes","Local changes",Layers3],["history","Git log",History],
   ["branches","Branches",GitBranch],["stashes","Stashes",Archive],
-  ["tools","Repository tools",GitFork],["pullRequests","Pull requests",GitPullRequest],["operationLogs","Operation logs",FileText]
+  ["tools","Repository tools",GitFork],["pullRequests","Pull requests",GitPullRequest],["operationLogs","Operation logs",FileText],["runs","Run configurations",Play]
 ];
 
 export default function WorkspaceNavigation({order,onReorder,page,onNavigate,changes=0,conflicts=0,drafts=0,collapsed,onExpand}) {

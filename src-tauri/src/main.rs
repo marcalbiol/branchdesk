@@ -21,6 +21,7 @@ mod repo_tools;
 mod revisions;
 mod stashes;
 mod terminal;
+mod run_profiles;
 use std::{
     fs,
     hash::{Hash, Hasher},
@@ -640,11 +641,13 @@ fn main() {
     use tauri::Manager;
     tauri::Builder::default()
         .manage(terminal::Terminals::default())
+        .manage(run_profiles::Runs::default())
         .manage(repo_watch::RepoWatch::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let terminals = window.state::<terminal::Terminals>().inner().clone();
                 terminals.close_all();
+                window.state::<run_profiles::Runs>().close_all();
             }
         })
         .plugin(tauri_plugin_dialog::init())
@@ -661,7 +664,13 @@ fn main() {
             terminal::terminal_write,
             terminal::terminal_ack,
             terminal::terminal_resize,
-            terminal::terminal_close
+            terminal::terminal_close,
+            run_profiles::run_start,
+            run_profiles::run_snapshot,
+            run_profiles::run_stop,
+            run_profiles::run_release,
+            run_profiles::run_secret_set,
+            run_profiles::run_secret_delete
         ])
         .run(tauri::generate_context!())
         .expect("error running Branchdesk");
