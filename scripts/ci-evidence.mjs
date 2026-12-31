@@ -21,7 +21,10 @@ export function validateRun(repo, sha, run, jobs) {
 }
 async function api(endpoint) {
   try {
-    const response = await fetch("https://api.github.com/" + endpoint, {
+    const url = new URL("https://api.github.com/" + endpoint);
+    url.searchParams.set("_", String(Date.now()));
+    const response = await fetch(url, {
+      cache:"no-store",
       headers:{"Accept":"application/vnd.github+json", "User-Agent":"Branchdesk-validation"},
       signal:AbortSignal.timeout(12000)
     });
