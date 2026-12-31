@@ -7,7 +7,7 @@ Branchdesk is a lightweight, read-first Git workspace for people switching betwe
 Prioritize the following increments using the existing Linear issues before creating new ones.
 
 1. Finish and validate read-only project browsing and diff navigation (MAR-50, MAR-11). Keep previews bounded and load directories on demand.
-2. Build on named workspaces, overlapping project memberships and checkout-specific restoration (MAR-21). Improve status and safe opening in the existing worktree list (MAR-23).
+2. Build on named workspaces, overlapping memberships and checkout-specific restoration (MAR-21), and the worktree list with guarded opening (MAR-23). Follow up with branch and worktree creation from an explicit revision (MAR-80).
 3. Measure the warm project summary and refreshed diff separately in a native release. Aim for summary p95 below 150 ms. Retain the resource and diff baselines (MAR-15, MAR-17, MAR-18, MAR-19, MAR-20) and verify stale responses cannot cross project boundaries.
 4. Add hosted review queues and pull-request context when needed (MAR-10). System Git already handles local operations against configured remotes.
 5. Treat execution profiles and service management as optional follow-ups (MAR-12, MAR-24, MAR-26). Never run project scripts automatically when opening a project.

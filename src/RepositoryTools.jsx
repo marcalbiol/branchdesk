@@ -2,6 +2,7 @@ import React, {useEffect,useState} from "react";
 import {FolderOpen, History, Tag, FileText, GitFork} from "lucide-react";
 import {request} from "./api";
 import RemoteTools from "./RemoteTools";
+import "./worktrees.css";
 
 const tabs=[["worktrees","Worktrees",FolderOpen],["remotes","Remotes",GitFork],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
 export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRemoteAction,initialTab="worktrees"}) {
@@ -9,6 +10,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
   const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
   const [branch,setBranch]=useState(""),[reference,setReference]=useState("HEAD"),[busy,setBusy]=useState(false);
   const [file,setFile]=useState(""),[blameFile,setBlameFile]=useState("");
+  const [worktreeRefresh,setWorktreeRefresh]=useState(0);
   async function load(kind=tab) {
     if(repo.demo||kind==="remotes"){setEntries([]);return;}
     const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[kind];
@@ -22,7 +24,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     request(repo.path,action,tab==="blame"?blameFile:"").then(r=>{if(live)setEntries(r);})
       .catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
-  },[repo.path,repo.demo,tab,blameFile]);
+  },[repo.path,repo.demo,tab,blameFile,worktreeRefresh]);
   function start(action,entry=null) {
     setName("");setPath("");setBranch(repo.branches.find(b=>b!==repo.branch)||"");
     setReference(entry?.hash||"HEAD");setError("");setDialog({action,entry});
@@ -47,11 +49,45 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     {repo.demo&&<p>Open a local repository to use these tools.</p>}
     {error&&!dialog&&<div role="alert" className="empty-list">{error}</div>}
     {tab==="remotes"&&<RemoteTools repo={repo} onAdd={onAddRemote} onAction={onRemoteAction}/>}
-    {tab==="worktrees"&&<><button className="primary back-branches" disabled={repo.demo} onClick={()=>start("worktree_add")}>Add worktree</button>
-      {entries.map(e=><div className="branch-card" key={e.path}><FolderOpen size={16}/><b>{e.path}</b><span>{e.branch||"Detached"}</span>
-        <div className="branch-actions"><button className="secondary" onClick={()=>onOpen(e.path)}>Open</button>
-          <button className="secondary" onClick={()=>start(e.locked?"worktree_unlock":"worktree_lock",e)}>{e.locked?"Unlock":"Lock"}</button>
-          <button className="secondary" disabled={e.locked} onClick={()=>start("worktree_remove",e)}>Remove</button></div></div>)}</>}
+    {tab==="worktrees"&&<>
+      <div className="worktree-toolbar">
+        <button className="primary" disabled={repo.demo||busy} onClick={()=>start("worktree_add")}>Add worktree</button>
+        <button className="secondary" disabled={repo.demo||busy} onClick={()=>setWorktreeRefresh(count=>count+1)}>Refresh worktrees</button>
+      </div>
+      <ul className="worktree-list" aria-label="Worktrees">
+        {entries.map(entry=>{
+          const current=entry.current??entry.path===repo.path;
+          const unavailable=entry.bare||entry.missing||entry.prunable||entry.unavailable;
+          const branch=current?repo.branch:entry.branch;
+          const head=current?"":entry.head;
+          return <li className="branch-card worktree-card" key={entry.path}>
+            <FolderOpen size={17} aria-hidden="true"/>
+            <div className="worktree-info">
+              <b className="worktree-path" title={entry.path}>{entry.path}</b>
+              <div className="worktree-meta">
+                <span>{entry.bare?"Bare":branch||"Detached HEAD"}</span>
+                {!entry.bare&&!branch&&head&&<code title={head}>{head.slice(0,8)}</code>}
+                {current&&<span className="stat">Current</span>}
+                {current&&<span>{repo.changes.length?`${repo.changes.length} changed`:"Clean"}</span>}
+                {entry.locked&&<span className="stat">Locked</span>}
+                {entry.missing&&<span className="stat">Missing</span>}
+                {entry.prunable&&<span className="stat">Prunable</span>}
+                {entry.unavailable&&<span className="stat">Unavailable</span>}
+                {!current&&!unavailable&&!entry.locked&&<span className="stat">Available</span>}
+              </div>
+            </div>
+            <div className="branch-actions">
+              <button className="secondary" disabled={busy||current||unavailable}
+                aria-label={`Open ${entry.path}`} onClick={()=>onOpen(entry.path)}>Open</button>
+              <button className="secondary" disabled={busy||entry.bare}
+                onClick={()=>start(entry.locked?"worktree_unlock":"worktree_lock",entry)}>{entry.locked?"Unlock":"Lock"}</button>
+              <button className="secondary" disabled={busy||entry.locked||entry.bare}
+                onClick={()=>start("worktree_remove",entry)}>Remove</button>
+            </div>
+          </li>;
+        })}
+      </ul>
+    </>}
     {tab==="reflog"&&entries.map((e,i)=><div className="branch-card" key={e.reference+i}><code>{e.reference}</code><b>{e.message}</b>
       <button className="secondary" onClick={()=>start("recover_branch",e)}>Recover as branch</button></div>)}
     {tab==="tags"&&<><button className="primary back-branches" disabled={repo.demo} onClick={()=>start("tag_create")}>Create tag</button>

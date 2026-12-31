@@ -399,22 +399,22 @@ function App() {
     refreshTask.current=null;
     return refresh();
   }
-  async function openRepo(path,groupId) {
+  async function openRepo(path,groupId,worktreeSource="") {
     setMenu(""); if(!path)return;
     const pending=openTask.current;
-    if(pending?.path===path&&pending.groupId===groupId)return pending.promise;
+    if(pending?.path===path&&pending.groupId===groupId&&pending.worktreeSource===worktreeSource)return pending.promise;
     const sequence=++openSequence.current;
-    cancelReads(["open"]);
+    cancelReads(["open","open_worktree"]);
     const summary=summaries.current.get(path);
     setOpening({name:summary?.name||path.split(/[\\/]/).pop(),summary});
-    const promise=loadRepo(path,groupId,sequence);
-    openTask.current={path,groupId,promise};
+    const promise=loadRepo(path,groupId,sequence,worktreeSource);
+    openTask.current={path,groupId,worktreeSource,promise};
     try {await promise;}
     finally {if(openTask.current?.promise===promise)openTask.current=null;}
   }
-  async function loadRepo(path,groupId,sequence) {
+  async function loadRepo(path,groupId,sequence,worktreeSource) {
     try {
-      const state=await request(path,"open");
+      const state=worktreeSource?await request(worktreeSource,"open_worktree",path):await request(path,"open");
       if(sequence!==openSequence.current)return;
       cancelReads();
       const from=latest.current;
@@ -846,7 +846,7 @@ function App() {
         </>:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
-          onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo}/>:page==="tools"?<RepositoryTools repo={repo} onOpen={openRepo} onChanged={refreshAfterWrite}
+          onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo}/>:page==="tools"?<RepositoryTools key={repo.path} repo={repo} onOpen={path=>openRepo(path,undefined,repo.path)} onChanged={refreshAfterWrite}
           initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
           <HistoryConsoleTabs key={repo.path} repo={repo}>{logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
             branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}

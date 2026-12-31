@@ -206,9 +206,18 @@ fn execute(
     arg: Option<&str>,
     value: Option<&str>,
 ) -> Result<Value, String> {
+    let a = arg.unwrap_or("");
+    let v = value.unwrap_or("");
+    let checkout = if action == "open_worktree" {
+        Some(repo_tools::open_worktree(Path::new(path), a)?)
+    } else {
+        None
+    };
     // Ask Git for both paths together. A linked worktree has its own
     // operation markers, which may live outside the checkout.
-    let (repo, git_dir) = if matches!(action, "open" | "status") {
+    let (repo, git_dir) = if let Some(target) = &checkout {
+        (target.root.clone(), Some(target.git_dir.clone()))
+    } else if matches!(action, "open" | "status") {
         let paths = git(
             Path::new(path),
             &["rev-parse", "--show-toplevel", "--absolute-git-dir"],
@@ -221,8 +230,6 @@ fn execute(
     } else {
         (root(path)?, None)
     };
-    let a = arg.as_deref().unwrap_or("");
-    let v = value.as_deref().unwrap_or("");
     match action {
         "worktree_status" => Ok(json!({ "changes": changes(&repo)? })),
         "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
@@ -242,7 +249,7 @@ fn execute(
         }
         "rebase_preview" => rebase::preview(&repo, a),
         "rebase_start" => rebase::start(&repo, serde_json::from_str(v).map_err(|e| e.to_string())?),
-        "worktree_list" => repo_tools::worktrees(&repo),
+        "worktree_list" => repo_tools::worktree_list(&repo),
         "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" => {
             repo_tools::worktree_action(&repo, action, a, v)
         }
@@ -279,7 +286,7 @@ fn execute(
                 pair["target"].as_str().ok_or("Missing revision")?,
             )
         }
-        "open" | "status" => {
+        "open" | "open_worktree" | "status" => {
             let branch = optional_git(&repo, &["branch", "--show-current"])
                 .trim()
                 .to_string();
@@ -307,11 +314,13 @@ fn execute(
             let upstream = if sync["state"] == "tracking" {
                 format!("{}\t{}", sync["ahead"], sync["behind"])
             } else { String::new() };
-            Ok(
-                json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
-                    "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes,"remoteDetails":remote_details,
-                    "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"syncStatus":sync,"inProgress":operation}),
-            )
+            let status = json!({"path":repo.to_string_lossy(),"name":repo.file_name().unwrap_or_default().to_string_lossy(),
+                "branch":branch,"branches":branches,"historyKey":history_key,"remotes":remotes,"remoteDetails":remote_details,
+                "changes":changes(&repo)?,"aheadBehind":upstream.trim(),"syncStatus":sync,"inProgress":operation});
+            if let Some(target) = checkout {
+                target.recheck(Path::new(a))?;
+            }
+            Ok(status)
         }
         "content" => {
             if a.is_empty()
@@ -582,7 +591,7 @@ async fn git_request(
 ) -> Result<Value, String> {
     // Mutations, including fetch, must finish independently of navigation.
     let id = request_id.filter(|id| id.len() <= 100 &&
-        matches!(action.as_str(), "open" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
+        matches!(action.as_str(), "open" | "open_worktree" | "status" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
             "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
@@ -1731,6 +1740,67 @@ mod tests {
         f.call("worktree_remove", Some(listed_path), None).unwrap();
         assert!(!location.exists());
     }
+    #[test]
+    fn worktree_list_and_open_keep_exact_checkout_identity() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let linked = f.dir.join("first").join("checkout");
+        let detached = f.dir.join("second").join("checkout");
+        let missing = f.dir.join("missing");
+        let nested = f.repo.join("nested");
+        for path in [&linked, &detached] {
+            fs::create_dir(path.parent().unwrap()).unwrap();
+        }
+        for (path, args) in [
+            (&linked, vec!["-b", "feature"]),
+            (&detached, vec!["--detach"]),
+            (&missing, vec!["--detach"]),
+            (&nested, vec!["--detach"]),
+        ] {
+            let mut command = vec!["worktree", "add"];
+            command.extend(args);
+            command.extend([path.to_str().unwrap(), "HEAD"]);
+            git(&f.repo, &command).unwrap();
+        }
+        git(&f.repo, &["worktree", "lock", linked.to_str().unwrap()]).unwrap();
+        fs::remove_dir_all(&missing).unwrap();
+        fs::remove_dir_all(&nested).unwrap();
+        fs::create_dir(&nested).unwrap();
+        GIT_CALLS.set(0);
+        let list = f.call("worktree_list", None, None).unwrap();
+        assert_eq!(GIT_CALLS.get(), 2, "one root lookup and one list, regardless of worktree count");
+        let entry = |path: &Path| {
+            list.as_array().unwrap().iter().find(|row| {
+                row["path"].as_str().is_some_and(|p| Path::new(p) == path)
+            }).unwrap()
+        };
+        assert_eq!(entry(&f.repo)["current"], true);
+        assert_eq!(entry(&linked)["locked"], true);
+        assert_eq!(entry(&linked)["branch"], "feature");
+        assert_eq!(entry(&detached)["branch"], "");
+        assert_eq!(entry(&missing)["missing"], true);
+        assert_eq!(entry(&missing)["prunable"], true);
+        let open = |path: &Path| {
+            f.call("open_worktree", entry(path)["path"].as_str(), None)
+        };
+        let feature = open(&linked).unwrap();
+        assert_eq!(feature["branch"], "feature");
+        assert_eq!(feature["path"], entry(&linked)["path"]);
+        assert_eq!(open(&detached).unwrap()["branch"], "");
+        assert!(open(&missing).unwrap_err().contains("missing or unavailable"));
+        assert!(open(&nested).unwrap_err().contains("no longer belongs"));
+
+        fs::rename(&linked, f.dir.join("moved")).unwrap();
+        fs::create_dir(&linked).unwrap();
+        fs::copy(detached.join(".git"), linked.join(".git")).unwrap();
+        assert!(open(&linked).unwrap_err().contains("no longer belongs"));
+        fs::remove_file(linked.join(".git")).unwrap();
+        git(&linked, &["init", "-b", "unrelated"]).unwrap();
+        assert!(open(&linked).unwrap_err().contains("no longer belongs"));
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+    }
+
     #[test]
     fn tags_reflog_recovery_and_blame() {
         let f = Fixture::new();

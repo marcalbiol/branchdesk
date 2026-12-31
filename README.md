@@ -15,7 +15,7 @@ Projects are selected in the Projects bar. Use **Manage workspaces** to group co
 1. Use **Connect repository** to open each local repository or clone it with system Git.
 2. Select a workspace and project in the top navigation. Choose a dropdown or project tabs under **Settings → Project navigation**.
 3. Open **Local changes** for staged and unstaged diffs, or **Git log** to browse the commit graph. Select a reference on the left to filter the log and select a commit to see changed files and details on the right. Open a file diff with **Show Diff**, Ctrl+D from the file list, or a double-click. Use **Branches** to manage and compare branches.
-4. Open **Repository tools → Worktrees** to inspect or open an existing worktree. Opening it makes it a repository in the workspace.
+4. Open **Repository tools → Worktrees** to see each checkout's full path, branch and availability. Open an existing checkout from that list to add it to the workspace. Branchdesk checks whether the checkout still belongs to the repository before switching.
 
 File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.
 

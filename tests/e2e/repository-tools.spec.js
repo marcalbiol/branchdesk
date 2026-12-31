@@ -1,5 +1,89 @@
 import {test, expect} from "@playwright/test";
 
+test("worktree navigation distinguishes paths and rejects stale opens",async({page})=>{
+  await page.addInitScript(()=>{
+    const repo={path:"/main/checkout",name:"checkout",branch:"main",branches:["main","topic"],remotes:[],changes:[]};
+    window.worktreeCalls=[];
+    window.cancelledWorktreeReads=[];
+    window.delayLinkedOpen=true;
+    window.currentWorktreeBranch=repo.branch;
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return repo.path;
+      if(cmd==="cancel_git_reads"){window.cancelledWorktreeReads.push(...args.requestIds);return;}
+      if(cmd!=="git_request")throw Error("Unexpected "+cmd);
+      window.worktreeCalls.push(args);
+      if(args.action==="log")return [];
+      if(args.action==="status"&&args.path===repo.path)return {...repo,branch:window.currentWorktreeBranch};
+      if(args.action==="worktree_list")return [
+        {path:repo.path,branch:"main",head:"123456789abc",current:true},
+        {path:"/linked/checkout",branch:"topic",locked:true},
+        {path:"/detached/checkout",branch:"",head:"abcdef123456"},
+        {path:"/missing/checkout",branch:"gone",missing:true,prunable:true},
+        {path:"/bare/checkout",bare:true}
+      ];
+      if(args.action==="open_worktree"){
+        if(args.arg==="/detached/checkout")throw Error("Worktree path no longer belongs to this repository.");
+        if(args.arg==="/linked/checkout"&&args.path===repo.path){
+          if(window.delayLinkedOpen){
+            window.delayLinkedOpen=false;
+            await new Promise(resolve=>{window.releaseWorktree=resolve;});
+          }
+          return {...repo,path:args.arg,branch:"topic"};
+        }
+        throw Error("Unexpected worktree");
+      }
+      if(args.action==="open"&&args.path===repo.path)return repo;
+      throw Error("Unexpected Git action "+args.action);
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("main");
+  await page.getByRole("button",{name:"Repository tools"}).click();
+  const list=page.getByRole("list",{name:"Worktrees",exact:true});
+  const row=path=>list.getByRole("listitem").filter({has:page.getByText(path,{exact:true})});
+  const open=path=>row(path).getByRole("button",{name:"Open "+path,exact:true});
+  await expect(row("/main/checkout")).toContainText("Current");
+  await expect(open("/main/checkout")).toBeDisabled();
+  await expect(row("/linked/checkout")).toContainText("topic");
+  await expect(row("/linked/checkout")).toContainText("Locked");
+  await expect(row("/detached/checkout")).toContainText("Detached HEAD");
+  await expect(row("/detached/checkout")).toContainText("abcdef12");
+  await expect(row("/missing/checkout")).toContainText("Missing");
+  await expect(row("/missing/checkout")).toContainText("Prunable");
+  await expect(open("/missing/checkout")).toBeDisabled();
+  await expect(row("/bare/checkout")).toContainText("Bare");
+  await expect(open("/bare/checkout")).toBeDisabled();
+  await page.evaluate(()=>{window.currentWorktreeBranch="externally-changed";});
+  await page.keyboard.press("Control+r");
+  await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("externally-changed");
+  await expect(row("/main/checkout").getByText("externally-changed",{exact:true})).toBeVisible();
+  await page.evaluate(()=>{window.currentWorktreeBranch="";});
+  await page.keyboard.press("Control+r");
+  await expect(row("/main/checkout").getByText("Detached HEAD",{exact:true})).toBeVisible();
+  await expect(row("/main/checkout").locator("code")).toHaveCount(0);
+  await open("/linked/checkout").click();
+  await expect.poll(()=>page.evaluate(()=>typeof window.releaseWorktree)).toBe("function");
+  await open("/detached/checkout").click();
+  await expect(page.getByRole("status").filter({hasText:"Worktree path no longer belongs to this repository."})).toBeVisible();
+  expect(await page.evaluate(()=>{
+    const pending=window.worktreeCalls.find(call=>call.action==="open_worktree");
+    return window.cancelledWorktreeReads.includes(pending.requestId);
+  })).toBe(true);
+  await page.evaluate(async()=>{
+    window.releaseWorktree();
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("Detached HEAD");
+  await open("/linked/checkout").click();
+  await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("topic");
+  expect(await page.evaluate(()=>window.worktreeCalls.filter(call=>call.action==="open_worktree")
+    .map(({path,arg})=>[path,arg]))).toEqual([
+    ["/main/checkout","/linked/checkout"],["/main/checkout","/detached/checkout"],["/main/checkout","/linked/checkout"]
+  ]);
+});
+
 test("repository tools navigate and guard mutations",async({page})=>{
   await page.addInitScript(()=>{
     window.calls=[];

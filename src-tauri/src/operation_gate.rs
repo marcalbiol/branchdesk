@@ -29,7 +29,7 @@ pub struct Permit {
 // Unknown actions are treated as mutations.
 fn is_read(action: &str) -> bool {
     matches!(action,
-        "open" | "status" | "worktree_status" | "project_files" | "project_file_search"
+        "open" | "open_worktree" | "status" | "worktree_status" | "project_files" | "project_file_search"
         | "project_file_preview" | "branch_info" | "branch_log" | "tag_log" | "remote_log"
         | "remote_list" | "rebase_preview" | "worktree_list" | "reflog" | "blame"
         | "tag_list" | "stash_list" | "stash_show" | "partial_diff" | "revision_files"

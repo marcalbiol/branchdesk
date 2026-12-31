@@ -1,6 +1,6 @@
-use super::{git, revisions, run};
+use super::{git, git_path, revisions, run};
 use serde_json::{json, Value};
-use std::path::{Component, Path};
+use std::{fs, path::{Component, Path, PathBuf}};
 
 fn name(repo: &Path, value: &str, tag: bool) -> Result<(), String> {
     if value.is_empty() || value.starts_with('-') || value.contains(['\n', '\r', '\0']) {
@@ -21,6 +21,7 @@ pub fn worktrees(repo: &Path) -> Result<Value, String> {
             let mut branch = "";
             let mut locked = false;
             let mut bare = false;
+            let mut prunable = false;
             for field in record.split('\0') {
                 if let Some(v) = field.strip_prefix("worktree ") {
                     path = v;
@@ -32,16 +33,120 @@ pub fn worktrees(repo: &Path) -> Result<Value, String> {
                     locked = true;
                 } else if field == "bare" {
                     bare = true;
+                } else if field == "prunable" || field.starts_with("prunable ") {
+                    prunable = true;
                 }
             }
             if path.is_empty() {
                 None
             } else {
-                Some(json!({"path":path,"head":head,"branch":branch,"locked":locked,"bare":bare}))
+                Some(json!({"path":path,"head":head,"branch":branch,"locked":locked,"bare":bare,"prunable":prunable}))
             }
         })
         .collect();
     Ok(json!(entries))
+}
+
+pub fn worktree_list(repo: &Path) -> Result<Value, String> {
+    let mut list = worktrees(repo)?;
+    for entry in list.as_array_mut().into_iter().flatten() {
+        let path = Path::new(entry["path"].as_str().unwrap_or_default());
+        let current = path == repo;
+        let metadata = fs::metadata(path);
+        let missing = metadata.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        let unavailable = !missing && !metadata.is_ok_and(|m| m.is_dir());
+        entry["current"] = json!(current);
+        entry["missing"] = json!(missing);
+        entry["unavailable"] = json!(unavailable);
+    }
+    Ok(list)
+}
+
+const WRONG_WORKTREE: &str = "Worktree path no longer belongs to this repository.";
+const UNAVAILABLE_WORKTREE: &str = "Worktree path is missing or unavailable.";
+
+#[derive(PartialEq, Eq)]
+pub struct Checkout {
+    pub root: PathBuf,
+    pub git_dir: PathBuf,
+    canonical_root: PathBuf,
+    canonical_git_dir: PathBuf,
+    common_dir: PathBuf,
+}
+
+fn checkout(path: &Path) -> Result<Checkout, String> {
+    let canonical_root = fs::canonicalize(path).map_err(|_| UNAVAILABLE_WORKTREE)?;
+    let path = git_path(&canonical_root);
+    let flags = ["--show-toplevel", "--absolute-git-dir", "--git-common-dir"];
+    let output = git(&path, &[
+        "rev-parse", "--path-format=absolute", flags[0], flags[1], flags[2],
+    ]).map_err(|_| WRONG_WORKTREE)?;
+    let mut lines = output.lines();
+    let [root, git_dir, common_dir] = match (lines.next(), lines.next(), lines.next(), lines.next()) {
+        (Some(root), Some(dir), Some(common), None) => [root, dir, common].map(PathBuf::from),
+        _ => {
+            // A legal path can itself contain a newline. Ask for each path
+            // separately and remove only the record terminator.
+            let read = |flag| {
+                git(&path, &["rev-parse", "--path-format=absolute", flag])
+                    .map(|s| PathBuf::from(s.strip_suffix('\n').unwrap_or(&s)))
+                    .map_err(|_| WRONG_WORKTREE)
+            };
+            [read(flags[0])?, read(flags[1])?, read(flags[2])?]
+        }
+    };
+    if fs::canonicalize(&root).map_err(|_| WRONG_WORKTREE)? != canonical_root {
+        return Err(WRONG_WORKTREE.into());
+    }
+    let canonical_git_dir = fs::canonicalize(&git_dir).map_err(|_| WRONG_WORKTREE)?;
+    let common_dir = fs::canonicalize(common_dir).map_err(|_| WRONG_WORKTREE)?;
+    Ok(Checkout { root, git_dir, canonical_root, canonical_git_dir, common_dir })
+}
+
+impl Checkout {
+    pub fn recheck(&self, path: &Path) -> Result<(), String> {
+        if self != &checkout(path)? {
+            return Err(WRONG_WORKTREE.into());
+        }
+        Ok(())
+    }
+}
+
+pub fn open_worktree(source: &Path, path: &str) -> Result<Checkout, String> {
+    let source = checkout(source)?;
+    let list = worktrees(&source.root)?;
+    let entries = list.as_array().ok_or(WRONG_WORKTREE)?;
+    let (index, entry) = entries.iter().enumerate()
+        .find(|(_, entry)| entry["path"] == path)
+        .ok_or("Worktree is no longer registered. Refresh the list and try again.")?;
+    let path = Path::new(path);
+    if !path.is_absolute() || entry["bare"] == true {
+        return Err(UNAVAILABLE_WORKTREE.into());
+    }
+    let target = checkout(path)?;
+    if target.common_dir != source.common_dir || entry["prunable"] == true {
+        return Err(WRONG_WORKTREE.into());
+    }
+    // Linked checkouts have a separate admin directory that points back
+    // to their .git file. A copied .git file still points to the other checkout.
+    if index > 0 {
+        let backlink = fs::read_to_string(target.git_dir.join("gitdir")).map_err(|_| WRONG_WORKTREE)?;
+        let backlink = target.git_dir.join(backlink.strip_suffix('\n').unwrap_or(&backlink));
+        if fs::canonicalize(backlink).map_err(|_| WRONG_WORKTREE)?
+            != fs::canonicalize(path.join(".git")).map_err(|_| WRONG_WORKTREE)?
+        {
+            return Err(WRONG_WORKTREE.into());
+        }
+    }
+    // Different registered paths must not resolve to the same checkout.
+    if entries.iter().enumerate().any(|(i, entry)| {
+        i != index && entry["path"].as_str()
+            .and_then(|other| fs::canonicalize(other).ok())
+            .is_some_and(|other| other == target.canonical_root)
+    }) {
+        return Err(WRONG_WORKTREE.into());
+    }
+    Ok(target)
 }
 
 pub fn worktree_action(

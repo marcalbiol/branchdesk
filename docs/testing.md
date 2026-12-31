@@ -320,7 +320,13 @@ Run `node tests/desktop/windows-context.mjs` after building the release on
 Windows. Set `BRANCHDESK_RELEASE_EXE` if the executable is elsewhere.
 The test uses linked temporary worktrees and a local bare remote with a
 delayed upload-pack. It checks native cancellation, navigation during fetch,
-and independent drafts and diffs. The Rust tests also cancel a running child
+and independent drafts and diffs. It also checks the Worktrees list with
+repeated checkout names, a locked linked checkout, detached HEAD and a missing
+directory. A refresh after an external branch change must update the current
+row. A different repository substituted after listing must be rejected
+without changing the active checkout. Opening the valid locked link must
+restore its draft. The test captures the list under
+`.branchdesk/validation/MAR-23/`. The Rust tests also cancel a running child
 process. Renderer tests cover stale responses, pending opens and manual and
 automatic fetches. Fetches finish in their original repository when switching
 projects, since they can update Git references.

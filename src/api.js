@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { addLog } from "./operationLog.js";
 export const isDesktop = () => Boolean(window.__TAURI_INTERNALS__);
-const readActions = new Set(["open", "status", "worktree_status", "content", "log", "log_page", "history_search",
+const readActions = new Set(["open", "open_worktree", "status", "worktree_status", "content", "log", "log_page", "history_search",
   "commit_info","commit_children","commit_tree","commit_file","commit_local_file","commit_compare"]);
 const pendingReads = new Map();
 const instance = Math.random().toString(36).slice(2);
