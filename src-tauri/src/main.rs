@@ -670,7 +670,9 @@ fn main() {
             run_profiles::run_stop,
             run_profiles::run_release,
             run_profiles::run_secret_set,
-            run_profiles::run_secret_delete
+            run_profiles::run_secret_delete,
+            run_profiles::run_package_info,
+            run_profiles::run_package_start
         ])
         .run(tauri::generate_context!())
         .expect("error running Branchdesk");

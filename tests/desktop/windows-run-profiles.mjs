@@ -19,6 +19,7 @@ try {
     mkdirSync(path);
     execFileSync("git",["init","-b","main",path],{env,stdio:"pipe"});
   }
+  writeFileSync(join(paths[0],"package.json"),JSON.stringify({scripts:{fixture:"node -e \"console.log('package-ok')\""}},null,2));
   const server=createServer();
   await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
   const port=server.address().port;await new Promise(ok=>server.close(ok));
@@ -39,6 +40,18 @@ try {
   },paths.map(p=>p.replaceAll("\\","/")));
   await page.reload();
   const invoke=(cmd,args)=>page.evaluate(({cmd,args})=>window.__TAURI_INTERNALS__.invoke(cmd,args),{cmd,args});
+  await expect(page.getByLabel("Package script",{exact:true})).toHaveValue("fixture");
+  await page.getByRole("button",{name:"Run fixture"}).click();
+  await expect(page.getByLabel("Run output")).toContainText("package-ok");
+  await expect(page.getByRole("button",{name:"Run fixture"})).toBeVisible();
+  await page.getByRole("button",{name:"Hide",exact:true}).click();
+  await page.getByRole("button",{name:"Project files",exact:true}).click();
+  await page.getByRole("treeitem",{name:"package.json"}).click();
+  await expect(page.locator(".run-script-glyph")).toHaveCount(1,{timeout:20000});
+  await page.locator(".run-script-glyph").click();
+  await expect(page.locator(".run-output pre").last()).toContainText("package-ok");
+  await expect(page.getByRole("button",{name:"Run fixture"})).toBeVisible();
+  await page.getByRole("button",{name:"Hide",exact:true}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Run configurations"}).click();
   await page.getByRole("button",{name:"New configuration"}).click();
   await page.getByLabel("Name",{exact:true}).fill("Fixture");
@@ -48,12 +61,13 @@ try {
   await page.getByLabel("Environment (non-sensitive JSON object)").fill('{"MODE":"fixture"}');
   await page.getByRole("button",{name:"Save configuration"}).click();
   await page.getByRole("button",{name:"Start Fixture"}).click();
-  await expect(page.locator(".run-output pre")).toContainText("mode=fixture");
-  await expect(page.locator(".run-output pre")).toContainText("work tree A");
-  await page.getByRole("button",{name:"Stop",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Stop",exact:true})).toHaveCount(0);
-  await page.locator(".run-output").getByRole("button",{name:"Close"}).click();
-  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page.locator(".run-output pre").last()).toContainText("mode=fixture");
+  await expect(page.locator(".run-output pre").last()).toContainText("work tree A");
+  const fixtureRun=page.locator(".run-output").last();
+  await fixtureRun.getByRole("button",{name:"Stop",exact:true}).click();
+  await expect(fixtureRun.getByRole("button",{name:"Stop",exact:true})).toHaveCount(0);
+  await page.locator(".run-output").last().getByRole("button",{name:"Close"}).click();
+  await page.locator(".run-close").click();
   writeFileSync(join(paths[1],"package.json"),JSON.stringify({scripts:{fixture:"node -e \"console.log('npm-ok')\""}}));
   await invoke("run_start",{id:"npm-fixture",path:paths[1],profile:{executable:"npm",
     args:["run","fixture"],cwd:".",env:{},secrets:{}}});
@@ -82,7 +96,12 @@ try {
   console.log("Windows WebView run profiles, process stop and system credentials passed.");
 } finally {
   if(secretSaved&&page)await page.evaluate(reference=>window.__TAURI_INTERNALS__.invoke("run_secret_delete",{reference}),reference).catch(()=>{});
-  if(child&&child.exitCode===null){child.kill();await sleep(1500);}
+  if(child&&child.exitCode===null){
+    const exited=new Promise(ok=>child.once("exit",()=>ok(true)));
+    try {execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",
+      "(Get-Process -Id "+child.pid+").CloseMainWindow()"],{stdio:"ignore",timeout:10000});}catch{}
+    if(!await Promise.race([exited,sleep(10000,false)])){child.kill();await sleep(1500);}
+  }
   if(browser)await Promise.race([browser.close().catch(()=>{}),sleep(1500)]);
   rmSync(root,{recursive:true,force:true,maxRetries:10,retryDelay:500});
 }

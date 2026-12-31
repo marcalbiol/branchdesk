@@ -204,9 +204,98 @@ pub fn run_secret_delete(reference: String) -> Result<(), String> {
     credential(&reference)?.delete_credential().map_err(|_| "Unable to delete system credential".into())
 }
 
+const MANAGERS: [&str; 4] = ["npm", "pnpm", "yarn", "bun"];
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageInfo {
+    path: String,
+    scripts: Vec<String>,
+    manager: Option<String>,
+    available: Vec<String>,
+}
+fn manager_available(name: &str) -> bool {
+    #[cfg(windows)]
+    { executable_path(name).is_file() }
+    #[cfg(not(windows))]
+    {
+        std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+    }
+}
+fn package_info(root: &Path, path: &str) -> Result<PackageInfo, String> {
+    let relative = Path::new(path);
+    if relative.file_name().and_then(|n| n.to_str()) != Some("package.json") {
+        return Err("Expected a package.json path".into());
+    }
+    let file = super::checked_file(root, path)?;
+    if fs::metadata(&file).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
+        return Err("Package file is too large".into());
+    }
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(file).map_err(|e| e.to_string())?)
+        .map_err(|_| "Invalid package.json".to_string())?;
+    let object = value.as_object().ok_or("Invalid package.json")?;
+    let mut scripts: Vec<String> = object.get("scripts").and_then(|s| s.as_object()).into_iter()
+        .flat_map(|s| s.iter()).filter(|(k, v)| !k.is_empty() && !k.starts_with('-') && v.is_string())
+        .map(|(k, _)| k.clone()).collect();
+    scripts.sort();
+    let declared = object.get("packageManager").and_then(|v| v.as_str())
+        .and_then(|s| s.split('@').next()).filter(|s| MANAGERS.contains(s));
+    let mut candidates = Vec::new();
+    let mut dir = root.join(relative.parent().unwrap_or(Path::new("")));
+    loop {
+        for (manager, files) in [
+            ("npm", &["package-lock.json", "npm-shrinkwrap.json"][..]),
+            ("pnpm", &["pnpm-lock.yaml"][..]), ("yarn", &["yarn.lock"][..]),
+            ("bun", &["bun.lock", "bun.lockb"][..]),
+        ] {
+            if files.iter().any(|f| dir.join(f).is_file()) && !candidates.contains(&manager) { candidates.push(manager); }
+        }
+        if dir == root || !dir.pop() { break; }
+    }
+    let available: Vec<String> = MANAGERS.iter().filter(|m| manager_available(m)).map(|m| m.to_string()).collect();
+    let detected = declared.or_else(|| if candidates.len() == 1 { Some(candidates[0]) }
+        else if candidates.is_empty() { Some("npm") } else { None });
+    let manager = detected.filter(|m| available.iter().any(|a| a == m)).map(str::to_string);
+    Ok(PackageInfo { path: path.into(), scripts, manager, available })
+}
+#[tauri::command]
+pub async fn run_package_info(path: String, package_path: String) -> Result<PackageInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = super::root(&path)?;
+        package_info(&root, &package_path)
+    }).await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn run_package_start(state: State<'_, Runs>, id: String, path: String, package_path: String,
+    script: String, manager: String) -> Result<(), String> {
+    let runs = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = super::root(&path)?;
+        let info = package_info(&root, &package_path)?;
+        if !MANAGERS.contains(&manager.as_str()) || !info.available.contains(&manager) || !info.scripts.contains(&script) {
+            return Err("Script or package manager is unavailable".into());
+        }
+        let cwd = Path::new(&package_path).parent().unwrap_or(Path::new(".")).to_string_lossy().to_string();
+        runs.start(id, path, RunProfile { executable: manager, args: vec!["run".into(), script],
+            cwd: if cwd.is_empty() { ".".into() } else { cwd }, env: HashMap::new(), secrets: HashMap::new() })
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn package_scripts_are_bounded_and_validated() {
+        let dir = std::env::temp_dir().join(format!("branchdesk package {} {}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir_all(dir.join("nested")).unwrap();
+        fs::write(dir.join("nested/package.json"), r#"{"packageManager":"pnpm@9","scripts":{"dev server":"vite","ñ":"echo","-bad":"x","nested":{}}}"#).unwrap();
+        let info = package_info(&dir, "nested/package.json").unwrap();
+        assert_eq!(info.scripts, vec!["dev server", "ñ"]);
+        assert!(package_info(&dir, "../package.json").is_err());
+        fs::write(dir.join("nested/package.json"), "{invalid").unwrap();
+        assert!(package_info(&dir, "nested/package.json").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn runs_in_own_worktree_and_stops() {
         let base = std::env::temp_dir().join(format!("branchdesk run test {} {}", std::process::id(),

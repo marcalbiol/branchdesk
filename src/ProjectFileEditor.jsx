@@ -1,7 +1,8 @@
-import React,{useRef,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Save,Undo2,Redo2,RotateCcw,FileText,Search,Replace} from "lucide-react";
 import CodeEditor from "./CodeEditor";
 import {request} from "./api";
+import {isPackageFile,scriptGutter} from "./packageScripts";
 
 export function fileLanguage(path) {
   const name=path.split("/").pop().toLowerCase(),ext=name.split(".").pop();
@@ -11,12 +12,15 @@ export function fileLanguage(path) {
     toml:"ini",ini:"ini"})[ext]||"plaintext";
 }
 
-export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,showHidden=false,sensitiveConfirmed=false}) {
+export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false}) {
   const [original,setOriginal]=useState(draft?.original??initial);
   const [text,setText]=useState(draft?.text??initial);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [history,setHistory]=useState({undo:false,redo:false});
   const editor=useRef(null), dirty=text!==original;
+  const packageFile=isPackageFile(file),opened=useRef(onPackageOpen);opened.current=onPackageOpen;
+  const scripts=useMemo(()=>packageFile?scriptGutter(text).map(s=>({...s,running:runningScripts?.includes(s.name)})):undefined,[packageFile,text,runningScripts]);
+  useEffect(()=>{if(packageFile&&!repo.demo)opened.current?.(file);},[packageFile,repo.path,file,original]);
   const conflicted=repo.changes?.some(c=>c.path===file&&c.conflict);
   function change(value) {
     setText(value);setError("");onDraft(value===original?null:{original,text:value});
@@ -48,6 +52,7 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
     {conflicted&&<p role="alert">Resolve the Git conflict before saving this file.</p>}
     {error&&<p role="alert">{error}</p>}
     <CodeEditor key={file} viewKey={JSON.stringify([repo.path,file])} value={text} onChange={change} onSave={save} onHistoryChange={setHistory} editorRef={editor} theme={theme}
-      language={fileLanguage(file)} readOnly={busy||conflicted}/>
+      language={fileLanguage(file)} readOnly={busy||conflicted} runScripts={packageFile&&!repo.demo?scripts:undefined}
+      onRunScript={name=>{if((dirty||conflicted)&&!runningScripts?.includes(name)){setError("Save or reload this file before running a script.");return;}onRunScript?.(file,name);}}/>
   </>;
 }
