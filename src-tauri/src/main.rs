@@ -901,11 +901,12 @@ mod tests {
         let original = "original [1].txt";
         let renamed = "renamed ñ.txt";
         f.write(original, "line one\nline two\n");
-        f.commit("original");
+        git(&f.repo, &["add", "--", original]).unwrap();
+        git(&f.repo, &["commit", "-m", "original"]).unwrap();
         git(&f.repo, &["mv", "--", original, renamed]).unwrap();
-        f.commit("rename");
-        fs::remove_file(f.repo.join(renamed)).unwrap();
-        f.commit("delete");
+        git(&f.repo, &["commit", "-m", "rename"]).unwrap();
+        git(&f.repo, &["rm", "--", renamed]).unwrap();
+        git(&f.repo, &["commit", "-m", "delete"]).unwrap();
         let page = f.call("file_history", Some(renamed), Some(r#"{"offset":0}"#)).unwrap();
         let rows = page["entries"].as_array().unwrap();
         assert_eq!(rows.len(), 3);
