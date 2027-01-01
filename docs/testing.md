@@ -16,6 +16,7 @@ The native file history test uses real Git in a disposable repository to check a
 The Find in Files native test covers literal text, Unicode line and column coordinates, invalid regex, cancellation, and exclusion of ignored, sensitive, heavy and binary paths.
 The recent locations tests cover persistence of references and positions, worktree isolation, retention limits, and back and forward history.
 Bookmark tests verify identity across worktrees, branches, lines and commits, plus rename, removal and retention.
+Local comparison tests check exact selection and empty clipboard input, along with binary, byte and line limits. The file reader uses the existing native project preview tests for path and sensitive-file policy.
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 

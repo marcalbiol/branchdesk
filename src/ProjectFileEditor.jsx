@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {Save,Undo2,Redo2,RotateCcw,FileText,Search,Replace} from "lucide-react";
+import {Save,Undo2,Redo2,RotateCcw,FileText,Search,Replace,Clipboard} from "lucide-react";
 import CodeEditor from "./CodeEditor";
 import {request} from "./api";
 import {isPackageFile,scriptGutter} from "./packageScripts";
@@ -12,7 +12,7 @@ export function fileLanguage(path) {
     toml:"ini",ini:"ini"})[ext]||"plaintext";
 }
 
-export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location,onPosition}) {
+export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location,onPosition,onCompare}) {
   const [original,setOriginal]=useState(draft?.original??initial);
   const [text,setText]=useState(draft?.text??initial);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -41,6 +41,11 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
   return <>
     <header className="file-editor-header"><FileText size={15}/><span>{file}{dirty&&<b className="unsaved-dot" title="Unsaved changes"/>}</span>
       <div className="file-editor-actions">
+        {!sensitiveConfirmed&&<button className="icon-btn" title="Compare selection or file with clipboard"
+          aria-label="Compare selection or file with clipboard" onClick={()=>{
+            const selection=editor.current?.selectionText();
+            onCompare({path:file,kind:"clipboard",selection:selection||undefined});
+          }}><Clipboard size={16}/></button>}
         <button className="icon-btn" title="Find in file (Ctrl+F)" aria-label="Find in file" onClick={()=>editor.current?.find()}><Search size={16}/></button>
         <button className="icon-btn" title="Replace in file (Ctrl+H)" aria-label="Replace in file" disabled={busy||conflicted} onClick={()=>editor.current?.replace()}><Replace size={16}/></button>
         <button className="icon-btn" title="Undo" aria-label="Undo" disabled={busy||!history.undo} onClick={()=>editor.current?.undo()}><Undo2 size={16}/></button>

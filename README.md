@@ -84,6 +84,8 @@ Use Ctrl+E to reopen a recently visited file, diff or historical revision. The s
 
 Use the bookmark button in a file preview, diff or file history to pin its current location. Open Bookmarks from the status bar or Search actions to revisit, name or remove the saved reference for that worktree.
 
+Open Compare local text to compare two saved files, or use the clipboard button beside the file editor to compare a selection or file with clipboard text. The comparison is read-only and supports Split, Inline and swapping sides. Clipboard text is cleared when the dialog closes.
+
 ## Requirements
 
 - Git available on PATH

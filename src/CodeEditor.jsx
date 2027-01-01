@@ -30,6 +30,10 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
     redo:()=>{const e=editor.current;if(e){e.focus();e.getModel().redo();}},
     find:()=>editor.current?.getAction("actions.find")?.run(),
     replace:()=>editor.current?.getAction("editor.action.startFindReplaceAction")?.run(),
+    selectionText:()=>{
+      const instance=editor.current,selection=instance?.getSelection();
+      return selection?instance.getModel().getValueInRange(selection):"";
+    },
     focus:()=>editor.current?.focus()
   }),[]);
   useEffect(()=>{

@@ -55,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition,onBookmark,isBookmarked}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition,onBookmark,isBookmarked,onCompare}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -138,6 +138,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
         {!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
         <button className="diff-stage" aria-label="Bookmark file" aria-pressed={isBookmarked(fileReference)}
           onClick={()=>onBookmark(fileReference)}><Bookmark size={14} fill={isBookmarked(fileReference)?"currentColor":"none"}/></button>
+        <button className="diff-stage" onClick={()=>onCompare({path:state.selected})}>Compare text</button>
       </div>}
       {state.selected?hidden&&!showHidden?<p>Enable hidden folders to view this file.</p>:
           sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
@@ -149,6 +150,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
             onPackageOpen={onPackageOpen} onRunScript={onRunScript}
             location={location?.path===state.selected?location:null}
             onPosition={position=>onLocationPosition(fileReference,position)}
+            onCompare={onCompare}
             runningScripts={runningPackagePath===state.selected?runningPackageScripts:undefined}
             initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme} showHidden={showHidden} sensitiveConfirmed={sensitive&&confirmed===state.selected}
             onDraft={value=>updateDraft(key,value)} onReload={()=>setRefresh(n=>n+1)}

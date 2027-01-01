@@ -36,4 +36,10 @@
 .bookmark-row > button:first-child { flex:1; min-width:0; text-align:left; }
 .bookmark-row > button.icon-btn { width:auto; font-size:11px; }
 .bookmark-edit { padding:8px; }
+.local-comparison fieldset { display:flex; flex-wrap:wrap; align-items:end; gap:8px; border:0; padding:0; }
+.local-comparison fieldset div,.local-compare-controls { display:flex; flex-wrap:wrap; align-items:end; gap:5px; }
+.local-comparison label { display:grid; gap:4px; }
+.local-comparison textarea { resize:vertical; width:min(440px,65vw); min-height:54px; }
+.local-compare-controls { margin-top:12px; }
+.local-compare-view { max-height:52vh; overflow:auto; }
 @media(max-width:720px) { .file-history-grid { grid-template-columns:minmax(0,1fr); } .file-history-entries { max-height:28vh; } }

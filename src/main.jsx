@@ -53,6 +53,7 @@ import RunAnything from "./RunAnything.jsx";
 import FileHistory from "./FileHistory.jsx";
 import FindInFiles from "./FindInFiles.jsx";
 import RecentLocations from "./RecentLocations.jsx";
+import LocalComparison from "./LocalComparison.jsx";
 import {recentLocationsKey,worktreeLocations,visitLocation,moveLocation,updateLocationPosition} from "./recentLocations.js";
 import {bookmarkKey,bookmarksKey,editBookmark} from "./fileBookmarks.js";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
@@ -257,6 +258,20 @@ function App() {
   const [page,setPage]=useState("changes");
   const [toolsTab,setToolsTab]=useState("worktrees");
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
+  const [localComparison,setLocalComparison]=useState(null);
+  const comparisonFocus=useRef(null);
+  function showLocalComparison(options={}) {
+    comparisonFocus.current=document.activeElement;
+    setLocalComparison({...options,worktree:repo.path,branch:repo.branch});
+  }
+  function closeLocalComparison() {
+    setLocalComparison(null);
+    requestAnimationFrame(()=>{
+      if(comparisonFocus.current?.isConnected)comparisonFocus.current.focus();
+      else document.querySelector(".search-trigger")?.focus();
+    });
+  }
+  useEffect(()=>{setLocalComparison(null);},[repo.path,repo.branch,home]);
   const [locations,setLocations]=useState(()=>readStored(recentLocationsKey,{}));
   const [locationsOpen,setLocationsOpen]=useState(false),[diffLocation,setDiffLocation]=useState(null);
   const [bookmarks,setBookmarks]=useState(()=>readStored(bookmarksKey,{})),[bookmarkError,setBookmarkError]=useState("");
@@ -608,6 +623,7 @@ function App() {
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
     const key=e=>{
+      if(localComparison)return;
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="f"&&!home&&!repo.demo&&!dialog&&!merge&&!partial&&!fileHistory&&!locationsOpen&&!runAnything){
         e.preventDefault();e.stopPropagation();
         showFindInFiles();
@@ -623,7 +639,7 @@ function App() {
       }
     };
     window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);
-  },[home,dialog,merge,partial,page,repo.demo,repo.path,repo.branch,fileHistory,locationsOpen,runAnything,findFiles]);
+  },[home,dialog,merge,partial,page,repo.demo,repo.path,repo.branch,fileHistory,locationsOpen,runAnything,findFiles,localComparison]);
   useEffect(()=>{
     const key=e=>{
       if(dialog==="workspaces")return;
@@ -1123,7 +1139,8 @@ function App() {
     ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
     ...(!home&&!repo.demo?[["Find in Files",showFindInFiles]]:[]),
     ...(!home?[["Recent locations",showRecentLocations],["Previous location",()=>travelLocation(-1)],
-      ["Next location",()=>travelLocation(1)],["Bookmarks",()=>showRecentLocations("bookmarks")]]:[]),
+      ["Next location",()=>travelLocation(1)],["Bookmarks",()=>showRecentLocations("bookmarks")],
+      ["Compare local text",()=>showLocalComparison({path:page==="changes"?selected:""})]]:[]),
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -1240,6 +1257,7 @@ function App() {
                 {!repo.demo&&selected&&<button className="diff-stage" onClick={()=>showFileHistory(selected)}>File history</button>}
                 {selected&&<button className="diff-stage" aria-label="Bookmark diff" aria-pressed={isBookmarked(diffReference)}
                   onClick={()=>toggleBookmark(diffReference)}><Bookmark size={14} fill={isBookmarked(diffReference)?"currentColor":"none"}/></button>}
+                {selected&&<button className="diff-stage" onClick={()=>showLocalComparison({path:selected})}>Compare text</button>}
                 {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&!previewOverLineLimit&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
                   <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
@@ -1255,6 +1273,7 @@ function App() {
           </div>
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           onLocation={rememberLocation} onLocationPosition={rememberLocationPosition}
+          onCompare={showLocalComparison}
           fileJump={fileJump?.worktree===repo.path&&fileJump.branch===repo.branch?fileJump:null}
           onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu} onBookmark={toggleBookmark} isBookmarked={isBookmarked}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
@@ -1371,6 +1390,9 @@ function App() {
           rename:(item,label)=>setBookmarks(all=>editBookmark(all,worktreeKey,item,"rename",label)),
           remove:item=>setBookmarks(all=>editBookmark(all,worktreeKey,item,"remove"))}}/>:
       <RecentLocations entries={locationContext.recent} onSelect={location=>openLocation(location)} onClose={closeRecentLocations}/>)}
+    {localComparison?.worktree===repo.path&&localComparison.branch===repo.branch&&!home&&
+      <LocalComparison repo={repo} initial={localComparison} onClose={closeLocalComparison}
+        renderDiff={(content,mode)=><DiffView content={content} mode={mode}/>}/>}
     {findFiles?.path===repo.path&&findFiles.branch===repo.branch&&!home&&
       <FindInFiles repo={repo} onSelect={revealFileMatch} onClose={closeFindInFiles}/>}
     {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&
