@@ -2,6 +2,7 @@
 .run-close { float:right; margin-left:8px; }
 .run-profiles[hidden] { display:none; }
 .run-heading,.run-row,.run-output header { display:flex; align-items:center; gap:10px; }
+.run-heading,.run-output header { flex-wrap:wrap; }
 .run-heading,.run-row { justify-content:space-between; }
 .run-heading h2,.run-form h3 { margin:0; }
 .run-heading p,.run-profiles small { color:var(--muted,#9299a8); }

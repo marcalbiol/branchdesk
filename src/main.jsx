@@ -251,7 +251,9 @@ function App() {
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const fileDrafts=useFileDrafts();
   const [packageInfo,setPackageInfo]=useState(null),[packageScript,setPackageScript]=useState("");
-  const [packageRuns,setPackageRuns]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
+  const [packageSessions,setPackageSessions]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
+  const [profileRunning,setProfileRunning]=useState(0);
+  const packageRuns=packageSessions.filter(run=>run.status==="running");
   const terminalController=useRef(null),packageRequest=useRef(0);
   const filesPreviousPage=useRef("changes");
   const [mode,setMode]=useState(settings.diffMode);
@@ -349,7 +351,7 @@ function App() {
     }
     if(latest.current.repo.path!==path)return;
     setPackageScript(script);
-    setScriptRequest({id:crypto.randomUUID(),path,packagePath:file,script,manager});
+    setScriptRequest({id:crypto.randomUUID(),path,project:repo.name,packagePath:file,script,manager});
     setTerminalOpened(true);setTerminalVisible(true);
   }
   function packageIsRunning(file,script,manager) {
@@ -902,8 +904,9 @@ function App() {
         onClick={()=>manageWorkspaces()}><LayoutGrid size={18}/></button>
       <button className="icon-btn" title="Settings" onClick={()=>setDialog("settings")}><Settings2 size={18}/></button>
     </header>
-    {home ? <WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
-      onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/> : <>
+    {home&&<WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
+      onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/>}
+    {(!home||terminalOpened)&&<div style={{display:home?"none":"contents"}}>
     <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}
       onAddRemote={()=>workspaceAction("add_remote")} onManageRemotes={()=>workspaceAction("manage_remotes")}/>
@@ -1015,8 +1018,8 @@ function App() {
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
             <p className="branch-empty">No local branches</p>}
         </section>}
-        {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}
-          scriptRequest={scriptRequest} controller={terminalController} onRunningChange={setPackageRuns}/></Suspense>}
+        {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={!home&&terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}
+          scriptRequest={scriptRequest} controller={terminalController} onSessionsChange={setPackageSessions}/></Suspense>}
       </main>
     </div>
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/>
@@ -1026,9 +1029,14 @@ function App() {
         fetchMs>0&&!repo.demo&&<span title={fetchStatus?.path===repo.path?(fetchStatus.error||new Date(fetchStatus.time).toLocaleString()):"Automatic fetch enabled"}><CloudDownload size={13}/> {fetchStatus?.path===repo.path&&fetchStatus.error?"Auto-fetch failed":"Auto-fetch on"}</span>}
       {terminalOpened&&!terminalVisible&&!repo.demo&&<button className="statusbar-terminal" title="Open terminal" aria-label="Open terminal"
         onClick={()=>{setTerminalVisible(true);setTerminalRequest(n=>n+1);}}><Terminal size={14}/> Terminal</button>}
+      {profileRunning+packageRuns.length>0&&<button className="statusbar-terminal" onClick={()=>setPage("runs")}>
+        {profileRunning+packageRuns.length} running
+      </button>}
       <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
-    </>}
-    <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}/>
+    </div>}
+    <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}
+      onRunningChange={setProfileRunning} packageSessions={packageSessions} terminalController={terminalController}
+      onShowTerminal={()=>{setPage("changes");setTerminalVisible(true);}}/>
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">
       <h2>Remove project</h2><p>Remove <b>{projectToRemove.name}</b> from Branchdesk? Its files and Git repository will remain on disk.</p>
       <div><button className="secondary" onClick={()=>setProjectToRemove(null)}>Cancel</button>
