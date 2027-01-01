@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
-import {ChevronDown,ChevronRight,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
+import {Bookmark,ChevronDown,ChevronRight,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
@@ -40,7 +40,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
           disabled={!directory&&entry.kind!=="file"} className={"file-tree-row "+(selected===entry.path?"selected":"")}
           style={{paddingLeft:10+depth*16}} title={entry.path+(status?" · "+statusLabel[status]:"")}
           aria-description={status?statusLabel[status]:undefined}
-          onContextMenu={event=>{if(entry.kind==="file")onFileHistoryMenu(event,entry.path);}}
+          onContextMenu={event=>{if(entry.kind==="file")onFileHistoryMenu(event,entry.path,"file");}}
           onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
           {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
           {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileTypeIcon path={entry.path} size={16}/>}
@@ -55,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition,onBookmark,isBookmarked}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -134,7 +134,11 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
       </div>
     </PanelWindow>
     <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
-      {state.selected&&!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
+      {state.selected&&<div className="file-location-actions">
+        {!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
+        <button className="diff-stage" aria-label="Bookmark file" aria-pressed={isBookmarked(fileReference)}
+          onClick={()=>onBookmark(fileReference)}><Bookmark size={14} fill={isBookmarked(fileReference)?"currentColor":"none"}/></button>
+      </div>}
       {state.selected?hidden&&!showHidden?<p>Enable hidden folders to view this file.</p>:
           sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
             <p>This file may contain credentials or private keys. Open it only if you intend to view sensitive content.</p>

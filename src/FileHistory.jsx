@@ -1,7 +1,8 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {cancelReads,request} from "./api.js";
+import {Bookmark} from "lucide-react";
 
-export default function FileHistory({repo,path,onClose,renderDiff,restore,onLocation,onLocationPosition}) {
+export default function FileHistory({repo,path,onClose,renderDiff,restore,onLocation,onLocationPosition,onBookmark,isBookmarked}) {
   const [page,setPage]=useState(null),[entries,setEntries]=useState([]),[error,setError]=useState("");
   const [loading,setLoading]=useState(true),[selected,setSelected]=useState(()=>restore?
     {hash:restore.revision,path:restore.path,parents:[],previousPath:restore.path}:null);
@@ -90,6 +91,9 @@ export default function FileHistory({repo,path,onClose,renderDiff,restore,onLoca
               Compare with {entry.hash.slice(0,8)} · {entry.subject}
             </option>)}
           </select></label>}
+          {reference&&content&&!content.selectedMissing&&<button className="diff-stage" aria-label="Bookmark revision"
+            aria-pressed={isBookmarked(reference)} onClick={()=>onBookmark({...reference,top:preview.current.scrollTop,left:preview.current.scrollLeft})}>
+            <Bookmark size={14} fill={isBookmarked(reference)?"currentColor":"none"}/></button>}
           {previewError?<p role="alert">{previewError}</p>:content?<>
             {content.selectedMissing&&<p>File absent from this revision.</p>}
             {content.otherMissing&&<p>File absent from the comparison.</p>}

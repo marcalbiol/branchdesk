@@ -42,7 +42,7 @@ import ReviewScroll from "./ReviewScroll";
 import ReviewSteps from "./ReviewSteps";
 import {changeStarts,reviewShortcuts} from "./reviewNavigation";
 import {useFileDrafts,draftKey} from "./useFileDrafts";
-import {FileText} from "lucide-react";
+import {Bookmark,FileText} from "lucide-react";
 import WorkspaceHome from "./WorkspaceHome";
 import FileTypeIcon from "./FileTypeIcon";
 import {demoPatch,demoApply} from "./partial";
@@ -54,6 +54,7 @@ import FileHistory from "./FileHistory.jsx";
 import FindInFiles from "./FindInFiles.jsx";
 import RecentLocations from "./RecentLocations.jsx";
 import {recentLocationsKey,worktreeLocations,visitLocation,moveLocation,updateLocationPosition} from "./recentLocations.js";
+import {bookmarkKey,bookmarksKey,editBookmark} from "./fileBookmarks.js";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -258,19 +259,37 @@ function App() {
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const [locations,setLocations]=useState(()=>readStored(recentLocationsKey,{}));
   const [locationsOpen,setLocationsOpen]=useState(false),[diffLocation,setDiffLocation]=useState(null);
+  const [bookmarks,setBookmarks]=useState(()=>readStored(bookmarksKey,{})),[bookmarkError,setBookmarkError]=useState("");
   const locationFocus=useRef(null),locationSequence=useRef(0);
   const worktreeKey=repo.demo?"example":repo.path;
   const locationContext=worktreeLocations(locations,worktreeKey);
+  const savedBookmarks=bookmarks[worktreeKey]||[];
   useEffect(()=>writeStored(recentLocationsKey,locations),[locations]);
+  useEffect(()=>writeStored(bookmarksKey,bookmarks),[bookmarks]);
+  function bookmarkLocation(location) {
+    if(location.kind!=="file")return location;
+    const active=locationContext.recent.find(item=>item.kind==="file"&&item.path===location.path);
+    return {...active,...location,branch:repo.branch};
+  }
+  function isBookmarked(location) {
+    const id=bookmarkKey(bookmarkLocation(location));
+    return savedBookmarks.some(item=>bookmarkKey(item)===id);
+  }
+  function toggleBookmark(location) {
+    const target=bookmarkLocation(location);
+    if(!target.path)return;
+    setBookmarks(all=>editBookmark(all,worktreeKey,target,"toggle"));
+  }
   function rememberLocation(location) {
     setLocations(current=>visitLocation(current,worktreeKey,location));
   }
   function rememberLocationPosition(location,coordinates) {
     setLocations(current=>updateLocationPosition(current,worktreeKey,location,coordinates));
   }
-  function showRecentLocations() {
+  function showRecentLocations(view="recent") {
     locationFocus.current=document.activeElement;
-    setLocationsOpen(true);
+    setBookmarkError("");
+    setLocationsOpen(view);
   }
   function closeRecentLocations() {
     setLocationsOpen(false);
@@ -325,14 +344,14 @@ function App() {
     setFileHistoryMenu(null);
     setFileHistory({path,worktree:repo.path,branch:repo.branch,restore});
   }
-  function showFileHistoryMenu(event,path) {
-    if(!path||repo.demo)return;
+  function showFileHistoryMenu(event,path,kind="diff") {
+    if(!path)return;
     event.preventDefault();
     event.stopPropagation();
     const bounds=event.currentTarget.getBoundingClientRect();
     historyFocus.current=event.currentTarget;
-    setFileHistoryMenu({path,x:Math.min(event.clientX||bounds.left,innerWidth-165),
-      y:Math.min(event.clientY||bounds.bottom,innerHeight-42)});
+    setFileHistoryMenu({path,kind,x:Math.min(event.clientX||bounds.left,innerWidth-165),
+      y:Math.min(event.clientY||bounds.bottom,innerHeight-80)});
   }
   function closeFileHistory() {
     setFileHistory(null);
@@ -432,6 +451,31 @@ function App() {
       setScope(location.scope);
       setSelected(location.path);
     }
+  }
+  async function openBookmark(bookmark) {
+    setBookmarkError("");
+    const sequence=++locationSequence.current;
+    const current=()=>locationSequence.current===sequence&&latest.current.repo.path===repo.path;
+    if(bookmark.kind!=="revision"&&bookmark.branch!==repo.branch){
+      setBookmarkError("This bookmark belongs to another branch.");
+      return;
+    }
+    try {
+      if(bookmark.kind==="diff"&&!repo.loadingStatus&&!repo.changes.some(change=>
+        change.path===bookmark.path&&inScope(change,bookmark.scope))){
+        throw Error("This file no longer has a diff in the bookmarked scope.");
+      }
+      if(bookmark.kind==="file"&&!repo.demo){
+        await request(repo.path,"project_file_preview",bookmark.path,"{}");
+      }
+      if(bookmark.kind==="revision"){
+        const content=await request(repo.path,"file_history_content",bookmark.historyPath||bookmark.path,JSON.stringify({
+          selected:{hash:bookmark.revision,path:bookmark.path},local:false
+        }));
+        if(content.selectedMissing)throw Error("The file is unavailable at the bookmarked revision.");
+      }
+      if(current())openLocation(bookmark.kind==="file"?{...bookmark,branch:undefined}:bookmark);
+    }catch(error){if(current())setBookmarkError(String(error));}
   }
   function travelLocation(delta) {
     const {location}=moveLocation(locations,worktreeKey,delta);
@@ -1079,7 +1123,7 @@ function App() {
     ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
     ...(!home&&!repo.demo?[["Find in Files",showFindInFiles]]:[]),
     ...(!home?[["Recent locations",showRecentLocations],["Previous location",()=>travelLocation(-1)],
-      ["Next location",()=>travelLocation(1)]]:[]),
+      ["Next location",()=>travelLocation(1)],["Bookmarks",()=>showRecentLocations("bookmarks")]]:[]),
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -1194,6 +1238,8 @@ function App() {
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path" onContextMenu={event=>showFileHistoryMenu(event,selected)}><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
                 {!repo.demo&&selected&&<button className="diff-stage" onClick={()=>showFileHistory(selected)}>File history</button>}
+                {selected&&<button className="diff-stage" aria-label="Bookmark diff" aria-pressed={isBookmarked(diffReference)}
+                  onClick={()=>toggleBookmark(diffReference)}><Bookmark size={14} fill={isBookmarked(diffReference)?"currentColor":"none"}/></button>}
                 {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&!previewOverLineLimit&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
                   <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
@@ -1210,7 +1256,7 @@ function App() {
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
           onLocation={rememberLocation} onLocationPosition={rememberLocationPosition}
           fileJump={fileJump?.worktree===repo.path&&fileJump.branch===repo.branch?fileJump:null}
-          onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu}
+          onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu} onBookmark={toggleBookmark} isBookmarked={isBookmarked}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
           runningPackageScripts={packageInfo?.worktree===repo.path?packageRuns.filter(r=>r.path===repo.path&&r.packagePath===packageInfo.path).map(r=>r.script):[]}
           runningPackagePath={packageInfo?.path}
@@ -1256,9 +1302,10 @@ function App() {
       </button>}
       <button className="statusbar-terminal" title="Previous location" aria-label="Previous location" disabled={locationContext.index<1}
         onClick={()=>travelLocation(-1)}><ChevronLeft size={14}/></button>
-      <button className="statusbar-terminal" title="Recent locations (Ctrl+E)" onClick={showRecentLocations}>Recent</button>
+      <button className="statusbar-terminal" title="Recent locations (Ctrl+E)" onClick={()=>showRecentLocations()}>Recent</button>
       <button className="statusbar-terminal" title="Next location" aria-label="Next location" disabled={locationContext.index>=locationContext.stack.length-1}
         onClick={()=>travelLocation(1)}><ChevronRight size={14}/></button>
+      <button className="statusbar-terminal" title="Bookmarks" aria-label="Bookmarks" onClick={()=>showRecentLocations("bookmarks")}><Bookmark size={14}/></button>
       <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </div>}
     <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}
@@ -1303,15 +1350,27 @@ function App() {
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
     {fileHistoryMenu&&<div className="palette-overlay file-history-menu" onMouseDown={()=>setFileHistoryMenu(null)}>
       <div className="dropdown" style={{position:"fixed",left:fileHistoryMenu.x,top:fileHistoryMenu.y}} onMouseDown={event=>event.stopPropagation()}>
-        <button autoFocus onClick={()=>showFileHistory(fileHistoryMenu.path,historyFocus.current)}
-          onKeyDown={event=>{if(event.key==="Escape"){setFileHistoryMenu(null);historyFocus.current?.focus();}}}>File history</button>
+        {!repo.demo&&<button autoFocus onClick={()=>showFileHistory(fileHistoryMenu.path,historyFocus.current)}
+          onKeyDown={event=>{if(event.key==="Escape"){setFileHistoryMenu(null);historyFocus.current?.focus();}}}>File history</button>}
+        <button autoFocus={repo.demo} onClick={()=>{
+          const {kind,path}=fileHistoryMenu;
+          toggleBookmark(kind==="file"?{kind,path}:{...diffReference,path});
+          setFileHistoryMenu(null);
+          historyFocus.current?.focus();
+        }} onKeyDown={event=>{if(event.key==="Escape"){setFileHistoryMenu(null);historyFocus.current?.focus();}}}>Toggle bookmark</button>
       </div>
     </div>}
     {fileHistory?.worktree===repo.path&&fileHistory.branch===repo.branch&&!home&&
       <FileHistory key={JSON.stringify([fileHistory.path,fileHistory.restore?.revision])} repo={repo} path={fileHistory.path}
         restore={fileHistory.restore} onClose={closeFileHistory} renderDiff={renderHistoryDiff}
+        onBookmark={toggleBookmark} isBookmarked={isBookmarked}
         onLocation={rememberLocation} onLocationPosition={rememberLocationPosition}/>}
-    {locationsOpen&&!home&&<RecentLocations entries={locationContext.recent} onSelect={location=>openLocation(location)} onClose={closeRecentLocations}/>}
+    {locationsOpen&&!home&&(locationsOpen==="bookmarks"?
+      <RecentLocations key="bookmarks" entries={savedBookmarks} onSelect={openBookmark} onClose={closeRecentLocations} error={bookmarkError}
+        manage={{keyFor:bookmarkKey,
+          rename:(item,label)=>setBookmarks(all=>editBookmark(all,worktreeKey,item,"rename",label)),
+          remove:item=>setBookmarks(all=>editBookmark(all,worktreeKey,item,"remove"))}}/>:
+      <RecentLocations entries={locationContext.recent} onSelect={location=>openLocation(location)} onClose={closeRecentLocations}/>)}
     {findFiles?.path===repo.path&&findFiles.branch===repo.branch&&!home&&
       <FindInFiles repo={repo} onSelect={revealFileMatch} onClose={closeFindInFiles}/>}
     {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&

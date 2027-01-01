@@ -82,6 +82,8 @@ Use Ctrl+Shift+F to search saved text in the active worktree. Enter literal text
 
 Use Ctrl+E to reopen a recently visited file, diff or historical revision. The status bar provides backward and forward navigation. Recent locations store file and revision references plus view coordinates per worktree.
 
+Use the bookmark button in a file preview, diff or file history to pin its current location. Open Bookmarks from the status bar or Search actions to revisit, name or remove the saved reference for that worktree.
+
 ## Requirements
 
 - Git available on PATH
