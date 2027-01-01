@@ -21,10 +21,12 @@ export function normalizePullRequests(repository,payload) {
   return items.map(item=>repository.host==="bitbucket"?{
     id:String(item.id),title:item.title||"Untitled pull request",author:item.author?.display_name||"Unknown author",
     source:item.source?.branch?.name||"",target:item.destination?.branch?.name||"",
+    reviewers:(item.participants||[]).filter(p=>p.role==="REVIEWER").map(p=>p.user?.display_name||p.user?.nickname||"").filter(Boolean),
     url:item.links?.html?.href||"",created:item.created_on||"",updated:item.updated_on||"",state:item.state==="DECLINED"?"CLOSED":String(item.state||"OPEN").toUpperCase()
   }:{
     id:String(item.number),title:item.title||"Untitled pull request",author:item.user?.login||"Unknown author",
     source:item.head?.ref||"",target:item.base?.ref||"",url:item.html_url||"",
+    reviewers:(item.requested_reviewers||[]).map(user=>user.login||user.username||"").filter(Boolean),
     created:item.created_at||"",updated:item.updated_at||"",state:item.state==="closed"&&item.merged_at?"MERGED":String(item.state||"open").toUpperCase()
   });
 }

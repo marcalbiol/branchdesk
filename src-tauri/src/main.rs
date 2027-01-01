@@ -728,6 +728,7 @@ fn main() {
             hosting::hosting_account_set,
             hosting::hosting_account_delete,
             hosting::hosting_request,
+            hosting::hosting_review,
             run_profiles::run_snapshot,
             run_profiles::run_stop,
             run_profiles::run_release,

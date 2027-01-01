@@ -4,6 +4,7 @@ import {detectPullRequestRepository,normalizePullRequests,pullRequestEndpoint} f
 import {openBrowser} from "./externalTools";
 import {invoke} from "@tauri-apps/api/core";
 import HostingConnections from "./HostingConnections";
+import PullRequestReview from "./PullRequestReview";
 import {readStored,writeStored} from "./workspace";
 
 const states=["open","closed","merged"];
@@ -16,9 +17,10 @@ function PullRequestsView({repo,settings}) {
   const storage='branchdesk.hostingSelection:'+repo.path;
   const [connection,setConnection]=useState(()=>readStored(storage,null));
   const provider=connection?{host:connection.provider,workspace:connection.owner,repository:connection.repo}:detected;
-  function connect(value){setConnection(value);writeStored(storage,value);}
+  function connect(value){setReview(null);setConnection(value);writeStored(storage,value);}
   const [state,setState]=useState("open"),[query,setQuery]=useState(""),[rows,setRows]=useState([]);
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[generation,setGeneration]=useState(0);
+  const [review,setReview]=useState(null);
   async function browse(event,url) {
     event.preventDefault();
     try {await openBrowser(url,settings);}catch(e){setError(String(e.message||e));}
@@ -40,19 +42,23 @@ function PullRequestsView({repo,settings}) {
     return()=>{active=false;};
   },[provider?.host,provider?.workspace,provider?.repository,connection,repo.demo,state,generation]);
   const expected=state.toUpperCase();
-  const visible=rows.filter(item=>item.state===expected&&(!query||[item.title,item.author,item.source,item.target,String(item.id)].some(value=>value.toLowerCase().includes(query.toLowerCase()))));
+  const visible=rows.filter(item=>item.state===expected&&(!query||[item.title,item.author,item.source,item.target,...(item.reviewers||[]),String(item.id)].some(value=>value.toLowerCase().includes(query.toLowerCase()))));
   return <section className="pull-requests-page" aria-label="Pull requests">
     <header className="pull-requests-header"><div><h2>Pull requests</h2><p>{provider?`${provider.workspace}/${provider.repository} · ${provider.host}`:"Add a hosting remote or connect an account."}</p></div>
       <button className="secondary" aria-label="Refresh pull requests" disabled={!provider||loading} onClick={()=>setGeneration(n=>n+1)}><RefreshCw size={15}/> Refresh</button></header>
-    <div className="pull-request-controls"><label><Search size={15}/><input type="search" aria-label="Search pull requests" placeholder="Search title, author or branch" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+    <div className="pull-request-controls"><label><Search size={15}/><input type="search" aria-label="Search pull requests" placeholder="Search title, author, reviewer or branch" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <div className="scope-tabs" role="tablist" aria-label="Pull request state">{states.map(value=><button key={value} role="tab" aria-selected={state===value} className={state===value?"chosen":""} onClick={()=>setState(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div></div>
     {!repo.demo&&<HostingConnections {...{repo,connection,detected}} onConnection={connect}/>}
     {repo.demo?<p className="empty-list">Open a repository to load pull requests.</p>:!provider?<p className="empty-list">Connect an account to load pull requests.</p>:loading?<p className="empty-list" role="status">Loading pull requests…</p>:error?<div className="empty-list" role="alert">{error}</div>:!visible.length?<p className="empty-list">No {state} pull requests found.</p>:
       <div className="pull-request-list">{visible.map(item=><article className="pull-request-card" key={item.id}>
         <GitPullRequest size={18}/><div className="pull-request-main"><a href={item.url} onClick={e=>browse(e,item.url)} target="_blank" rel="noreferrer" title={item.title}>{item.title} <span>#{item.id}</span></a>
-          <div className="pull-request-meta"><b>{item.author}</b><span>{item.source} → {item.target}</span><time dateTime={item.updated}>Updated {displayDate(item.updated)}</time></div></div>
+          <div className="pull-request-meta"><b>{item.author}</b><span>{item.source} → {item.target}</span>
+            {!!item.reviewers?.length&&<span>Reviewers · {item.reviewers.join(", ")}</span>}
+            <time dateTime={item.updated}>Updated {displayDate(item.updated)}</time></div></div>
+        {connection&&<button className="secondary" onClick={()=>setReview(item.id)}>Review</button>}
         <span className={`pull-request-state ${item.state.toLowerCase()}`}>{item.state}</span><a className="icon-btn" href={item.url} onClick={e=>browse(e,item.url)} target="_blank" rel="noreferrer" aria-label={`Open pull request ${item.id}`}><ExternalLink size={15}/></a>
       </article>)}</div>}
-    {provider&&!repo.demo&&<small className="pull-request-note">Pull request listings are read-only.</small>}
+    {connection&&review&&<PullRequestReview key={review} connection={connection} id={review} onClose={()=>setReview(null)}
+      onChanged={()=>setGeneration(n=>n+1)}/>}
   </section>;
 }

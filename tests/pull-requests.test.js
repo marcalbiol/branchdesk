@@ -8,6 +8,12 @@ test("detects GitHub and Bitbucket remotes without leaking credentials",()=>{
   assert.equal(detectPullRequestRepository([{url:"https://user:token@bitbucket.org/workspace/project.git"}]).host,"bitbucket");
   assert.equal(detectPullRequestRepository([{url:"https://example.com/team/repo.git"}]),null);
 });
+test("normalizes reviewers for provider search",()=>{
+  assert.deepEqual(normalizePullRequests({host:"github"},[{number:1,requested_reviewers:[{login:"ana"}]}])[0].reviewers,["ana"]);
+  assert.deepEqual(normalizePullRequests({host:"bitbucket"},{values:[{id:2,participants:[
+    {role:"REVIEWER",user:{display_name:"Ana"}},{role:"PARTICIPANT",user:{display_name:"Other"}}
+  ]}]} )[0].reviewers,["Ana"]);
+});
 
 test("builds provider state endpoints and normalizes pull request records",()=>{
   const github={host:"github",workspace:"team",repository:"repo"};
