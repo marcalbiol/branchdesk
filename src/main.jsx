@@ -74,6 +74,7 @@ import "./workspace-rail.css";
 import "./workspace-layout.css";
 import "./panel-window.css";
 import "./task-status.css";
+import "./workspace-theme.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";

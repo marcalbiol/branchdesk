@@ -1,0 +1,146 @@
+.app-shell {
+  --chrome: #272a2e;
+  --chrome-panel: #212428;
+  --chrome-border: #41454c;
+  --chrome-text: #e0e3e8;
+  --chrome-muted: #a7afbb;
+  --chrome-hover: #343940;
+  --chrome-selected: #304568;
+  --chrome-focus: #85afff;
+  --bg: #1c1e21;
+  --surface: var(--chrome-panel);
+  --panel: var(--chrome);
+  --border: var(--chrome-border);
+  --text: var(--chrome-text);
+  --muted: var(--chrome-muted);
+  --accent: var(--chrome-focus);
+  --accent-bg: var(--chrome-selected);
+  --control-fill: #426eb5;
+  --control-text: #fff;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  color-scheme: dark;
+}
+.app-shell[data-theme=light] {
+  --bg: #f4f6f9;
+  --surface: var(--chrome-panel);
+  --panel: var(--chrome);
+  --border: var(--chrome-border);
+  --text: var(--chrome-text);
+  --muted: var(--chrome-muted);
+  --accent: var(--chrome-focus);
+  --accent-bg: var(--chrome-selected);
+  --control-fill: #315dc2;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  --chrome: #eff1f4;
+  --chrome-panel: #fff;
+  --chrome-border: #cbd1da;
+  --chrome-text: #262c35;
+  --chrome-muted: #4d5969;
+  --chrome-hover: #e5e9f0;
+  --chrome-selected: #d7e5ff;
+  --chrome-focus: #315dc2;
+}
+.app-shell .titlebar {
+  height: 45px;
+  padding-inline: 12px;
+  gap: 8px;
+  background: var(--chrome);
+  color: var(--chrome-text);
+  border-color: var(--chrome-border);
+}
+.app-shell .titlebar .brand { min-width: 0; gap: 7px; }
+.app-shell .titlebar .brand strong { font-size: 13px; letter-spacing: 0; color: var(--chrome-text); }
+.app-shell .titlebar .brand-mark { width: 25px; height: 25px; border-radius: 6px; box-shadow: none; }
+.app-shell .titlebar .version { display: none; }
+.app-shell .title-center { min-width: 0; color: var(--chrome-muted); }
+.app-shell .titlebar .title-context { min-width: 0; }
+.app-shell .context-branch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.app-shell :is(.workspace-actions,.workspace-navigation,.workspace-bar,.sidebar,.statusbar,.project-navbar,.panel-window-bar) {
+  background: var(--panel);
+  border-color: var(--border);
+  color: var(--text);
+}
+.app-shell :is(.main-area,.diff-panel,.project-files,.project-file-preview,.branch-history-pane,.history-panel,.revision-inspector) {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+.app-shell :is(.files-panel,.project-files-tree,.commit-box,.diff-head,.diff-labels,.history-head,.branch-commit-summary) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.app-shell :is(.panel-window-bar,.workspace-identity strong,.repo-text b,.settings-body label,.diff-file b,.history-toggle) {
+  color: var(--text);
+}
+.app-shell .panel-window-bar { font-size: 11px; letter-spacing: 0; }
+.app-shell .project-files { border-radius: 5px; }
+.app-shell .statusbar span:first-child { color: var(--text); }
+.app-shell :is(.status-sep,.action-divider) { background: var(--border); }
+
+.app-shell :is(.navigation-icons button,.workspace-action,.action-more summary,.log-author,.log-date) { color: var(--muted); }
+.app-shell .navigation-icons button { border-radius: 5px; }
+.app-shell .navigation-icons button[aria-current=page] {
+  color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.app-shell :is(.navigation-icons button:not([aria-current]),.workspace-action,.action-more summary,.action-menu button,.file-tree-row,.file-row,.log-row,.branch-item,.revision-file,.terminal-tab):hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.app-shell :is(.file-row.selected,.file-tree-row.selected,.log-selected,.selected-reference,.revision-file.active,.project-tab-wrap.active,.terminal-tab.active,.diff-controls .on) {
+  background: var(--accent-bg);
+  color: var(--text);
+}
+.app-shell :is(.file-row:not(.conflicted),.log-row,.scope-tabs button,.commit-box label) { color: var(--text); }
+.app-shell :is(.scope-tabs button.chosen,.context-branch,.history-console-switch button.active) { color: var(--accent); }
+.app-shell :is(.scope-tabs button.chosen,.project-tab-wrap.active) { border-color: var(--accent); }
+.app-shell :is(.diff-stage,.repo-icon) { color: var(--accent); }
+.app-shell :is(.repo-icon,.action-count-push) { background: var(--accent-bg); }
+.app-shell .action-count-push { color: var(--text); }
+.app-shell .history-filter-search { flex-basis: 130px; }
+.app-shell .log-row { border-color: var(--border); }
+.app-shell .log-row code { background: var(--panel); color: var(--accent); }
+
+.app-shell :is(.dropdown,.palette,.action-menu,.history-context-menu,.settings-dialog,.confirm-dialog,.partial-dialog,.merge-dialog) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+  border-radius: 7px;
+}
+.app-shell :is(.secondary,.workspace-action.remote-action,.search-trigger,.settings-body select,.settings-body input:not([type=checkbox]),.commit-box textarea,.diff-controls,.terminal-header select) {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+.app-shell :is(.primary,.workspace-action.action-primary) {
+  background: var(--control-fill);
+  color: var(--control-text);
+  border-color: var(--control-fill);
+}
+.app-shell .primary:disabled { background: var(--panel); color: var(--muted); border-color: var(--border); }
+.app-shell .settings-body input[type=checkbox] { accent-color: var(--control-fill); }
+.app-shell :is(button,input,textarea,select,summary):focus-visible {
+  outline-color: var(--accent);
+}
+.app-shell :is(.history-filter-search,.history-filter-select):focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The shell canvas uses its own palette, including ANSI colors. */
+.app-shell .terminal-header {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+@media (max-width: 600px) {
+  .app-shell .titlebar { height: auto; }
+  .app-shell .titlebar .brand strong { display: none; }
+}

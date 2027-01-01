@@ -1,39 +1,3 @@
-.app-shell {
-  --chrome: #272a2e;
-  --chrome-panel: #212428;
-  --chrome-border: #41454c;
-  --chrome-text: #e0e3e8;
-  --chrome-muted: #a7afbb;
-  --chrome-hover: #343940;
-  --chrome-selected: #304568;
-  --chrome-focus: #85afff;
-  font-family: "Segoe UI", system-ui, sans-serif;
-}
-.app-shell[data-theme=light] {
-  --chrome: #eff1f4;
-  --chrome-panel: #fff;
-  --chrome-border: #cbd1da;
-  --chrome-text: #262c35;
-  --chrome-muted: #4d5969;
-  --chrome-hover: #e5e9f0;
-  --chrome-selected: #d7e5ff;
-  --chrome-focus: #315dc2;
-}
-.app-shell .titlebar {
-  height: 45px;
-  padding-inline: 12px;
-  gap: 8px;
-  background: var(--chrome);
-  color: var(--chrome-text);
-  border-color: var(--chrome-border);
-}
-.app-shell .titlebar .brand { min-width: 0; gap: 7px; }
-.app-shell .titlebar .brand strong { font-size: 13px; letter-spacing: 0; color: var(--chrome-text); }
-.app-shell .titlebar .brand-mark { width: 25px; height: 25px; border-radius: 6px; box-shadow: none; }
-.app-shell .titlebar .version { display: none; }
-.app-shell .title-center { min-width: 0; color: var(--chrome-muted); }
-.app-shell .titlebar .title-context { min-width: 0; }
-.app-shell .context-branch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-switcher { position: relative; flex: 0 1 auto; min-width: 36px; }
 .project-switcher .project-select-trigger {
   max-width: 200px; min-width: 0; width: 100%; gap: 7px; min-height: 30px;
@@ -64,18 +28,6 @@
 .project-switcher button:hover:not(:disabled) { background: var(--chrome-hover); }
 .project-switcher button[aria-current] { background: var(--chrome-selected); }
 .project-switcher button:focus-visible { outline: 2px solid var(--chrome-focus); outline-offset: -2px; }
-.app-shell .changes-workspace :is(.files-panel,.commit-box,.diff-head,.diff-labels) {
-  background: var(--chrome-panel); color: var(--chrome-text); border-color: var(--chrome-border);
-}
-.app-shell .changes-workspace :is(.file-row,.commit-box label,.scope-tabs button) { color: var(--chrome-text); }
-.app-shell .changes-workspace .file-row:hover { background: var(--chrome-hover); }
-.app-shell .changes-workspace .file-row.selected { background: var(--chrome-selected); }
-.app-shell .changes-workspace .scope-tabs button.chosen { border-color: var(--chrome-focus); }
-.app-shell .changes-workspace :is(.file-row,.scope-tabs button,.commit-box textarea):focus-visible {
-  outline: 2px solid var(--chrome-focus); outline-offset: -2px;
-}
 @media (max-width: 600px) {
-  .app-shell .titlebar { height: auto; }
-  .app-shell .titlebar .brand strong { display: none; }
   .project-switcher .project-select-trigger { max-width: 138px; }
 }
