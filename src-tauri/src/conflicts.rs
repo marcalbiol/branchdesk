@@ -111,6 +111,8 @@ pub fn inspect(repo: &Path, path: &str) -> Result<Value, String> {
         "binary"
     } else if ours.is_none() || theirs.is_none() {
         "modify-delete"
+    } else if base.is_none() {
+        "add-add"
     } else {
         "text"
     };

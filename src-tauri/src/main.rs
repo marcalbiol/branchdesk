@@ -1509,6 +1509,36 @@ mod tests {
     }
 
     #[test]
+    fn multiple_add_add_conflicts_preserve_external_edits_and_abort() {
+        let f=Fixture::new();f.write("file.txt","base\n");f.commit("base");
+        f.call("branch",Some("feature"),None).unwrap();
+        f.write("added [1].txt","feature one\n");f.write("added 2.txt","feature two\n");
+        git(&f.repo,&["add","-A"]).unwrap();git(&f.repo,&["commit","-m","feature additions"]).unwrap();
+        f.call("switch",Some("main"),None).unwrap();
+        f.write("added [1].txt","main one\n");f.write("added 2.txt","main two\n");
+        git(&f.repo,&["add","-A"]).unwrap();git(&f.repo,&["commit","-m","main additions"]).unwrap();
+        let head=git(&f.repo,&["rev-parse","HEAD"]).unwrap();
+        assert!(f.call("merge",Some("feature"),None).is_err());
+        let first=f.call("conflict",Some("added [1].txt"),None).unwrap();
+        let second=f.call("conflict",Some("added 2.txt"),None).unwrap();
+        assert_eq!(first["kind"],"add-add");assert_eq!(second["kind"],"add-add");
+        assert!(first["base"].is_null());
+        f.write("added 2.txt","external edit\n");
+        let stale=json!({"snapshot":second["snapshot"],"choice":"theirs"}).to_string();
+        assert!(f.call("resolve",Some("added 2.txt"),Some(&stale)).is_err());
+        assert_eq!(fs::read_to_string(f.repo.join("added 2.txt")).unwrap(),"external edit\n");
+        let resolve=json!({"snapshot":first["snapshot"],"choice":"theirs"}).to_string();
+        f.call("resolve",Some("added [1].txt"),Some(&resolve)).unwrap();
+        assert_eq!(git(&f.repo,&["show",":added [1].txt"]).unwrap(),"feature one\n");
+        assert_eq!(git(&f.repo,&["ls-files","-u","--","added 2.txt"]).unwrap().is_empty(),false);
+        // Restore the conflicted file before aborting, as Git requires for an external edit.
+        git(&f.repo,&["checkout","--conflict=merge","--","added 2.txt"]).unwrap();
+        f.call("abort",None,None).unwrap();
+        assert_eq!(git(&f.repo,&["rev-parse","HEAD"]).unwrap(),head);
+        assert!(git(&f.repo,&["status","--porcelain"]).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(f.repo.join("added [1].txt")).unwrap(),"main one\n");
+    }
+    #[test]
     fn merge_conflict_rejects_stale_result_and_stages_resolution() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");

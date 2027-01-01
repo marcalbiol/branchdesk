@@ -423,3 +423,7 @@ both themes and at narrow window sizes.
 On Windows, build with `pnpm exec tauri build --debug --no-bundle`, then run
 `node tests/desktop/push-review.mjs` against the built executable. The test
 uses a disposable local bare remote and verifies normal and force pushes in WebView2.
+# Conflict coverage
+
+The native test `multiple_add_add_conflicts_preserve_external_edits_and_abort` uses a disposable Git repository to verify multiple add/add conflicts, stale editor rejection, staged resolution and abort recovery. Desktop UI and external-editor validation remain pending.
+

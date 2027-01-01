@@ -8,7 +8,7 @@ export default function MergeEditor({file,data,onClose,onSave,busy,onNext,confli
   const initial=useMemo(()=>parts.map(p=>p.type==="text"?p.text:p.ours).join(""),[parts]);
   const [result,setResult]=useState(initial),[manual,setManual]=useState(false),[showBase,setShowBase]=useState(false);
   const [side,setSide]=useState("");
-  const special=data.kind&&data.kind!=="text";
+  const special=["binary","modify-delete","unsupported"].includes(data.kind);
   const indices=parts.flatMap((p,i)=>p.type==="conflict"?[i]:[]);
   const remaining=indices.filter(i=>!choices[i]).length;
   const revealLine=useMemo(()=>{
@@ -28,7 +28,8 @@ export default function MergeEditor({file,data,onClose,onSave,busy,onNext,confli
         <button className="icon-btn push-right" onClick={onClose} title="Close"><X size={18}/></button>
       </header>
       <div className="merge-tools"><span><ShieldAlert size={15}/> Merge resolution</span>
-        {!special&&<><button className="choice" onClick={()=>setShowBase(v=>!v)}>{showBase?"Hide base":"Show base"}</button>
+        {!special&&<>{data.kind==="add-add"&&<span>Both branches added this file</span>}
+        <button className="choice" onClick={()=>setShowBase(v=>!v)}>{showBase?"Hide base":"Show base"}</button>
         <div className="merge-nav"><button className="icon-btn" disabled={!indices.length} onClick={()=>setSelected((selected+indices.length-1)%indices.length)}><ChevronLeft size={16}/></button>
         <span>{indices.length?selected+1:0} / {indices.length} conflicts</span>
         <button className="icon-btn" disabled={!indices.length} onClick={()=>setSelected((selected+1)%indices.length)}><ChevronRight size={16}/></button></div></>}
