@@ -18,11 +18,12 @@ import "monaco-editor/esm/vs/basic-languages/xml/xml.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import {readStored,writeStored} from "./workspace";
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, revealLocation, viewKey="",runScripts,onRunScript}) {
+export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, revealLocation, onPosition, viewKey="",runScripts,onRunScript}) {
   const el=useRef(null), editor=useRef(null), callback=useRef(onChange), setting=useRef(false);
   const save=useRef(onSave);save.current=onSave;
   const scripts=useRef(runScripts),run=useRef(onRunScript);scripts.current=runScripts;run.current=onRunScript;
   const history=useRef(onHistoryChange);history.current=onHistoryChange;
+  const report=useRef(onPosition);report.current=onPosition;
   callback.current=onChange;
   useImperativeHandle(editorRef,()=>({
     undo:()=>{const e=editor.current;if(e){e.focus();e.pushUndoStop();e.getModel().undo();}},
@@ -55,7 +56,19 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
       if(!setting.current)callback.current?.(instance.getModel().getValue(undefined,true));
       queueMicrotask(()=>{const model=editor.current?.getModel();if(model)history.current?.({undo:model.canUndo(),redo:model.canRedo()});});
     });
-    return ()=>{if(storageKey)writeStored(storageKey,{position:instance.getPosition(),top:instance.getScrollTop(),left:instance.getScrollLeft()});
+    let positionTimer;
+    function reportPosition(){
+      if(!report.current)return;
+      clearTimeout(positionTimer);
+      positionTimer=setTimeout(()=>{
+        const position=instance.getPosition();
+        report.current?.({line:position.lineNumber,column:position.column,top:instance.getScrollTop(),left:instance.getScrollLeft()});
+      },150);
+    }
+    const cursors=instance.onDidChangeCursorPosition(reportPosition);
+    const scrolling=instance.onDidScrollChange(reportPosition);
+    return ()=>{clearTimeout(positionTimer);cursors.dispose();scrolling.dispose();
+      if(storageKey)writeStored(storageKey,{position:instance.getPosition(),top:instance.getScrollTop(),left:instance.getScrollLeft()});
       clicks.dispose();sub.dispose();const model=instance.getModel();instance.dispose();model?.dispose();editor.current=null;};
   },[]);
   useEffect(()=>{
@@ -79,7 +92,8 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
       lineNumber:revealLocation.line||1,column:revealLocation.column||1
     });
     instance.setPosition(position);
-    instance.revealPositionInCenter(position);
+    if(revealLocation.top==null)instance.revealPositionInCenter(position);
+    else instance.setScrollPosition({scrollTop:revealLocation.top,scrollLeft:revealLocation.left||0});
     instance.focus();
   },[revealLocation]);
   return <div className="code-editor" ref={el}/>;

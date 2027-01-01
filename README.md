@@ -80,6 +80,8 @@ Open File history from a file in Project Files or a working tree diff. Browse th
 
 Use Ctrl+Shift+F to search saved text in the active worktree. Enter literal text or enable Regex, optionally filter by path or extension, and open a match at its line. Searches skip ignored, sensitive, hidden heavy, binary and oversized files, with up to 200 matches.
 
+Use Ctrl+E to reopen a recently visited file, diff or historical revision. The status bar provides backward and forward navigation. Recent locations store file and revision references plus view coordinates per worktree.
+
 ## Requirements
 
 - Git available on PATH

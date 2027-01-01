@@ -1,11 +1,14 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {cancelReads,request} from "./api.js";
 
-export default function FileHistory({repo,path,onClose,renderDiff}) {
+export default function FileHistory({repo,path,onClose,renderDiff,restore,onLocation,onLocationPosition}) {
   const [page,setPage]=useState(null),[entries,setEntries]=useState([]),[error,setError]=useState("");
-  const [loading,setLoading]=useState(true),[selected,setSelected]=useState(null);
+  const [loading,setLoading]=useState(true),[selected,setSelected]=useState(()=>restore?
+    {hash:restore.revision,path:restore.path,parents:[],previousPath:restore.path}:null);
   const [comparison,setComparison]=useState("view"),[content,setContent]=useState(null),[previewError,setPreviewError]=useState("");
   const live=useRef(false);
+  const preview=useRef(null),scrollTimer=useRef(null);
+  const reference=selected?{kind:"revision",path:selected.path,revision:selected.hash,historyPath:path}:null;
   async function load(offset=0,anchor=null) {
     setLoading(true);
     setError("");
@@ -20,7 +23,7 @@ export default function FileHistory({repo,path,onClose,renderDiff}) {
   useEffect(()=>{
     live.current=true;
     load();
-    return()=>{live.current=false;cancelReads(["file_history","file_history_content"]);};
+    return()=>{live.current=false;clearTimeout(scrollTimer.current);cancelReads(["file_history","file_history_content"]);};
   },[]);
   useEffect(()=>{
     if(!selected)return;
@@ -37,9 +40,25 @@ export default function FileHistory({repo,path,onClose,renderDiff}) {
     }
     request(repo.path,"file_history_content",path,JSON.stringify({
       selected:{hash:selected.hash,path:selected.path},base,local:comparison==="local"
-    })).then(data=>{if(active)setContent(data);},error=>{if(active)setPreviewError(String(error));});
+    })).then(data=>{
+      if(!active)return;
+      setContent(data);
+      if(!data.selectedMissing)onLocation?.(reference);
+    },error=>{if(active)setPreviewError(String(error));});
     return()=>{active=false;cancelReads(["file_history_content"]);};
   },[selected,comparison]);
+  useLayoutEffect(()=>{
+    if(content&&selected?.hash===restore?.revision&&comparison==="view"&&preview.current){
+      preview.current.scrollTop=restore.top||0;
+      preview.current.scrollLeft=restore.left||0;
+    }
+  },[content,selected,comparison,restore]);
+  function rememberScroll(event) {
+    if(!reference||!content||comparison!=="view")return;
+    const position={top:event.currentTarget.scrollTop,left:event.currentTarget.scrollLeft};
+    clearTimeout(scrollTimer.current);
+    scrollTimer.current=setTimeout(()=>onLocationPosition?.(reference,position),150);
+  }
   return <div className="overlay" onMouseDown={onClose}>
     <section className="run-profiles file-history-dialog" role="dialog" aria-modal="true" aria-label="File history"
       onMouseDown={event=>event.stopPropagation()} onKeyDown={event=>{
@@ -62,7 +81,7 @@ export default function FileHistory({repo,path,onClose,renderDiff}) {
           {(page?.more||error&&entries.length>0)&&<button className="secondary" disabled={loading} onClick={()=>load(page.next,page.anchor)}>Load more</button>}
           {page?.limited&&<p>History is limited to 800 commits.</p>}
         </div>
-        <div className="file-history-preview">
+        <div className="file-history-preview" ref={preview} onScroll={rememberScroll}>
           {selected&&<label>View <select value={comparison} onChange={event=>setComparison(event.target.value)}>
             <option value="view">Revision content</option>
             <option value="local">Compare with working tree</option>

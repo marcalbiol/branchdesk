@@ -55,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -66,6 +66,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
   const [showHidden,setShowHidden]=useState(false),[confirmed,setConfirmed]=useState("");
   const [location,setLocation]=useState(null);
+  const fileReference={kind:"file",path:state.selected};
   const sensitive=isSensitivePath(state.selected);
   const hidden=isHiddenPath(state.selected);
   const statuses=useMemo(()=>{
@@ -98,6 +99,9 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   useEffect(()=>{
     if(fileJump)selectFile(fileJump.path,fileJump);
   },[fileJump]);
+  useEffect(()=>{
+    if(state.selected&&preview&&!error)onLocation(fileReference);
+  },[state.selected,preview,error]);
   function treeKeys(e) {
     if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
     const rows=[...e.currentTarget.querySelectorAll('[role="treeitem"]:not(:disabled)')];
@@ -140,6 +144,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
             onPackageOpen={onPackageOpen} onRunScript={onRunScript}
             location={location?.path===state.selected?location:null}
+            onPosition={position=>onLocationPosition(fileReference,position)}
             runningScripts={runningPackagePath===state.selected?runningPackageScripts:undefined}
             initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme} showHidden={showHidden} sensitiveConfirmed={sensitive&&confirmed===state.selected}
             onDraft={value=>updateDraft(key,value)} onReload={()=>setRefresh(n=>n+1)}

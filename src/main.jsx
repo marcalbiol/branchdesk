@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useState,useRef,useSyncExternalStore,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
-import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
+import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {invoke} from "@tauri-apps/api/core";
 import {createDemo,demoContents,demoLog} from "./demo";
@@ -52,6 +52,8 @@ import {packageRunHistoryKey,scriptRunKey,updateScriptRun} from "./packageRunHis
 import RunAnything from "./RunAnything.jsx";
 import FileHistory from "./FileHistory.jsx";
 import FindInFiles from "./FindInFiles.jsx";
+import RecentLocations from "./RecentLocations.jsx";
+import {recentLocationsKey,worktreeLocations,visitLocation,moveLocation,updateLocationPosition} from "./recentLocations.js";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -254,6 +256,34 @@ function App() {
   const [page,setPage]=useState("changes");
   const [toolsTab,setToolsTab]=useState("worktrees");
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
+  const [locations,setLocations]=useState(()=>readStored(recentLocationsKey,{}));
+  const [locationsOpen,setLocationsOpen]=useState(false),[diffLocation,setDiffLocation]=useState(null);
+  const locationFocus=useRef(null),locationSequence=useRef(0);
+  const worktreeKey=repo.demo?"example":repo.path;
+  const locationContext=worktreeLocations(locations,worktreeKey);
+  useEffect(()=>writeStored(recentLocationsKey,locations),[locations]);
+  function rememberLocation(location) {
+    setLocations(current=>visitLocation(current,worktreeKey,location));
+  }
+  function rememberLocationPosition(location,coordinates) {
+    setLocations(current=>updateLocationPosition(current,worktreeKey,location,coordinates));
+  }
+  function showRecentLocations() {
+    locationFocus.current=document.activeElement;
+    setLocationsOpen(true);
+  }
+  function closeRecentLocations() {
+    setLocationsOpen(false);
+    requestAnimationFrame(()=>{
+      if(locationFocus.current?.isConnected)locationFocus.current.focus();
+      else document.querySelector(".search-trigger")?.focus();
+    });
+  }
+  useEffect(()=>{
+    locationSequence.current++;
+    setLocationsOpen(false);
+    setDiffLocation(null);
+  },[repo.path,repo.branch,home]);
   const [findFiles,setFindFiles]=useState(null),[fileJump,setFileJump]=useState(null);
   const findFilesFocus=useRef(null);
   function showFindInFiles() {
@@ -269,7 +299,8 @@ function App() {
   }
   function revealFileMatch(entry) {
     if(page!=="files")filesPreviousPage.current=page;
-    setFileJump({...entry,worktree:repo.path,branch:repo.branch,id:crypto.randomUUID()});
+    const {path,line,column,top,left}=entry;
+    setFileJump({path,line,column,top,left,worktree:repo.path,branch:repo.branch,id:crypto.randomUUID()});
     setPage("files");
     closeFindInFiles(false);
   }
@@ -288,11 +319,11 @@ function App() {
   const historyFocus=useRef(null);
   const runProfileController=useRef(null);
   const runFocus=useRef(null);
-  function showFileHistory(path,trigger=document.activeElement) {
+  function showFileHistory(path,trigger=document.activeElement,restore=null) {
     if(!path||repo.demo)return;
     historyFocus.current=trigger;
     setFileHistoryMenu(null);
-    setFileHistory({path,worktree:repo.path,branch:repo.branch});
+    setFileHistory({path,worktree:repo.path,branch:repo.branch,restore});
   }
   function showFileHistoryMenu(event,path) {
     if(!path||repo.demo)return;
@@ -369,6 +400,43 @@ function App() {
   const stagedCount=repo.changes.filter(c=>c.index!==" " && c.index!=="?" && !c.conflict).length;
   const changedCount=repo.changes.filter(c=>c.work!==" " || c.index==="?").length;
   const selectedChange=repo.changes.find(c=>c.path===selected);
+  const diffReference={kind:"diff",path:selected,scope,branch:repo.branch};
+  useEffect(()=>{
+    if(!home&&!opening&&page==="changes"&&selectedChange)rememberLocation(diffReference);
+  },[home,opening,page,worktreeKey,selected,scope,repo.branch,Boolean(selectedChange)]);
+  async function openLocation(location,delta=0) {
+    const sequence=++locationSequence.current;
+    const current=()=>locationSequence.current===sequence&&latest.current.repo.path===repo.path;
+    if(location.kind==="diff"){
+      if(location.branch!==repo.branch){flash("This diff belongs to another branch of the worktree.");return;}
+      let changes=repo.changes;
+      try {
+        if(repo.loadingStatus&&!repo.demo)changes=(await request(repo.path,"worktree_status")).changes;
+      }catch(error){if(current())flash(String(error));return;}
+      if(!current())return;
+      if(!changes?.some(change=>change.path===location.path&&inScope(change,location.scope))){
+        flash("This file no longer has a diff in the selected scope.");
+        return;
+      }
+    }
+    if(!current())return;
+    if(delta)setLocations(all=>moveLocation(all,worktreeKey,delta).state);
+    else rememberLocation(location);
+    setLocationsOpen(false);
+    setFileHistory(null);
+    if(location.kind==="file")revealFileMatch(location);
+    if(location.kind==="revision")showFileHistory(location.historyPath||location.path,locationFocus.current,location);
+    if(location.kind==="diff"){
+      setDiffLocation(location);
+      setPage("changes");
+      setScope(location.scope);
+      setSelected(location.path);
+    }
+  }
+  function travelLocation(delta) {
+    const {location}=moveLocation(locations,worktreeKey,delta);
+    if(location)openLocation(location,delta);
+  }
   const previewOverLineLimit=useMemo(()=>exceedsLineLimit(content.original)||exceedsLineLimit(content.modified),[content]);
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed,
@@ -496,10 +564,13 @@ function App() {
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
     const key=e=>{
-      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="f"&&!home&&!repo.demo&&!dialog&&!merge&&!partial){
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="f"&&!home&&!repo.demo&&!dialog&&!merge&&!partial&&!fileHistory&&!locationsOpen&&!runAnything){
         e.preventDefault();e.stopPropagation();
         showFindInFiles();
         return;
+      }
+      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="e"&&!home&&!dialog&&!merge&&!partial&&!fileHistory&&!findFiles&&!runAnything){
+        e.preventDefault();e.stopPropagation();showRecentLocations();return;
       }
       if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="p"&&!home&&!dialog&&!merge&&!partial){
         e.preventDefault();e.stopPropagation();
@@ -508,7 +579,7 @@ function App() {
       }
     };
     window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);
-  },[home,dialog,merge,partial,page,repo.demo,repo.path,repo.branch]);
+  },[home,dialog,merge,partial,page,repo.demo,repo.path,repo.branch,fileHistory,locationsOpen,runAnything,findFiles]);
   useEffect(()=>{
     const key=e=>{
       if(dialog==="workspaces")return;
@@ -1007,6 +1078,8 @@ function App() {
     ["Run configurations",()=>workspaceAction("runs")],
     ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
     ...(!home&&!repo.demo?[["Find in Files",showFindInFiles]]:[]),
+    ...(!home?[["Recent locations",showRecentLocations],["Previous location",()=>travelLocation(-1)],
+      ["Next location",()=>travelLocation(1)]]:[]),
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -1127,12 +1200,15 @@ function App() {
               </div>
               {repo.loadingStatus?<div className="empty-diff">Loading local changes…</div>:selectedChange?.conflict?<div className="conflict-preview"><CircleAlert size={25}/><h3>Merge conflict</h3><p>This file needs manual resolution.</p><button className="primary" onClick={()=>openMerge(selected)}><Pencil size={15}/> Open merge editor</button></div>:
               <ReviewScroll key={JSON.stringify([repo.path,selected,scope,mode])}
-                identity={[repo.path,selected,scope,mode]} ready={!!(content.original||content.modified||content.binary||content.tooLarge)}>
+                identity={[repo.path,selected,scope,mode]} ready={!!(content.original||content.modified||content.binary||content.tooLarge)}
+                initialPosition={diffLocation?.path===selected&&diffLocation.scope===scope?diffLocation:null}
+                onPosition={position=>rememberLocationPosition(diffReference,position)}>
                 {mode==="split"&&<div className="diff-labels"><span> {scope==="staged"?"HEAD":"Index"} <small>Original</small></span><span>{scope==="staged"?"Index":"Working tree"} <small>Modified</small></span></div>}
                 <DiffView content={content} mode={mode}/></ReviewScroll>}
             </PanelWindow>
           </div>
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+          onLocation={rememberLocation} onLocationPosition={rememberLocationPosition}
           fileJump={fileJump?.worktree===repo.path&&fileJump.branch===repo.branch?fileJump:null}
           onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
@@ -1178,6 +1254,11 @@ function App() {
       {profileRunning+packageRuns.length>0&&<button className="statusbar-terminal" onClick={()=>setPage("runs")}>
         {profileRunning+packageRuns.length} running
       </button>}
+      <button className="statusbar-terminal" title="Previous location" aria-label="Previous location" disabled={locationContext.index<1}
+        onClick={()=>travelLocation(-1)}><ChevronLeft size={14}/></button>
+      <button className="statusbar-terminal" title="Recent locations (Ctrl+E)" onClick={showRecentLocations}>Recent</button>
+      <button className="statusbar-terminal" title="Next location" aria-label="Next location" disabled={locationContext.index>=locationContext.stack.length-1}
+        onClick={()=>travelLocation(1)}><ChevronRight size={14}/></button>
       <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </div>}
     <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}
@@ -1227,7 +1308,10 @@ function App() {
       </div>
     </div>}
     {fileHistory?.worktree===repo.path&&fileHistory.branch===repo.branch&&!home&&
-      <FileHistory key={fileHistory.path} repo={repo} path={fileHistory.path} onClose={closeFileHistory} renderDiff={renderHistoryDiff}/>}
+      <FileHistory key={JSON.stringify([fileHistory.path,fileHistory.restore?.revision])} repo={repo} path={fileHistory.path}
+        restore={fileHistory.restore} onClose={closeFileHistory} renderDiff={renderHistoryDiff}
+        onLocation={rememberLocation} onLocationPosition={rememberLocationPosition}/>}
+    {locationsOpen&&!home&&<RecentLocations entries={locationContext.recent} onSelect={location=>openLocation(location)} onClose={closeRecentLocations}/>}
     {findFiles?.path===repo.path&&findFiles.branch===repo.branch&&!home&&
       <FindInFiles repo={repo} onSelect={revealFileMatch} onClose={closeFindInFiles}/>}
     {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&

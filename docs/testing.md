@@ -14,6 +14,7 @@ The package run history tests check recent script identity, worktree isolation, 
 The Run Anything catalog tests cover homonymous scripts, package and profile matching and the package registration limit.
 The native file history test uses real Git in a disposable repository to check a rename, deletion, literal paths and the comparison of a deleted revision.
 The Find in Files native test covers literal text, Unicode line and column coordinates, invalid regex, cancellation, and exclusion of ignored, sensitive, heavy and binary paths.
+The recent locations tests cover persistence of references and positions, worktree isolation, retention limits, and back and forward history.
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 

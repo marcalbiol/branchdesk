@@ -12,7 +12,7 @@ export function fileLanguage(path) {
     toml:"ini",ini:"ini"})[ext]||"plaintext";
 }
 
-export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location}) {
+export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location,onPosition}) {
   const [original,setOriginal]=useState(draft?.original??initial);
   const [text,setText]=useState(draft?.text??initial);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -53,6 +53,7 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
     {error&&<p role="alert">{error}</p>}
     <CodeEditor key={file} viewKey={JSON.stringify([repo.path,file])} value={text} onChange={change} onSave={save} onHistoryChange={setHistory} editorRef={editor} theme={theme}
       revealLocation={location}
+      onPosition={onPosition}
       language={fileLanguage(file)} readOnly={busy||conflicted||repo.loadingStatus} runScripts={packageFile&&!repo.demo?scripts:undefined}
       onRunScript={name=>{if((dirty||conflicted)&&!runningScripts?.includes(name)){setError("Save or reload this file before running a script.");return;}onRunScript?.(file,name);}}/>
   </>;
