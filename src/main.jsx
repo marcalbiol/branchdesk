@@ -1101,6 +1101,7 @@ function App() {
       navigator.clipboard.writeText(branch).then(()=>flash("Reference name copied")).catch(e=>flash(String(e)));
     }
     else if(id==="checkout"){operation("switch",branch).then(()=>setPage("changes"));}
+    else if(id==="open_worktree"&&info?.worktreePath){openRepo(info.worktreePath,undefined,repo.path);}
     else if(id==="merge")setPendingMerge(branch);
     else if(id==="cherry_pick"||id==="revert")confirmHistory(id,"refs/heads/"+branch);
     else setBranchDialog({id,branch,info});

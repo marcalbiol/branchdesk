@@ -1,6 +1,6 @@
 .branch-context {
   position: fixed;
-  z-index: 30;
+  z-index: 1501;
   width: 256px;
   max-width: calc(100vw - 8px);
   max-height: calc(100vh - 8px);

@@ -67,11 +67,12 @@ fn info(repo: &Path, name: &str) -> Result<Value, String> {
         })
         .collect();
     let worktrees = super::repo_tools::worktrees(repo)?;
-    let checked_out = worktrees
-        .as_array()
-        .is_some_and(|entries| entries.iter().any(|entry| entry["branch"] == name));
+    let checkout_path = worktrees.as_array().and_then(|entries| {
+        entries.iter().find(|entry| entry["branch"] == name)
+            .and_then(|entry| entry["path"].as_str())
+    });
     Ok(
-        json!({"current":current(repo)==name,"checkedOut":checked_out,"upstream":fields[1],
+        json!({"current":current(repo)==name,"checkedOut":checkout_path.is_some(),"worktreePath":checkout_path,"upstream":fields[1],
         "remote":fields[2],"remoteRef":fields[3],"remotes":remotes.lines().collect::<Vec<_>>(),
         "remoteBranches":remote_branches}),
     )

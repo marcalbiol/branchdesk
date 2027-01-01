@@ -1344,6 +1344,28 @@ mod tests {
     }
 
     #[test]
+    fn branch_info_identifies_the_worktree_using_a_branch() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        let linked = f.dir.join("linked");
+        git(&f.repo, &["worktree", "add", "-b", "topic", linked.to_str().unwrap()]).unwrap();
+        fs::write(linked.join("local.txt"), "keep").unwrap();
+        git(&f.repo, &["branch", "free"]).unwrap();
+        let topic = f.call("branch_info", Some("topic"), None).unwrap();
+        assert_eq!(topic["current"], false);
+        assert_eq!(topic["checkedOut"], true);
+        assert_eq!(Path::new(topic["worktreePath"].as_str().unwrap()), linked);
+        let free = f.call("branch_info", Some("free"), None).unwrap();
+        assert_eq!(free["checkedOut"], false);
+        assert!(free["worktreePath"].is_null());
+        let opened = f.call("open_worktree", topic["worktreePath"].as_str(), None).unwrap();
+        assert_eq!(opened["branch"], "topic");
+        assert_eq!(fs::read_to_string(linked.join("local.txt")).unwrap(), "keep");
+        assert_eq!(f.call("status", None, None).unwrap()["branch"], "main");
+    }
+
+    #[test]
     fn branch_context_actions_use_validated_refs_and_preserve_history() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");

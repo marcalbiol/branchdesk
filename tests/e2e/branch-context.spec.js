@@ -1,5 +1,52 @@
 import {test,expect} from "@playwright/test";
 
+test("a branch checked out elsewhere opens its worktree without switching",async({page},testInfo)=>{
+  await page.addInitScript(()=>{
+    const source={path:"/repos/source",name:"source",branch:"topic",branches:["topic","main"],remotes:[],changes:[]};
+    const target={...source,path:"/repos/main",name:"main",branch:"main"};
+    window.branchCalls=[];
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==="plugin:dialog|open")return source.path;
+      if(cmd!=="git_request")throw Error(cmd);
+      window.branchCalls.push(args);
+      if(args.action==="branch_info")return {current:false,checkedOut:true,worktreePath:target.path,remotes:[]};
+      if(args.action==="open_worktree_light")return target;
+      if(["log","log_page"].includes(args.action))return [];
+      if(args.action==="worktree_status")return {changes:[]};
+      return args.path===target.path?target:source;
+    }};
+  });
+  await page.goto("/");
+  await page.locator(".repo-picker").click();
+  await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".repo-picker")).toContainText("source");
+  await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+  await expect(page.getByRole("menuitem",{name:"Open existing worktree"})).toBeVisible();
+  if(process.env.BRANCHDESK_REVIEW_CHECKOUT==="1"){
+    await page.screenshot({path:testInfo.outputPath("checkout-dark.png")});
+    await page.keyboard.press("Escape");
+    await page.getByTitle("Settings").click();
+    await page.getByLabel("Theme").selectOption("light");
+    await page.getByRole("button",{name:"Done"}).click();
+    await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+    await expect(page.getByRole("menuitem",{name:"Open existing worktree"})).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath("checkout-light.png")});
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({width:520,height:800});
+    await page.getByRole("button",{name:"Expand sidebar"}).click();
+    await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+    await expect(page.getByRole("menuitem",{name:"Open existing worktree"})).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath("checkout-narrow.png")});
+    await page.setViewportSize({width:1280,height:800});
+    await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
+  }
+  await page.getByRole("menuitem",{name:"Open existing worktree"}).click();
+  await expect(page.locator(".repo-picker")).toContainText("main");
+  const calls=await page.evaluate(()=>window.branchCalls);
+  expect(calls.find(c=>c.action==="open_worktree_light")).toMatchObject({path:"/repos/source",arg:"/repos/main"});
+  expect(calls.some(c=>c.action==="switch")).toBe(false);
+});
+
 test("branch context menu supports pointer and keyboard navigation",async({page})=>{
   await page.goto("/");
   const branch=page.locator(".branch-browser").getByRole("button",{name:"main",exact:true});
