@@ -149,7 +149,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
             <button className="secondary" onClick={()=>setConfirmed(state.selected)}>Show sensitive file</button></div>:
           error?<p role="alert">{error}</p>:preview?.media?<MediaReview repo={repo} items={[{path:state.selected,label:"Working tree"}]}
             showHidden={showHidden} sensitiveConfirmed={confirmed===state.selected}/>:
-          preview?.tooLarge||preview?.binary?<><p>{preview.tooLarge?"File exceeds the 2 MiB text preview limit.":"Binary file cannot be previewed as text."}</p>
+          preview?.tooLarge||preview?.binary?<><p>{preview.tooLarge?"File exceeds the 2 MiB text preview limit.":"Binary files cannot be previewed as text."}</p>
             {!repo.demo&&!sensitive&&<button className="secondary" onClick={async()=>{try{await openEditor(repo.path,state.selected,1,settings);}catch(e){setError(String(e.message||e));}}}>Open externally</button>}</>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
             settings={settings}
