@@ -26,6 +26,7 @@ mod media_review;
 mod external_tools;
 mod hosting;
 mod development_checkout;
+mod repository_extensions;
 mod shelves;
 mod terminal;
 mod run_profiles;
@@ -265,10 +266,12 @@ fn execute(
     } else {
         (root(path)?, None)
     };
-    if matches!(action,"switch"|"checkout_prepare"|"checkout_smart"|"checkout_force") {
+    if matches!(action,"switch"|"checkout_prepare"|"checkout_smart"|"checkout_force"|"flow_start"|"flow_finish") {
         development_checkout::protect(&repo)?;
     }
     match action {
+        "extensions_status"|"submodule_update"|"lfs_fetch"|"lfs_pull"|"flow_start"|"flow_finish" =>
+            repository_extensions::run(&repo,action,a,v),
         "push_review_preview" => push_review::preview(&repo, a, v),
         "push_review_files" => push_review::files(&repo, a, v),
         "push_review_execute" => push_review::execute(&repo, a, v),
@@ -671,7 +674,8 @@ async fn git_request(
             "revert" | "amend" | "undo" | "continue" | "abort" | "stash_create" | "stash_apply" |
             "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" | "remote_fetch" |
             "rebase_start" | "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" |
-            "tag_create" | "tag_delete" | "partial_apply" | "resolve" | "recover_branch" |
+              "tag_create" | "tag_delete" | "partial_apply" | "resolve" | "recover_branch" |
+              "submodule_update" | "lfs_fetch" | "lfs_pull" | "flow_start" | "flow_finish" |
             "branch_create" | "branch_delete" | "branch_delete_force" | "branch_rename" | "branch_upstream" |
             "branch_push" | "branch_pull" | "branch_remote_delete" | "branch_fetch" | "branch_rebase" |
             "branch_reset" | "branch_merge_current" | "branch_rebase_onto_current" | "commit_context");

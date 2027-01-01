@@ -2,9 +2,10 @@ import React, {useEffect,useState} from "react";
 import {FolderOpen, History, Tag, FileText, GitFork} from "lucide-react";
 import {request} from "./api";
 import RemoteTools from "./RemoteTools";
+import RepositoryExtensions from "./RepositoryExtensions";
 import "./worktrees.css";
 
-const tabs=[["worktrees","Worktrees",FolderOpen],["remotes","Remotes",GitFork],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText]];
+const tabs=[["worktrees","Worktrees",FolderOpen],["remotes","Remotes",GitFork],["reflog","Reflog",History],["tags","Tags",Tag],["blame","Blame",FileText],["extensions","Submodules / LFS / Flow",GitFork]];
 export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRemoteAction,initialTab="worktrees"}) {
   const [tab,setTab]=useState(initialTab),[entries,setEntries]=useState([]),[error,setError]=useState("");
   const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
@@ -20,7 +21,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
   }
   useEffect(()=>{
     let live=true;setEntries([]);setError("");setDialog(null);
-    if(repo.demo||tab==="remotes"||tab==="blame"&&!blameFile)return;
+    if(repo.demo||tab==="remotes"||tab==="extensions"||tab==="blame"&&!blameFile)return;
     const action={worktrees:"worktree_list",reflog:"reflog",tags:"tag_list",blame:"blame"}[tab];
     request(repo.path,action,tab==="blame"?blameFile:"").then(r=>{if(live)setEntries(r);})
       .catch(e=>{if(live)setError(String(e));});
@@ -55,6 +56,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     {repo.demo&&<p>Open a local repository to use these tools.</p>}
     {error&&!dialog&&<div role="alert" className="empty-list">{error}</div>}
     {tab==="remotes"&&<RemoteTools repo={repo} onAdd={onAddRemote} onAction={onRemoteAction}/>}
+    {tab==="extensions"&&<RepositoryExtensions repo={repo} onChanged={onChanged}/>}
     {tab==="worktrees"&&<>
       <div className="worktree-toolbar">
         <button className="primary" disabled={repo.demo||busy} onClick={()=>start("worktree_add")}>Add worktree</button>

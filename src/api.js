@@ -5,7 +5,7 @@ const readActions = new Set(["open", "open_worktree", "open_light", "open_worktr
   "tag_list","remote_list","branch_log","tag_log","remote_log","project_files","project_file_search","project_file_preview","project_file_media","worktree_list","worktree_resolve_base","reflog","stash_list","stash_show","shelf_list","shelf_preview","shelf_read","shelf_restore_preview","blame","branch_info",
   "commit_info","commit_children","commit_tree","commit_file","commit_local_file","commit_compare",
   "file_history","file_history_content","find_in_files",
-  "push_review_preview","push_review_files"]);
+  "push_review_preview","push_review_files","extensions_status"]);
 const pendingReads = new Map();
 const instance = Math.random().toString(36).slice(2);
 let sequence = 0;

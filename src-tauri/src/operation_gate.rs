@@ -36,7 +36,7 @@ fn is_read(action: &str) -> bool {
         | "revision_content" | "content" | "conflict" | "log" | "log_page" | "history_search"
         | "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"
         | "file_history" | "file_history_content" | "find_in_files"
-        | "push_review_preview" | "push_review_files")
+        | "push_review_preview" | "push_review_files" | "extensions_status")
 }
 
 async fn slot() -> Result<OwnedSemaphorePermit, String> {

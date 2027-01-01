@@ -1,5 +1,7 @@
 # Branchdesk
 
+See [repository extensions](docs/repository-extensions.md) for submodules, Git LFS and Git Flow.
+
 See [hosting connections](docs/hosting.md) for authenticated GitHub, Bitbucket and Gitea access.
 
 When checking out Branchdesk's own source in development, start it with `pnpm desktop:self`. This disables the Tauri file watcher for that session so checkout cannot restart the app mid-operation. Normal development continues to use `pnpm desktop`.
