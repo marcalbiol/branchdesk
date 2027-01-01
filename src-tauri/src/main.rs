@@ -2299,6 +2299,29 @@ mod tests {
             .any(|c| c["conflict"] == true));
     }
     #[test]
+    fn interrupted_interactive_rebase_can_continue_after_resolution() {
+        let f=Fixture::new();f.write("file.txt","base\n");f.commit("base");
+        f.write("file.txt","one\n");f.commit("one");f.write("file.txt","two\n");f.commit("two");
+        let p=rebase::test_plan(&f.repo,"HEAD~2").unwrap();let commits=p["commits"].as_array().unwrap();
+        let script=f.dir.join("editor.sh");
+        fs::write(&script,"if [ \"$1\" = sequence ]; then cp \"$BRANCHDESK_REBASE_STATE/todo\" \"$2\"; fi\n").unwrap();
+        let editor=format!("sh '{}'",script.to_string_lossy().replace('\\',"/").replace('\'',"'\\''"));
+        let payload=json!({"base":p["base"],"head":p["head"],"entries":[
+            {"hash":commits[1]["hash"],"action":"pick"},{"hash":commits[0]["hash"],"action":"pick"}]});
+        assert!(rebase::test_start(&f.repo,payload,editor.clone()).is_err());
+        for result in ["two\n","one\n"] {
+            assert_eq!(history_actions::in_progress(&f.repo),"rebase");
+            let info=f.call("conflict",Some("file.txt"),None).unwrap();
+            let resolution=json!({"snapshot":info["snapshot"],"result":result}).to_string();
+            f.call("resolve",Some("file.txt"),Some(&resolution)).unwrap();
+            let _=rebase::test_finish(&f.repo,false,&editor);
+        }
+        assert!(history_actions::in_progress(&f.repo).is_empty());
+        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(),"one\n");
+        assert!(git(&f.repo,&["status","--porcelain"]).unwrap().is_empty());
+        assert_eq!(revisions::commit(&f.repo,p["backup"].as_str().unwrap()).unwrap(),p["head"]);
+    }
+    #[test]
     fn interrupted_rebase_can_abort_to_original_head() {
         let f = Fixture::new();
         f.write("file.txt", "base\n");
