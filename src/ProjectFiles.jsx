@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState,lazy,Suspense} from "react";
-import {Bookmark,ChevronDown,ChevronRight,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
+import {Bookmark,ChevronDown,ChevronRight,Folder,FolderOpen,RefreshCw,Link,PanelLeftClose,PanelLeftOpen,Eye,EyeOff,ShieldAlert,Search} from "lucide-react";
 import {request} from "./api";
 import PanelWindow from "./PanelWindow";
 import {demoContents} from "./demo";
@@ -66,6 +66,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   },[]);
   const storageKey="branchdesk.projectFiles:"+(repo.demo?"example":repo.path);
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
+  const treeVisible=state.treeVisible!==false;
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
   const [showHidden,setShowHidden]=useState(false),[confirmed,setConfirmed]=useState("");
   const [location,setLocation]=useState(null);
@@ -123,26 +124,34 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
     e.preventDefault();
   }
   return <section className="project-files">
-    <PanelWindow as="aside" id="project-files-tree" title="Project tree" className="project-files-tree" dockAxis={narrow?"y":"x"}>
+    <PanelWindow as="aside" id="project-files-tree" title="Project tree" className="project-files-tree" dockAxis={narrow?"y":"x"}
+      visible={treeVisible}>
       <header><b>{repo.name}</b><button className="icon-btn" title="Refresh files" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
         <button className="icon-btn" title="Quick open file (Ctrl+P)" onClick={()=>onSearchOpen(true)}><Search size={15}/></button>
         <button className="icon-btn" title={showHidden?"Hide heavy folders":"Show hidden heavy folders"} aria-pressed={showHidden}
           onClick={()=>{setShowHidden(v=>!v);if(showHidden&&hidden){setConfirmed("");setState(s=>({...s,selected:""}));}}}>
           {showHidden?<Eye size={15}/>:<EyeOff size={15}/>}</button>
         <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
-      <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
+      <div id="project-tree" role="tree" aria-label="Project files" onKeyDown={treeKeys}>
         <Directory {...{repo,refresh,statuses,showHidden,onFileHistoryMenu}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
           onSelect={selectFile}/>
       </div>
     </PanelWindow>
     <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
-      {state.selected&&<div className="file-location-actions">
-        {!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
-        <button className="diff-stage" aria-label="Bookmark file" aria-pressed={isBookmarked(fileReference)}
-          onClick={()=>onBookmark(fileReference)}><Bookmark size={14} fill={isBookmarked(fileReference)?"currentColor":"none"}/></button>
-        <button className="diff-stage" onClick={()=>onCompare({path:state.selected})}>Compare text</button>
-      </div>}
+      <div className="file-location-actions">
+        <button className="diff-stage" aria-controls="project-tree" aria-expanded={treeVisible}
+          onClick={()=>setState(current=>({...current,treeVisible:current.treeVisible===false}))}>
+          {treeVisible?<PanelLeftClose size={14}/>:<PanelLeftOpen size={14}/>}
+          Project tree
+        </button>
+        {state.selected&&<>
+          {!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
+          <button className="diff-stage" aria-label="Bookmark file" aria-pressed={isBookmarked(fileReference)}
+            onClick={()=>onBookmark(fileReference)}><Bookmark size={14} fill={isBookmarked(fileReference)?"currentColor":"none"}/></button>
+          <button className="diff-stage" onClick={()=>onCompare({path:state.selected})}>Compare text</button>
+        </>}
+      </div>
       {state.selected?hidden&&!showHidden?<p>Enable hidden folders to view this file.</p>:
           sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
             <p>This file may contain credentials or private keys. Open it only if you intend to view sensitive content.</p>

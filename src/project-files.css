@@ -19,6 +19,8 @@
 .tree-spacer{width:13px;flex-shrink:0}
 .file-tree-message{font-size:11px;color:var(--muted);padding:6px 12px}
 .project-file-preview{display:flex;flex-direction:column;flex:1;min-width:0;overflow:hidden}
+.project-file-preview .file-location-actions{flex-wrap:wrap;padding:4px 8px}
+.project-file-preview .file-location-actions .diff-stage{color:var(--accent)}
 .project-file-preview header{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
 .project-file-preview>p{padding:16px;color:var(--muted)}
 .project-file-code{overflow:auto;flex:1;padding:10px 0;font:12px/1.65 var(--mono)}

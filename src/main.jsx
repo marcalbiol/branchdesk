@@ -1192,6 +1192,7 @@ function App() {
     ["Fetch all remotes",()=>operation("fetch")],["Push",()=>workspaceAction("push")],["Pull",()=>operation("pull")]
   ];
   const activeGroup=workspace.groups.find(g=>g.id===workspace.activeGroup);
+  const filesActive=page==="files";
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
     <header className="titlebar">
       <button className="brand" title="Workspace home" onClick={showHome}><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></button>
@@ -1233,8 +1234,8 @@ function App() {
     {!repo.demo&&activeGroup&&settings.projectNavigation==="tabs"&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||dialog==="workspaces"} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     <div className="body-layout" data-sidebar-side={layout.sidebarSide}>
       <WorkspaceNavigation order={layout.navOrder} onReorder={navOrder=>setLayout(l=>({...l,navOrder}))} page={page} onNavigate={workspaceAction} changes={repo.changes.length}
-        conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed} onExpand={()=>setCollapsed(false)}/>
-      <aside style={{"--sidebar-width":layout.sidebarWidth+"px"}} className={"sidebar "+(collapsed?"collapsed":"")}>
+        conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed&&!filesActive} onExpand={()=>setCollapsed(false)}/>
+      <aside style={{"--sidebar-width":layout.sidebarWidth+"px"}} className={"sidebar "+(collapsed||filesActive?"collapsed":"")}>
         <div className="side-heading"><div className="workspace-identity"><span>WORKSPACE</span>
           <strong title={repo.demo?"Example workspace":activeGroup?.label}>{workspaceName(repo.demo?null:activeGroup)}</strong></div>
           <div className="workspace-heading-actions"><button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
@@ -1249,7 +1250,7 @@ function App() {
           onMenu={openBranchMenu} onKeys={branchKeys} onCreate={openCreateBranch}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
-      {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
+      {!collapsed&&!filesActive&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
         <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",runs:"Run configurations"}[page]||"Local changes"}</h1></div>
           <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>

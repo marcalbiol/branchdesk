@@ -23,6 +23,36 @@ test("project files expand, preview, refresh and hide in the example workspace",
   await expect(tree).toHaveCount(0);
 });
 
+test("the project tree folds by keyboard while keeping the open file and tree selection",async({page})=>{
+  await page.setViewportSize({width:900,height:620});
+  await page.goto("/");
+  const navigation=page.getByRole("navigation",{name:"Workspace navigation"});
+  await navigation.getByRole("button",{name:"Project files"}).click();
+  await expect(page.locator(".sidebar")).toBeHidden();
+  const tree=page.getByRole("tree",{name:"Project files"});
+  await tree.getByRole("treeitem",{name:"src",exact:true}).click();
+  await tree.getByRole("treeitem",{name:"services",exact:true}).click();
+  const file=tree.getByRole("treeitem",{name:"auth.service.ts"});
+  await file.click();
+  const preview=page.locator(".monaco-editor .view-lines");
+  await expect(preview).toContainText("AuthService",{timeout:20000});
+  const treeToggle=page.getByRole("button",{name:"Project tree",exact:true});
+  await treeToggle.press("Enter");
+  await expect(treeToggle).toBeFocused();
+  await expect(treeToggle).toHaveAttribute("aria-expanded","false");
+  await expect(tree).toBeHidden();
+  await expect(preview).toContainText("AuthService");
+  await page.reload();
+  await navigation.getByRole("button",{name:"Project files"}).click();
+  await expect(tree).toBeHidden();
+  await expect(preview).toContainText("AuthService",{timeout:20000});
+  await treeToggle.press("Space");
+  await expect(treeToggle).toHaveAttribute("aria-expanded","true");
+  await expect(file).toHaveAttribute("aria-selected","true");
+  await navigation.getByRole("button",{name:"Git log"}).click();
+  await expect(page.locator(".sidebar")).toBeVisible();
+});
+
 test("file tree loads on demand and handles binary and inaccessible files",async({page})=>{
   await page.addInitScript(()=>{
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
@@ -73,18 +103,20 @@ test("file tree selection is kept separate when switching projects",async({page}
   });
   await page.goto("/");
   async function openRepo(){
-    await page.locator(".repo-picker").click();await page.getByRole("button",{name:"Open repository…"}).click();
+    await page.getByRole("button",{name:/Search actions/}).click();
+    await page.locator(".palette").getByRole("button",{name:"Open repository",exact:true}).click();
   }
-  await openRepo();await expect(page.locator(".repo-picker")).toContainText("alpha");
+  const project=page.locator(".context-project");
+  await openRepo();await expect(project).toHaveText("alpha");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await page.getByRole("treeitem",{name:"alpha.txt"}).click();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
-  await openRepo();await expect(page.locator(".repo-picker")).toContainText("beta");
+  await openRepo();await expect(project).toHaveText("beta");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await expect(page.getByText("Select a file to preview it.")).toBeVisible();
   await page.locator(".project-select-trigger").click();
   await page.locator(".project-menu").getByRole("button",{name:"alpha",exact:true}).click();
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(project).toHaveText("alpha");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
 });
 
