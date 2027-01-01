@@ -76,6 +76,8 @@ The Processes section lists custom runs and package scripts, with an All worktre
 The script toolbar remembers recent and pinned scripts per worktree. Its history menu can rename and configure a saved script, including its package manager, arguments and non-sensitive environment.
 Open Run Anything from Search actions to find saved profiles and scripts in the active worktree. The catalog includes the root package and nested package files previously opened in the file preview.
 
+Open File history from a file in Project Files or a working tree diff. Browse the current branch's file revisions and compare them with the working tree, a parent, or another loaded revision. Git follows renames where it can identify them. File history is limited to 800 commits.
+
 ## Requirements
 
 - Git available on PATH

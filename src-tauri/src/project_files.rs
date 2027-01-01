@@ -137,7 +137,7 @@ fn sensitive_path(relative: &str) -> bool {
             .any(|ext| name.ends_with(ext))
 }
 
-fn authorize(relative: &str, show_hidden: bool, confirmed: bool) -> Result<(), String> {
+pub(crate) fn authorize(relative: &str, show_hidden: bool, confirmed: bool) -> Result<(), String> {
     if hidden_path(relative) && !show_hidden {
         return Err("This folder is hidden. Enable hidden folders to access it.".into());
     }
@@ -147,7 +147,7 @@ fn authorize(relative: &str, show_hidden: bool, confirmed: bool) -> Result<(), S
     Ok(())
 }
 
-fn checked_path(repo: &Path, relative: &str) -> Result<PathBuf, String> {
+pub(crate) fn checked_path(repo: &Path, relative: &str) -> Result<PathBuf, String> {
     let path = Path::new(relative);
     if path.is_absolute()
         || path.components().any(|c| match c {

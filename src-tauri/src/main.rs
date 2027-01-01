@@ -14,6 +14,7 @@ mod operation_gate;
 mod push_review;
 mod partial;
 mod project_files;
+mod file_history;
 mod read_cancel;
 mod repo_watch;
 mod rebase;
@@ -265,6 +266,8 @@ fn execute(
         "worktree_status" => Ok(json!({ "changes": changes(&repo)? })),
         "project_files" => project_files::list_with_options(&repo, a, v == "show-hidden"),
         "project_file_search" => project_files::search(&repo, a, v == "show-hidden"),
+        "file_history" => file_history::page(&repo, a, v),
+        "file_history_content" => file_history::content(&repo, a, v),
         "project_file_preview" => {
             let options: Value = serde_json::from_str(v).unwrap_or(Value::Null);
             project_files::preview_with_options(&repo, a,
@@ -627,7 +630,8 @@ async fn git_request(
         matches!(action.as_str(), "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "status_metadata" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
             "tag_list" | "remote_list" | "branch_log" | "tag_log" | "remote_log" | "project_files" | "project_file_search" | "project_file_preview" |
             "worktree_list" | "reflog" | "stash_list" | "stash_show" | "blame" | "branch_info" |
-            "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"));
+            "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare" |
+            "file_history" | "file_history_content"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
     let permit = match permit {
@@ -889,6 +893,32 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn file_history_follows_renames_and_compares_deleted_revisions() {
+        let f = Fixture::new();
+        let original = "original [1].txt";
+        let renamed = "renamed ñ.txt";
+        f.write(original, "line one\nline two\n");
+        f.commit("original");
+        git(&f.repo, &["mv", "--", original, renamed]).unwrap();
+        f.commit("rename");
+        fs::remove_file(f.repo.join(renamed)).unwrap();
+        f.commit("delete");
+        let page = f.call("file_history", Some(renamed), Some(r#"{"offset":0}"#)).unwrap();
+        let rows = page["entries"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["status"], "D");
+        assert_eq!(rows[1]["previousPath"], original);
+        assert_eq!(rows[2]["path"], original);
+        let compare = json!({"selected":{"hash":rows[0]["hash"],"path":renamed},
+            "base":{"hash":rows[1]["hash"],"path":renamed},"local":false});
+        let result = f.call("file_history_content", Some(renamed), Some(&compare.to_string())).unwrap();
+        assert_eq!(result["selectedMissing"], true);
+        assert_eq!(result["original"], "line one\nline two\n");
+        assert_eq!(result["modified"], "");
+        assert!(f.call("file_history", Some("../outside"), Some(r#"{"offset":0}"#)).is_err());
     }
 
     #[test]

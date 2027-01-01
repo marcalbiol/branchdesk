@@ -50,6 +50,7 @@ import RunProfiles from "./RunProfiles.jsx";
 import PackageRunToolbar from "./PackageRunToolbar.jsx";
 import {packageRunHistoryKey,scriptRunKey,updateScriptRun} from "./packageRunHistory.js";
 import RunAnything from "./RunAnything.jsx";
+import FileHistory from "./FileHistory.jsx";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -262,8 +263,30 @@ function App() {
   const [packageSessions,setPackageSessions]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
   const [profileRunning,setProfileRunning]=useState(0);
   const [runAnything,setRunAnything]=useState(null);
+  const [fileHistory,setFileHistory]=useState(null),[fileHistoryMenu,setFileHistoryMenu]=useState(null);
+  const historyFocus=useRef(null);
   const runProfileController=useRef(null);
   const runFocus=useRef(null);
+  function showFileHistory(path,trigger=document.activeElement) {
+    if(!path||repo.demo)return;
+    historyFocus.current=trigger;
+    setFileHistoryMenu(null);
+    setFileHistory({path,worktree:repo.path,branch:repo.branch});
+  }
+  function showFileHistoryMenu(event,path) {
+    if(!path||repo.demo)return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds=event.currentTarget.getBoundingClientRect();
+    historyFocus.current=event.currentTarget;
+    setFileHistoryMenu({path,x:Math.min(event.clientX||bounds.left,innerWidth-165),
+      y:Math.min(event.clientY||bounds.bottom,innerHeight-42)});
+  }
+  function closeFileHistory() {
+    setFileHistory(null);
+    requestAnimationFrame(()=>historyFocus.current?.focus());
+  }
+  useEffect(()=>{setFileHistory(null);setFileHistoryMenu(null);},[repo.path,repo.branch,home]);
   const packageRuns=packageSessions.filter(run=>run.status==="running");
   const terminalController=useRef(null),packageRequest=useRef(0);
   const filesPreviousPage=useRef("changes");
@@ -1044,7 +1067,8 @@ function App() {
               <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">{repo.loadingStatus?"Loading local changes…":`No ${scope} changes`}</div>}
                 {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
-                  {!folderClosed[dir]&&files.map(c=><div key={c.path} className={"file-row "+(selected===c.path?"selected ":"")+(c.conflict?"conflicted":"")} onClick={()=>{setSelected(c.path);setScope(scope)}}>
+                  {!folderClosed[dir]&&files.map(c=><div key={c.path} className={"file-row "+(selected===c.path?"selected ":"")+(c.conflict?"conflicted":"")}
+                    onContextMenu={event=>showFileHistoryMenu(event,c.path)} onClick={()=>{setSelected(c.path);setScope(scope)}}>
                     <FileTypeIcon path={c.path}/><span className="file-name">{shortName(c.path)}</span>
                     {c.conflict?<button className="pencil-btn" title="Edit and resolve conflict" onClick={e=>{e.stopPropagation();openMerge(c.path)}}><Pencil size={15}/></button>:
                     <><span className={"file-status "+((c.work==="?"||c.index==="A")?"added":"")}>{c.work==="?"?"A":c.work!==" "?c.work:c.index}</span>
@@ -1068,7 +1092,8 @@ function App() {
                 <ReviewSteps label="File" index={reviewFileIndex} count={reviewFiles.length} shortcut={reviewShortcuts.file}
                   onStep={index=>setSelected(reviewFiles[index].path)}/>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
-              <div className="diff-path"><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
+              <div className="diff-path" onContextMenu={event=>showFileHistoryMenu(event,selected)}><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
+                {!repo.demo&&selected&&<button className="diff-stage" onClick={()=>showFileHistory(selected)}>File history</button>}
                 {selectedChange&&!selectedChange.conflict&&!content.tooLarge&&!content.binary&&!previewOverLineLimit&&(scope==="staged"?selectedChange.index==="M":selectedChange.work==="M")&&
                   <button className="diff-stage" onClick={openPartial}><SquarePen size={13}/> Select lines</button>}
                 {selectedChange&&!selectedChange.conflict&&<button className="diff-stage" onClick={()=>operation(scope==="staged"?"unstage":"stage",selected)}>{scope==="staged"?<Minus size={13}/>:<Plus size={13}/>} {scope==="staged"?"Unstage":"Stage"}</button>}
@@ -1081,6 +1106,7 @@ function App() {
             </PanelWindow>
           </div>
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+          onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
           runningPackageScripts={packageInfo?.worktree===repo.path?packageRuns.filter(r=>r.path===repo.path&&r.packagePath===packageInfo.path).map(r=>r.script):[]}
           runningPackagePath={packageInfo?.path}
@@ -1166,6 +1192,14 @@ function App() {
     {(dialog==="connect"||dialog==="remote")&&<ConnectDialog repo={repo} initialTab={dialog==="remote"?"remote":"clone"} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onLogs={()=>{setDialog("");setPage("operationLogs");}}/>}
     {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor key={merge.path} file={merge.path} data={merge.data} busy={busy} conflictCount={conflictCount} onNext={()=>{const files=repo.changes.filter(c=>c.conflict);const i=files.findIndex(c=>c.path===merge.path);openMerge(files[(i+1)%files.length].path);}} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
+    {fileHistoryMenu&&<div className="palette-overlay file-history-menu" onMouseDown={()=>setFileHistoryMenu(null)}>
+      <div className="dropdown" style={{position:"fixed",left:fileHistoryMenu.x,top:fileHistoryMenu.y}} onMouseDown={event=>event.stopPropagation()}>
+        <button autoFocus onClick={()=>showFileHistory(fileHistoryMenu.path,historyFocus.current)}
+          onKeyDown={event=>{if(event.key==="Escape"){setFileHistoryMenu(null);historyFocus.current?.focus();}}}>File history</button>
+      </div>
+    </div>}
+    {fileHistory?.worktree===repo.path&&fileHistory.branch===repo.branch&&!home&&
+      <FileHistory key={fileHistory.path} repo={repo} path={fileHistory.path} onClose={closeFileHistory} renderDiff={renderHistoryDiff}/>}
     {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&
       <RunAnything repo={repo} load={loadRunCatalog} onRun={confirmRunSuggestion} onClose={closeRunAnything}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>

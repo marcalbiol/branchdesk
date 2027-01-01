@@ -22,7 +22,7 @@ function demoList(parent) {
   return {entries:[...entries.values()].sort((a,b)=>(a.kind!=="directory")-(b.kind!=="directory")||a.name.localeCompare(b.name)),truncated:false};
 }
 
-function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden,depth=0}) {
+function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden,onFileHistoryMenu,depth=0}) {
   const [result,setResult]=useState(null),[error,setError]=useState("");
   useEffect(()=>{
     let live=true;setResult(null);setError("");
@@ -40,13 +40,14 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
           disabled={!directory&&entry.kind!=="file"} className={"file-tree-row "+(selected===entry.path?"selected":"")}
           style={{paddingLeft:10+depth*16}} title={entry.path+(status?" · "+statusLabel[status]:"")}
           aria-description={status?statusLabel[status]:undefined}
+          onContextMenu={event=>{if(entry.kind==="file")onFileHistoryMenu(event,entry.path);}}
           onClick={()=>directory?onToggle(entry.path):onSelect(entry.path)}>
           {directory?(open?<ChevronDown size={13}/>:<ChevronRight size={13}/>):<span className="tree-spacer"/>}
           {directory?(open?<FolderOpen size={16}/>:<Folder size={16}/>):entry.kind==="link"?<Link size={16}/>:<FileTypeIcon path={entry.path} size={16}/>}
           <span className={"file-tree-name "+(status||"")}>{entry.name}{!directory&&isSensitivePath(entry.path)&&<ShieldAlert size={12} aria-label="Sensitive file"/>}</span>
           {status&&<span aria-hidden="true" className={"file-tree-status "+status}>{directory||status==="draft"?"●":({modified:"M",added:"A",deleted:"D",conflict:"!"})[status]}</span>}
         </button>
-        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden}} path={entry.path} depth={depth+1}/>}
+        {directory&&open&&<Directory {...{repo,expanded,onToggle,selected,onSelect,refresh,statuses,showHidden,onFileHistoryMenu}} path={entry.path} depth={depth+1}/>}
       </React.Fragment>;
     })}
     {result?.truncated&&<p className="file-tree-message">Directory limited to 2,000 entries.</p>}
@@ -54,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -118,12 +119,13 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           {showHidden?<Eye size={15}/>:<EyeOff size={15}/>}</button>
         <button className="icon-btn" title="Close project files" onClick={onClose}><PanelLeftClose size={15}/></button></header>
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
-        <Directory {...{repo,refresh,statuses,showHidden}} path="" expanded={state.expanded} selected={state.selected}
+        <Directory {...{repo,refresh,statuses,showHidden,onFileHistoryMenu}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
           onSelect={path=>{if(path!==state.selected){setConfirmed("");setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
       </div>
     </PanelWindow>
     <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
+      {state.selected&&!repo.demo&&<button className="diff-stage" onClick={()=>onFileHistory(state.selected)}>File history</button>}
       {state.selected?hidden&&!showHidden?<p>Enable hidden folders to view this file.</p>:
           sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
             <p>This file may contain credentials or private keys. Open it only if you intend to view sensitive content.</p>

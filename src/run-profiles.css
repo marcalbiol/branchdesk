@@ -19,3 +19,13 @@
 [data-theme=light] .run-form :is(input,textarea,select) { background:#fff; color:#303445; border-color:#c8cbd6; }
 [data-theme=light] .run-profiles .secondary { background:#fff; color:#303445; border-color:#c8cbd6; }
 [data-theme=light] .run-profiles :is(.run-heading p,small) { color:#596173; }
+.file-history-dialog { inset:5%; }
+.file-history-menu { background:transparent; }
+.file-history-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:12px; }
+.file-history-entries { display:flex; flex-direction:column; gap:5px; max-height:65vh; overflow:auto; }
+.file-history-entries button { text-align:left; overflow-wrap:anywhere; }
+.file-history-entries [aria-pressed=true] { outline:1px solid var(--accent); outline-offset:-1px; }
+.file-history-preview { overflow:auto; max-height:65vh; }
+.file-history-preview select { max-width:80%; }
+.file-history-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:720px) { .file-history-grid { grid-template-columns:minmax(0,1fr); } .file-history-entries { max-height:28vh; } }

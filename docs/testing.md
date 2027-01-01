@@ -12,6 +12,7 @@ The Windows WebView test also runs temporary package scripts through the toolbar
 The Node session tests cover worktree isolation, stop/exit ordering, restart metadata and retention of bounded completed sessions.
 The package run history tests check recent script identity, worktree isolation, pinning and retention. Native tests check package argument separation and sensitive environment validation.
 The Run Anything catalog tests cover homonymous scripts, package and profile matching and the package registration limit.
+The native file history test uses real Git in a disposable repository to check a rename, deletion, literal paths and the comparison of a deleted revision.
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 
