@@ -12,14 +12,21 @@ export default function RemoteTools({repo,onAdd,onAction}) {
     try {await onAction(dialog.action,dialog.name,url);setDialog(null);}
     catch(e){setError(redactLog(e));}finally{setBusy(false);}
   }
+  async function fetchRemote(name) {
+    setBusy(true);setError("");
+    try {await onAction("remote_fetch",name,"");}
+    catch(e){setError(redactLog(e));}finally{setBusy(false);}
+  }
   return <section className="remote-tools">
     <button className="primary back-branches" disabled={repo.demo} onClick={onAdd}><Plus size={15}/> Add remote</button>
     {!remotes.length&&<p>No Git remotes configured for this repository.</p>}
     {remotes.map(remote=><div className="branch-card remote-card" key={remote.name}>
       <GitFork size={16}/><b>{remote.name}</b><code>{redactLog(remote.url)}</code>
-      <div className="branch-actions"><button className="secondary" onClick={()=>start("remote_set_url",remote.name)}>Edit fetch URL</button>
+      <div className="branch-actions"><button className="secondary" disabled={busy} onClick={()=>fetchRemote(remote.name)}>Fetch</button>
+      <button className="secondary" onClick={()=>start("remote_set_url",remote.name)}>Edit fetch URL</button>
       <button className="secondary" onClick={()=>start("remote_remove",remote.name)}>Remove</button></div>
     </div>)}
+    {error&&!dialog&&<p role="alert">{error}</p>}
     {dialog&&<div className="overlay"><section role="dialog" aria-modal="true" aria-label={dialog.action==="remote_remove"?"Remove remote":"Edit fetch URL"} className="confirm-dialog">
       <h2>{dialog.action==="remote_remove"?"Remove remote":"Edit fetch URL"}</h2>
       <form onSubmit={submit}>

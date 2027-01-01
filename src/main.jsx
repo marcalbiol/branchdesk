@@ -1327,7 +1327,7 @@ function App() {
           searchOpen={fileSearchOpen} onSearchOpen={setFileSearchOpen}
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo} settings={settings}/>:page==="tools"?<RepositoryTools key={repo.path} repo={repo} onOpen={path=>openRepo(path,undefined,repo.path)} onChanged={refreshAfterWrite}
-          initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
+          initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);if(action==="remote_fetch")await refreshAfterWrite();else await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
           <HistoryConsoleTabs key={repo.path} repo={repo}>{logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
             branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:

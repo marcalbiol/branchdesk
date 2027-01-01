@@ -487,6 +487,13 @@ fn execute(
             }
             Ok(json!(true))
         }
+        "remote_fetch" => {
+            if a.is_empty() || a.starts_with('-') || !git(&repo,&["remote"])?.lines().any(|name|name==a) {
+                return Err("Unknown remote".into());
+            }
+            git(&repo,&["fetch","--prune","--",a])?;
+            Ok(json!(true))
+        }
         "fetch" => {
             git(&repo, &["fetch", "--all", "--prune"])?;
             Ok(json!(true))
@@ -657,7 +664,7 @@ async fn git_request(
         let record = !background.unwrap_or(false) && matches!(action.as_str(), "stage" | "unstage" | "stage_all" | "unstage_all" |
             "commit" | "fetch" | "pull" | "workspace_pull" | "push" | "push_review_execute" | "switch" | "branch" | "merge" | "cherry_pick" |
             "revert" | "amend" | "undo" | "continue" | "abort" | "stash_create" | "stash_apply" |
-            "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" |
+            "stash_pop" | "stash_drop" | "remote_add" | "remote_remove" | "remote_set_url" | "remote_fetch" |
             "rebase_start" | "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" |
             "tag_create" | "tag_delete" | "partial_apply" | "resolve" | "recover_branch" |
             "branch_create" | "branch_delete" | "branch_delete_force" | "branch_rename" | "branch_upstream" |
@@ -1566,6 +1573,25 @@ mod tests {
         assert_eq!(fs::read_to_string(clone.join("file.txt")).unwrap().replace("\r\n", "\n"), "two\n");
     }
 
+    #[test]
+    fn remote_fetch_only_prunes_the_selected_remote() {
+        let f=Fixture::new();
+        f.write("file.txt","base\n");f.commit("base");
+        let remote=f.dir.join("remote.git");fs::create_dir_all(&remote).unwrap();
+        git(&remote,&["init","--bare","-b","main"]).unwrap();
+        for name in ["origin","backup"] {
+            git(&f.repo,&["remote","add",name,remote.to_str().unwrap()]).unwrap();
+        }
+        git(&f.repo,&["push","origin","main"]).unwrap();
+        let hash=git(&f.repo,&["rev-parse","HEAD"]).unwrap();
+        for name in ["origin","backup"] {
+            git(&f.repo,&["update-ref",&format!("refs/remotes/{name}/stale"),hash.trim()]).unwrap();
+        }
+        f.call("remote_fetch",Some("origin"),None).unwrap();
+        assert!(git(&f.repo,&["show-ref","--verify","refs/remotes/origin/stale"]).is_err());
+        assert!(git(&f.repo,&["show-ref","--verify","refs/remotes/backup/stale"]).is_ok());
+        assert!(f.call("remote_fetch",Some("missing"),None).is_err());
+    }
     #[test]
     fn local_remote_fetch_push_and_pull() {
         let f = Fixture::new();
