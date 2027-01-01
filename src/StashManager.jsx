@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from "react";
 import {Archive, Plus, X} from "lucide-react";
 import {request} from "./api";
+import ShelfManager from "./ShelfManager";
 
 export default function StashManager({repo,onChanged,createRequest=0,onCreateRequestHandled}) {
   const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[patch,setPatch]=useState("");
@@ -40,6 +41,7 @@ export default function StashManager({repo,onChanged,createRequest=0,onCreateReq
     }catch(e){setError(String(e));await onChanged().catch(()=>{});setConfirm("");}finally{setBusy(false);}
   }
   return <section className="full-page">
+    <ShelfManager key={repo.path} repo={repo} onChanged={onChanged}/>
     <button className="primary back-branches" onClick={()=>setCreating(true)}><Plus size={15}/> Create stash</button>
     {error&&<div className="empty-list" role="alert">{error}</div>}
     <div className="revision-inspector"><div className="panel-title"><Archive size={16}/> Stash list</div>
