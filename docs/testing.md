@@ -428,4 +428,4 @@ uses a disposable local bare remote and verifies normal and force pushes in WebV
 
 The native test `multiple_add_add_conflicts_preserve_external_edits_and_abort` uses a disposable Git repository to verify multiple add/add conflicts, stale editor rejection, staged resolution and abort recovery. Desktop UI and external-editor validation remain pending.
 
-Interactive rebase recovery is also covered by `interrupted_interactive_rebase_can_continue_after_resolution` in a disposable repository. Desktop UI and IPC validation remain pending.
+Interactive rebase recovery is covered by `interrupted_interactive_rebase_can_continue_after_resolution`. On Windows, build with `pnpm exec tauri build --no-bundle` and run `node tests/desktop/windows-rebase.mjs`. The WebView2 test uses a disposable repository and starts the rebase from the workspace. It checks interruption, abort to the original HEAD, continuation through two conflicts, commit order, the recovery ref and a clean working tree.
