@@ -341,8 +341,10 @@ node tests/desktop/windows-p0.mjs
 
 The script uses a disposable profile, two linked worktrees and a separate
 conflict repository. It checks project switching, drafts, real staging and
-commit, stale conflict rejection, merge and rebase abort, terminal startup,
-resize and close confirmation. The native Rust test
+commit, stale conflict rejection, merge and rebase abort, and branch comparison
+without changing HEAD or the working tree. It also checks terminal startup,
+interactive PowerShell input, Unicode output, resize and close confirmation.
+The native Rust test
 `real_pty_accepts_input_and_resize` checks PTY input and resizing.
 The test-only configuration enables WebView zoom for the 100% and 150%
 checks. This does not change Windows display scaling or verify physical DPI.
