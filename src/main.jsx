@@ -28,12 +28,11 @@ import BranchContextMenu from "./BranchContextMenu";
 import BranchActionDialog from "./BranchActionDialog";
 import PushReviewDialog from "./PushReviewDialog";
 import CreateBranchDialog from "./CreateBranchDialog";
-import BranchHistory from "./BranchHistory";
 import CommitHistoryLayout from "./CommitHistoryLayout";
 import BranchSidebar from "./BranchSidebar";
 import WorkspaceNavigation from "./WorkspaceNavigation";
 import LayoutControls,{ResizeHandle} from "./LayoutControls.jsx";
-import {normalizeLayout} from "./workspaceLayout.js";
+import {normalizeLayout,restoreWorkspacePage} from "./workspaceLayout.js";
 import ProjectNavbar from "./ProjectNavbar";
 import ProjectSwitcher from "./ProjectSwitcher";
 import PanelWindow from "./PanelWindow";
@@ -78,6 +77,8 @@ import "./workspace-theme.css";
 
 const demoConflict={ours:'export const sessionConfig = {\n  timeout: 3600,\n  secure: true,\n};\n',theirs:'export const sessionConfig = {\n  timeout: 7200,\n  secure: true,\n};\n',current:'export const sessionConfig = {\n<<<<<<< HEAD\n  timeout: 3600,\n=======\n  timeout: 7200,\n>>>>>>> develop\n  secure: true,\n};\n'};
 const shortName=p=>p?.split("/").pop()||"";
+const referenceKinds={heads:"branch",remotes:"remote",tags:"tag"};
+const referenceNamespaces={branch:"heads",remote:"remotes",tag:"tags"};
 function TaskStatus(){
   const tasks=useSyncExternalStore(subscribeTasks,getTasks,getTasks);
   const [visible,setVisible]=useState(false),[expanded,setExpanded]=useState(false);
@@ -436,20 +437,25 @@ function App() {
   const [compareTarget,setCompareTarget]=useState("");
   const [branchMenu,setBranchMenu]=useState(null),[branchDialog,setBranchDialog]=useState(null);
   const [createBranchOpen,setCreateBranchOpen]=useState(false);
-  const [branchHistory,setBranchHistory]=useState("");
-  const [reference,setReference]=useState(null);
+  const [historyTab,setHistoryTab]=useState("history");
   const [logFilter,setLogFilter]=useState(null);
-  const logReference=logFilter?.repoPath===repo.path?logFilter.reference:null;
-  const selectedReference=reference&&(reference.kind!=="branch"||repo.branches.includes(reference.name))?reference:
-    (repo.branch||repo.branches[0])?{name:repo.branch||repo.branches[0],kind:"branch"}:null;
-  useEffect(()=>{setReference(null);},[repo.path,repo.demo]);
+  const logReference=logFilter?.repoPath===repo.path?logFilter.reference:"";
+  const referenceMatch=logReference.match(/^refs\/(heads|remotes|tags)\/(.+)$/);
+  const selectedReference=referenceMatch?{kind:referenceKinds[referenceMatch[1]],name:referenceMatch[2]}:null;
+  function changeLogReference(reference){
+    setLogFilter(reference?{repoPath:repo.path,reference}:null);
+  }
   function selectReference(name,kind){
-    if(page==="history"){
-      setLogFilter({repoPath:repo.path,reference:{name,kind}});
-    }else{
-      setReference({name,kind});
-      setPage("branches");
-    }
+    changeLogReference(`refs/${referenceNamespaces[kind]}/${name}`);
+    openGitLog();
+  }
+  function openGitLog(){
+    setHistoryTab("history");
+    setPage("history");
+  }
+  function openCreateBranch(){
+    openGitLog();
+    setCreateBranchOpen(true);
   }
   const branchTrigger=useRef(null);
   const [partial,setPartial]=useState(null);
@@ -527,7 +533,7 @@ function App() {
   }
   const previewOverLineLimit=useMemo(()=>exceedsLineLimit(content.original)||exceedsLineLimit(content.modified),[content]);
   const [folderClosed,setFolderClosed]=useState({});
-  const context=()=>({selected,scope,page:page==="branchHistory"?"branches":page,mode,message,logOpen,folderClosed,
+  const context=()=>({selected,scope,page,mode,message,logOpen,folderClosed,
     historyHash:log[historySelected]?.hash||"",compareTarget});
   latest.current={repo,selected,scope,page,workspace,context,refreshAfterWrite,session};
   function selectPackage(info,path) {
@@ -838,18 +844,20 @@ function App() {
       const saved=from.repo.demo?from.workspace:saveContext(from.workspace,from.repo.path,from.context());
       const registered=registerProject(saved,state,groupId);
       const ctx=registered.groups.flatMap(g=>g.projects).find(p=>p.path===state.path)?.context||{};
+      const restoredPage=restoreWorkspacePage(ctx.page);
       activeSession.current=sequence;
       openTask.current=null;
-      historyOwner.current=null;historyRestore.current=ctx.page==="history"?ctx.historyHash||"":"";
+      historyOwner.current=null;historyRestore.current=restoredPage==="history"?ctx.historyHash||"":"";
       selectedRestore.current=ctx.selected||"";
       setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
+      setHistoryTab("history");
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
       setFileSearchOpen(false);
       const visible=state.changes.filter(c=>inScope(c,ctx.scope));
       const selectedPath=visible.find(c=>c.path===ctx.selected)?.path||visible[0]?.path||"";
       setWorkspace(registered);setRepo({...state,demo:false});setHome(false);setSelected(selectedPath);
-      setScope(ctx.scope||"work");setPage(ctx.page||"changes");setMode(ctx.mode||settings.diffMode);
+      setScope(ctx.scope||"work");setPage(restoredPage);setMode(ctx.mode||settings.diffMode);
       setMessage(ctx.message||"");setLogOpen(ctx.logOpen??true);setFolderClosed(ctx.folderClosed||{});
       const next=[state.path,...repos.filter(p=>p!==state.path)];setRepos(next);localStorage.setItem("branchdesk.repos",JSON.stringify(next));
     } catch(e){
@@ -900,6 +908,7 @@ function App() {
     ++historySequence.current;historyPageTask.current=null;setHistoryMore(false);setHistoryLoading(false);
     openTask.current=null;
     setHistorySelected(0);setCompareTarget("");setHistoryAction(null);setRebaseOpen(false);
+    setHistoryTab("history");setLogFilter(null);
     activeSession.current=null;setOpening(null);setPartial(null);setMerge(null);
     if(!repo.demo)setWorkspace(w=>({...saveContext(w,repo.path,context()),activeGroup:"",activePath:""}));
     setRepo(createDemo());setDemoIndex({});setLog(demoLog);setSelected("src/services/auth.service.ts");
@@ -954,6 +963,7 @@ function App() {
     } catch(e){if(!repo.demo)await refreshAfterWrite().catch(()=>{});if(isCurrent())flash(String(e))} finally {setBusy(false)}
   }
   async function createBranch(name,checkout) {
+    const target=repo.path;
     if(repo.demo) {
       setRepo(current=>({...current,branches:[name,...current.branches.filter(branch=>branch!==name)],branch:checkout?name:current.branch}));
     } else {
@@ -961,7 +971,7 @@ function App() {
       if(checkout)await request(repo.path,"switch",name);
       await refreshAfterWrite();
     }
-    setReference({name,kind:"branch"});
+    if(latest.current.repo.path===target)selectReference(name,"branch");
     flash(checkout?"Branch created and checked out":"Branch created");
   }
   // Clear the previous file or scope before painting the new diff header.
@@ -1096,8 +1106,7 @@ function App() {
   }
   function branchAction(id,branch,info,kind="branch") {
     closeBranchMenu();
-    if(id==="history"&&(page==="history"||kind!=="branch")){selectReference(branch,kind);}
-    else if(id==="history"){setReference({name:branch,kind:"branch"});setBranchHistory(branch);setPage("branchHistory");}
+    if(id==="history"){selectReference(branch,kind);}
     else if(id==="compare"){setCompareTarget(branch);setPage("compare");}
     else if(id==="copy"){
       if(!navigator.clipboard){flash("Clipboard is unavailable.");return;}
@@ -1146,17 +1155,15 @@ function App() {
     else if(id==="push")setBranchDialog({id:"push",branch:""});
     else if(id==="terminal"){setTerminalOpened(true);setTerminalVisible(true);setTerminalRequest(n=>n+1);}
     else if(id==="create_stash"){setStashCreateRequest(n=>n+1);setPage("stashes");}
-    else if(id==="new_branch"){
-      setPage("branches");
-      setCreateBranchOpen(true);
-    }
+    else if(id==="new_branch")openCreateBranch();
     else if(id==="compare"&&arg){setCompareTarget(arg);setPage("compare");}
-    else if(id==="rebase"){setRebaseOpen(true);}
+    else if(id==="rebase"){openGitLog();setRebaseOpen(true);}
+    else if(id==="history")openGitLog();
     else if(id==="commit"){
       setPage("changes");
       if(stagedCount)selectScope("staged");
       requestAnimationFrame(()=>document.getElementById("commit-msg")?.focus());
-    } else if(["changes","branches","history","stashes","tools","pullRequests","operationLogs","runs"].includes(id)){
+    } else if(["changes","stashes","tools","pullRequests","operationLogs","runs"].includes(id)){
       setPage(id);
     } else if(id==="resolve"){
       const file=repo.changes.find(c=>c.conflict);
@@ -1169,7 +1176,7 @@ function App() {
   }
   const actions=[
     ["Open repository",chooseRepo],["Refresh repository",()=>refresh().catch(e=>flash(String(e)))],
-    ["Commit changes",()=>workspaceAction("commit")],["Manage branches",()=>workspaceAction("branches")],
+    ["Commit changes",()=>workspaceAction("commit")],["Manage branches",openGitLog],
     ["Run configurations",()=>workspaceAction("runs")],
     ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
     ...(!home&&!repo.demo?[["Find in Files",showFindInFiles]]:[]),
@@ -1179,7 +1186,7 @@ function App() {
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
-    ["View local changes",()=>{setPage("changes");setPalette(false)}],["View history",()=>{setPage("history");setPalette(false)}],
+    ["View local changes",()=>{setPage("changes");setPalette(false)}],["View history",()=>{openGitLog();setPalette(false)}],
     ["Stage all changes",()=>{if(!busy&&changedCount&&!conflictCount)operation("stage_all");}],["Unstage all",()=>{if(!busy&&stagedCount&&!conflictCount)operation("unstage_all");}],
     ["Settings",()=>setDialog("settings")],["Connect repository",()=>setDialog("connect")],
     ["Fetch all remotes",()=>operation("fetch")],["Push",()=>workspaceAction("push")],["Pull",()=>operation("pull")]
@@ -1196,7 +1203,7 @@ function App() {
         {home ? <span>Workspace home</span> : opening?<span className="opening-summary" role="status">Opening {opening.name}…
           {opening.summary&&` Last seen: ${opening.summary.branch||"detached HEAD"} · ${opening.summary.count} changed`}
         </span>:<div className="title-context">
-          <button className="context-branch" aria-label="Browse current branch" title={`Branch: ${repo.branch||"Detached HEAD"} · ${repo.path||repo.name}`} onClick={()=>workspaceAction("branches")}>
+          <button className="context-branch" aria-label="Browse current branch" title={`Branch: ${repo.branch||"Detached HEAD"} · ${repo.path||repo.name}`} onClick={()=>repo.branch?selectReference(repo.branch,"branch"):openGitLog()}>
             <GitBranch size={15}/> <span>{repo.branch||"Detached HEAD"}</span></button>
           <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length&&!repo.loadingStatus?"context-clean":"")}
             aria-label="Review changed files" title="Review local changes" onClick={()=>workspaceAction("changes")}>
@@ -1238,13 +1245,13 @@ function App() {
             {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
             <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
         </div>
-        <BranchSidebar key={repo.path} repo={repo} selection={page==="history"?logReference:selectedReference} onSelect={selectReference}
-          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={()=>{setPage("branches");setCreateBranchOpen(true);}}/>
+        <BranchSidebar key={repo.path} repo={repo} selection={page==="history"?selectedReference:null} onSelect={selectReference}
+          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={openCreateBranch}/>
         <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
       </aside>
       {!collapsed&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
-        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",branchHistory:"Branch history",branches:"Branches",runs:"Run configurations"}[page]||"Branches"}</h1></div>
+        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",runs:"Run configurations"}[page]||"Local changes"}</h1></div>
           <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
         </div>
@@ -1326,27 +1333,17 @@ function App() {
           drafts={fileDrafts.drafts} draftCount={fileDrafts.count} updateDraft={fileDrafts.update} onSaved={()=>refreshAfterWrite().catch(e=>flash(String(e)))}
           onClose={()=>workspaceAction("closeFiles")}/>:page==="operationLogs"?<OperationConsoleTabs><OperationLogs/></OperationConsoleTabs>:page==="pullRequests"?<PullRequests repo={repo} settings={settings}/>:page==="tools"?<RepositoryTools key={repo.path} repo={repo} onOpen={path=>openRepo(path,undefined,repo.path)} onChanged={refreshAfterWrite}
           initialTab={toolsTab} onAddRemote={()=>setDialog("remote")} onRemoteAction={async(action,name,url)=>{await request(repo.path,action,name,url);if(action==="remote_fetch")await refreshAfterWrite();else await openRepo(repo.path);}}/>:page==="stashes"?<StashManager repo={repo} onChanged={refreshAfterWrite} createRequest={stashCreateRequest} onCreateRequestHandled={()=>setStashCreateRequest(0)}/>:page==="history"?
-          <HistoryConsoleTabs key={repo.path} repo={repo}>{logReference?<BranchHistory key={JSON.stringify([repo.path,logReference.kind,logReference.name])} repo={repo}
-            branch={logReference.name} kind={logReference.kind} onShowAll={()=>setLogFilter(null)}
-            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
-          <CommitHistoryLayout key={repo.path} repo={repo} title="All branches" entries={log} selected={historySelected}
+          <HistoryConsoleTabs key={repo.path} repo={repo} tab={historyTab} onTabChange={setHistoryTab} actions={<>
+            <button className="secondary" disabled={busy||!!repo.inProgress} onClick={openCreateBranch}><Plus size={15}/> Create branch</button>
+            <button className="secondary" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}><RotateCcw size={15}/> Interactive rebase</button>
+          </>}>
+          <CommitHistoryLayout repo={repo} entries={log} selected={historySelected}
+            reference={logReference} selectedReference={selectedReference} onReferenceChange={changeLogReference}
             onSelect={setHistorySelected} more={historyMore&&!repo.demo} busy={historyLoading} onLoadMore={loadHistoryPage}
-            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>}</HistoryConsoleTabs>:
-        page==="branchHistory"?<BranchHistory key={JSON.stringify([repo.path,branchHistory])} repo={repo} branch={branchHistory}
-          renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onBack={()=>setPage("branches")} onAction={confirmHistory}/>:
+            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/></HistoryConsoleTabs>:
         page==="compare"?<section className="full-page"><p className="revision-context">{repo.branch} → {compareTarget}</p>
-          <button className="secondary back-branches" onClick={()=>setPage("branches")}>Back to branches</button>
-          <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:
-        <section className="branch-workspace">
-          <div className="branch-workspace-tools">
-            <button className="primary" disabled={busy||!!repo.inProgress} onClick={()=>setCreateBranchOpen(true)}><Plus size={15}/> Create branch</button>
-            <button className="secondary" disabled={repo.demo||busy||!!repo.inProgress} onClick={()=>setRebaseOpen(true)}>Interactive rebase</button>
-          </div>
-          {selectedReference?<BranchHistory key={repo.path+":"+selectedReference.kind+":"+selectedReference.name}
-            repo={repo} branch={selectedReference.name} kind={selectedReference.kind}
-            renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/>:
-            <p className="branch-empty">No local branches</p>}
-        </section>}
+          <button className="secondary back-branches" onClick={openGitLog}>Back to Git log</button>
+          <RevisionInspector repo={repo} base={repo.branch} target={compareTarget} renderDiff={c=><DiffView content={c} mode="split"/>}/></section>:null}
         {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={!home&&terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}
           scriptRequest={scriptRequest} controller={terminalController} onSessionsChange={setPackageSessions}
           onScriptStarted={rememberScript}/></Suspense>}

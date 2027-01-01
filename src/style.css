@@ -164,7 +164,10 @@
 .pull-request-note{color:var(--muted);font-size:11px}
 
 .history-console-tabs{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
-.history-console-switch{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--border)}
+.history-console-switch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.history-view-buttons,.history-branch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.history-branch-actions{margin-left:auto}
+.history-branch-actions button{display:inline-flex;align-items:center;gap:5px}
 .history-console-switch button{padding:5px 12px;border-radius:5px}
 .history-console-switch button.active{background:var(--accent-bg);color:var(--accent);font-weight:600}
 .history-console-content:not([hidden]){display:flex;flex:1;min-height:0;overflow:hidden}

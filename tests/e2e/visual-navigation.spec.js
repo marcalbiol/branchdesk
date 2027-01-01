@@ -11,7 +11,7 @@ test("rail and title context navigate and retain visible change indicators",asyn
   await rail.getByRole("button",{name:"Git log"}).click();
   await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
   await page.getByRole("button",{name:"Browse current branch"}).click();
-  await expect(page.getByRole("heading",{name:"Branches"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
   await page.getByRole("button",{name:"Review changed files"}).click();
   await expect(changes).toHaveAttribute("aria-current","page");
   await rail.getByRole("button",{name:"Navigation labels"}).click();

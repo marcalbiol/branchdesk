@@ -1,10 +1,10 @@
 import React,{useEffect,useRef,useState} from "react";
 import {moveItem} from "./workspaceLayout.js";
-import {Layers3,History,GitBranch,Archive,GitFork,FileText,PanelTop,PanelLeftOpen,Folder,GitPullRequest,Play} from "lucide-react";
+import {Layers3,History,Archive,GitFork,FileText,PanelTop,PanelLeftOpen,Folder,GitPullRequest,Play} from "lucide-react";
 
 const items=[
   ["files","Project files",Folder],["changes","Local changes",Layers3],["history","Git log",History],
-  ["branches","Branches",GitBranch],["stashes","Stashes",Archive],
+  ["stashes","Stashes",Archive],
   ["tools","Repository tools",GitFork],["pullRequests","Pull requests",GitPullRequest],["operationLogs","Operation logs",FileText],["runs","Run configurations",Play]
 ];
 
@@ -12,7 +12,7 @@ export default function WorkspaceNavigation({order,onReorder,page,onNavigate,cha
   const [labels,setLabels]=useState(false);
   const root=useRef(null),toggle=useRef(null),drag=useRef(null);
   const ordered=order?[...order.map(id=>items.find(item=>item[0]===id)).filter(Boolean),...items.filter(item=>!order.includes(item[0]))]:items;
-  const active=["branchHistory","compare"].includes(page)?"branches":page;
+  const active=page==="compare"?"history":page;
   useEffect(()=>{
     if(!labels)return;
     const outside=e=>{if(!root.current?.contains(e.target))setLabels(false);};

@@ -246,11 +246,13 @@ fn start_with_editor(repo: &Path, payload: Value, editor: String) -> Result<Valu
 }
 
 pub fn finish(repo: &Path, abort: bool) -> Result<bool, String> {
+    finish_with_editor(repo,abort,&shell_quote_executable()?)
+}
+fn finish_with_editor(repo:&Path,abort:bool,editor:&str)->Result<bool,String> {
     let state = state_dir(repo)?;
     if !state.is_dir() {
         return Ok(false);
     }
-    let editor = shell_quote_executable()?;
     let result = run_git(
         repo,
         &[
@@ -260,12 +262,17 @@ pub fn finish(repo: &Path, abort: bool) -> Result<bool, String> {
             if abort { "--abort" } else { "--continue" },
         ],
         &state,
-        &editor,
+        editor,
     );
     if history_actions::in_progress(repo).is_empty() {
         let _ = fs::remove_dir_all(state);
     }
     result.map(|_| true)
+}
+
+#[cfg(test)]
+pub fn test_finish(repo:&Path,abort:bool,editor:&str)->Result<bool,String> {
+    finish_with_editor(repo,abort,editor)
 }
 
 #[cfg(test)]
