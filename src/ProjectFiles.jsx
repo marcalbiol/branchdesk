@@ -55,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -65,6 +65,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   const [state,setState]=useState(()=>readStored(storageKey,{expanded:{},selected:""}));
   const [refresh,setRefresh]=useState(0),[preview,setPreview]=useState(null),[error,setError]=useState("");
   const [showHidden,setShowHidden]=useState(false),[confirmed,setConfirmed]=useState("");
+  const [location,setLocation]=useState(null);
   const sensitive=isSensitivePath(state.selected);
   const hidden=isHiddenPath(state.selected);
   const statuses=useMemo(()=>{
@@ -82,7 +83,8 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
     return()=>{live=false;};
   },[repo.path,repo.demo,state.selected,refresh,showHidden,confirmed]);
   const key=draftKey(repo,state.selected);
-  function selectFile(path) {
+  function selectFile(path,target=null) {
+    setLocation(target);
     if(path===state.selected){onSearchOpen(false);return;}
     setConfirmed("");setPreview(null);setError("");
     const parts=path.split("/");parts.pop();
@@ -93,6 +95,9 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
     });
     onSearchOpen(false);
   }
+  useEffect(()=>{
+    if(fileJump)selectFile(fileJump.path,fileJump);
+  },[fileJump]);
   function treeKeys(e) {
     if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
     const rows=[...e.currentTarget.querySelectorAll('[role="treeitem"]:not(:disabled)')];
@@ -121,7 +126,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
       <div role="tree" aria-label="Project files" onKeyDown={treeKeys}>
         <Directory {...{repo,refresh,statuses,showHidden,onFileHistoryMenu}} path="" expanded={state.expanded} selected={state.selected}
           onToggle={path=>setState(s=>({...s,expanded:{...s.expanded,[path]:!s.expanded[path]}}))}
-          onSelect={path=>{if(path!==state.selected){setConfirmed("");setPreview(null);setError("");setState(s=>({...s,selected:path}));}}}/>
+          onSelect={selectFile}/>
       </div>
     </PanelWindow>
     <PanelWindow as="article" id="project-file-preview" title="File preview" className="project-file-preview">
@@ -134,6 +139,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
             onPackageOpen={onPackageOpen} onRunScript={onRunScript}
+            location={location?.path===state.selected?location:null}
             runningScripts={runningPackagePath===state.selected?runningPackageScripts:undefined}
             initial={preview.modified||""} draft={drafts.current.get(key)} theme={theme} showHidden={showHidden} sensitiveConfirmed={sensitive&&confirmed===state.selected}
             onDraft={value=>updateDraft(key,value)} onReload={()=>setRefresh(n=>n+1)}

@@ -18,7 +18,7 @@ import "monaco-editor/esm/vs/basic-languages/xml/xml.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import {readStored,writeStored} from "./workspace";
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, viewKey="",runScripts,onRunScript}) {
+export default function CodeEditor({value, onChange, onSave, onHistoryChange, editorRef, theme, readOnly=false, language="typescript", revealLine=0, revealLocation, viewKey="",runScripts,onRunScript}) {
   const el=useRef(null), editor=useRef(null), callback=useRef(onChange), setting=useRef(false);
   const save=useRef(onSave);save.current=onSave;
   const scripts=useRef(runScripts),run=useRef(onRunScript);scripts.current=runScripts;run.current=onRunScript;
@@ -72,5 +72,15 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
   useEffect(()=>{if(theme)monaco.editor.setTheme(theme==="light"?"vs":"vs-dark");},[theme]);
   useEffect(()=>{if(editor.current && editor.current.getModel().getValue(undefined,true)!==value) {setting.current=true;editor.current.setValue(value);setting.current=false;}},[value]);
   useEffect(()=>{if(revealLine && editor.current) editor.current.revealLineInCenter(revealLine);},[revealLine]);
+  useEffect(()=>{
+    const instance=editor.current;
+    if(!instance||!revealLocation)return;
+    const position=instance.getModel().validatePosition({
+      lineNumber:revealLocation.line||1,column:revealLocation.column||1
+    });
+    instance.setPosition(position);
+    instance.revealPositionInCenter(position);
+    instance.focus();
+  },[revealLocation]);
   return <div className="code-editor" ref={el}/>;
 }

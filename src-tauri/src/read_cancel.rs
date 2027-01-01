@@ -83,6 +83,9 @@ pub fn with_token<T>(token: Option<Token>, f: impl FnOnce() -> T) -> T {
 fn current() -> Option<Token> {
     CURRENT.with(|current| current.borrow().clone())
 }
+pub fn check() -> Result<(), String> {
+    if is_cancelled(&current()) { Err(CANCELLED.into()) } else { Ok(()) }
+}
 fn stop(child: &mut Child) {
     #[cfg(windows)]
     {

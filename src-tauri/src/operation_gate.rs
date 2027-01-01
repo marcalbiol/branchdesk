@@ -35,7 +35,7 @@ fn is_read(action: &str) -> bool {
         | "tag_list" | "stash_list" | "stash_show" | "partial_diff" | "revision_files"
         | "revision_content" | "content" | "conflict" | "log" | "log_page" | "history_search"
         | "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare"
-        | "file_history" | "file_history_content"
+        | "file_history" | "file_history_content" | "find_in_files"
         | "push_review_preview" | "push_review_files")
 }
 

@@ -4,7 +4,7 @@ export const isDesktop = () => Boolean(window.__TAURI_INTERNALS__);
 const readActions = new Set(["open", "open_worktree", "open_light", "open_worktree_light", "status", "status_metadata", "worktree_status", "content", "log", "log_page", "history_search",
   "tag_list","remote_list","branch_log","tag_log","remote_log","project_files","project_file_search","project_file_preview","worktree_list","reflog","stash_list","stash_show","blame","branch_info",
   "commit_info","commit_children","commit_tree","commit_file","commit_local_file","commit_compare",
-  "file_history","file_history_content",
+  "file_history","file_history_content","find_in_files",
   "push_review_preview","push_review_files"]);
 const pendingReads = new Map();
 const instance = Math.random().toString(36).slice(2);
@@ -17,7 +17,7 @@ export const getTasks=()=>taskSnapshot;
 export async function loggedInvoke(command, args, operation) {
   try { return await invoke(command, args); }
   catch (error) {
-    if (!String(error).includes("Git read cancelled")) addLog("error", operation, error);
+    if (operation!=="find_in_files"&&!String(error).includes("Git read cancelled")) addLog("error", operation, error);
     throw error;
   }
 }

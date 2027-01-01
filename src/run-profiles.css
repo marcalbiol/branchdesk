@@ -28,4 +28,8 @@
 .file-history-preview { overflow:auto; max-height:65vh; }
 .file-history-preview select { max-width:80%; }
 .file-history-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.find-in-files form { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px; }
+.find-in-files form label { display:flex; align-items:center; gap:5px; }
+.find-in-files-results button { flex-direction:column; align-items:flex-start; }
+.find-in-files-results span { text-align:left; overflow-wrap:anywhere; }
 @media(max-width:720px) { .file-history-grid { grid-template-columns:minmax(0,1fr); } .file-history-entries { max-height:28vh; } }

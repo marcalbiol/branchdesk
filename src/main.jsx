@@ -51,6 +51,7 @@ import PackageRunToolbar from "./PackageRunToolbar.jsx";
 import {packageRunHistoryKey,scriptRunKey,updateScriptRun} from "./packageRunHistory.js";
 import RunAnything from "./RunAnything.jsx";
 import FileHistory from "./FileHistory.jsx";
+import FindInFiles from "./FindInFiles.jsx";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -253,6 +254,26 @@ function App() {
   const [page,setPage]=useState("changes");
   const [toolsTab,setToolsTab]=useState("worktrees");
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
+  const [findFiles,setFindFiles]=useState(null),[fileJump,setFileJump]=useState(null);
+  const findFilesFocus=useRef(null);
+  function showFindInFiles() {
+    findFilesFocus.current=document.activeElement;
+    setFindFiles({path:repo.path,branch:repo.branch});
+  }
+  function closeFindInFiles(restore=true) {
+    setFindFiles(null);
+    if(restore)requestAnimationFrame(()=>{
+      if(findFilesFocus.current?.isConnected)findFilesFocus.current.focus();
+      else document.querySelector(".search-trigger")?.focus();
+    });
+  }
+  function revealFileMatch(entry) {
+    if(page!=="files")filesPreviousPage.current=page;
+    setFileJump({...entry,worktree:repo.path,branch:repo.branch,id:crypto.randomUUID()});
+    setPage("files");
+    closeFindInFiles(false);
+  }
+  useEffect(()=>{setFindFiles(null);setFileJump(null);},[repo.path,repo.branch,home]);
   const fileDrafts=useFileDrafts();
   const [packageInfo,setPackageInfo]=useState(null),[packageScript,setPackageScript]=useState("");
   const [runHistory,setRunHistory]=useState(()=>readStored(packageRunHistoryKey,{}));
@@ -475,6 +496,11 @@ function App() {
   useEffect(()=>{setTerminalVisible(false);},[repo.path]);
   useEffect(()=>{
     const key=e=>{
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="f"&&!home&&!repo.demo&&!dialog&&!merge&&!partial){
+        e.preventDefault();e.stopPropagation();
+        showFindInFiles();
+        return;
+      }
       if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="p"&&!home&&!dialog&&!merge&&!partial){
         e.preventDefault();e.stopPropagation();
         if(page!=="files")filesPreviousPage.current=page;
@@ -482,7 +508,7 @@ function App() {
       }
     };
     window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);
-  },[home,dialog,merge,partial,page]);
+  },[home,dialog,merge,partial,page,repo.demo,repo.path,repo.branch]);
   useEffect(()=>{
     const key=e=>{
       if(dialog==="workspaces")return;
@@ -980,6 +1006,7 @@ function App() {
     ["Commit changes",()=>workspaceAction("commit")],["Manage branches",()=>workspaceAction("branches")],
     ["Run configurations",()=>workspaceAction("runs")],
     ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
+    ...(!home&&!repo.demo?[["Find in Files",showFindInFiles]]:[]),
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -1106,6 +1133,7 @@ function App() {
             </PanelWindow>
           </div>
         </>:page==="runs"?null:page==="files"?<ProjectFiles key={repo.demo?"demo":repo.path} repo={repo} theme={settings.theme}
+          fileJump={fileJump?.worktree===repo.path&&fileJump.branch===repo.branch?fileJump:null}
           onFileHistory={showFileHistory} onFileHistoryMenu={showFileHistoryMenu}
           onPackageOpen={openPackage} onRunScript={runEditorScript}
           runningPackageScripts={packageInfo?.worktree===repo.path?packageRuns.filter(r=>r.path===repo.path&&r.packagePath===packageInfo.path).map(r=>r.script):[]}
@@ -1200,6 +1228,8 @@ function App() {
     </div>}
     {fileHistory?.worktree===repo.path&&fileHistory.branch===repo.branch&&!home&&
       <FileHistory key={fileHistory.path} repo={repo} path={fileHistory.path} onClose={closeFileHistory} renderDiff={renderHistoryDiff}/>}
+    {findFiles?.path===repo.path&&findFiles.branch===repo.branch&&!home&&
+      <FindInFiles repo={repo} onSelect={revealFileMatch} onClose={closeFindInFiles}/>}
     {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&
       <RunAnything repo={repo} load={loadRunCatalog} onRun={confirmRunSuggestion} onClose={closeRunAnything}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>

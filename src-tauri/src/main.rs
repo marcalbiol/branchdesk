@@ -15,6 +15,7 @@ mod push_review;
 mod partial;
 mod project_files;
 mod file_history;
+mod content_search;
 mod read_cancel;
 mod repo_watch;
 mod rebase;
@@ -268,6 +269,7 @@ fn execute(
         "project_file_search" => project_files::search(&repo, a, v == "show-hidden"),
         "file_history" => file_history::page(&repo, a, v),
         "file_history_content" => file_history::content(&repo, a, v),
+        "find_in_files" => content_search::search(&repo, a, v),
         "project_file_preview" => {
             let options: Value = serde_json::from_str(v).unwrap_or(Value::Null);
             project_files::preview_with_options(&repo, a,
@@ -631,7 +633,7 @@ async fn git_request(
             "tag_list" | "remote_list" | "branch_log" | "tag_log" | "remote_log" | "project_files" | "project_file_search" | "project_file_preview" |
             "worktree_list" | "reflog" | "stash_list" | "stash_show" | "blame" | "branch_info" |
             "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare" |
-            "file_history" | "file_history_content"));
+            "file_history" | "file_history_content" | "find_in_files"));
     let token = id.as_deref().map(read_cancel::register);
     let permit = operation_gate::acquire(&path, &action).await;
     let permit = match permit {
@@ -920,6 +922,34 @@ mod tests {
         assert_eq!(result["original"], "line one\nline two\n");
         assert_eq!(result["modified"], "");
         assert!(f.call("file_history", Some("../outside"), Some(r#"{"offset":0}"#)).is_err());
+    }
+
+    #[test]
+    fn find_in_files_excludes_sensitive_ignored_heavy_and_binary_files() {
+        let f = Fixture::new();
+        f.write(".gitignore", "excluded.txt\n");
+        f.write("file.txt", "first\nñ🌿 Need[le]\n");
+        f.write("excluded.txt", "Need[le]\n");
+        f.write(".env", "Need[le]\n");
+        fs::create_dir(f.repo.join("node_modules")).unwrap();
+        f.write("node_modules/hidden.txt", "Need[le]\n");
+        fs::write(f.repo.join("binary.txt"), b"\0Need[le]\n").unwrap();
+        fs::write(f.repo.join("large.txt"), vec![b'x'; 1024 * 1024 + 1]).unwrap();
+        let options = r#"{"regex":false,"filter":".txt"}"#;
+        let result = f.call("find_in_files", Some("need[le]"), Some(options)).unwrap();
+        let entries = result["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["path"], "file.txt");
+        assert_eq!(entries[0]["line"], 2);
+        assert_eq!(entries[0]["column"], 5);
+        assert!(f.call("find_in_files", Some("["), Some(r#"{"regex":true,"filter":""}"#)).is_err());
+        let id = "find-in-files-cancelled-test";
+        read_cancel::cancel(vec![id.into()]);
+        let token = read_cancel::register(id);
+        let cancelled = read_cancel::with_token(Some(token), ||
+            f.call("find_in_files", Some("needle"), Some(options)));
+        read_cancel::finish(id);
+        assert_eq!(cancelled.unwrap_err(), "Git read cancelled");
     }
 
     #[test]

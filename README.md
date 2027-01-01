@@ -78,6 +78,8 @@ Open Run Anything from Search actions to find saved profiles and scripts in the 
 
 Open File history from a file in Project Files or a working tree diff. Browse the current branch's file revisions and compare them with the working tree, a parent, or another loaded revision. Git follows renames where it can identify them. File history is limited to 800 commits.
 
+Use Ctrl+Shift+F to search saved text in the active worktree. Enter literal text or enable Regex, optionally filter by path or extension, and open a match at its line. Searches skip ignored, sensitive, hidden heavy, binary and oversized files, with up to 200 matches.
+
 ## Requirements
 
 - Git available on PATH
