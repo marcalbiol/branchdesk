@@ -705,6 +705,7 @@ fn main() {
             terminal::terminal_resize,
             terminal::terminal_close,
             run_profiles::run_start,
+            run_profiles::run_port_probe,
             run_profiles::run_snapshot,
             run_profiles::run_stop,
             run_profiles::run_release,

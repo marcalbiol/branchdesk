@@ -12,6 +12,16 @@ use tauri::State;
 const OUTPUT_LIMIT: usize = 128 * 1024;
 const SERVICE: &str = "Branchdesk execution profiles";
 
+// Probe loopback only. No remote hosts or arbitrary URLs are accepted.
+#[tauri::command]
+pub async fn run_port_probe(port: u16) -> Result<bool, String> {
+    if port == 0 { return Err("Invalid port".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(250)).is_ok()
+    }).await.map_err(|e| e.to_string())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunProfile {

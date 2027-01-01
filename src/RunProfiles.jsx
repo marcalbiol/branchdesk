@@ -3,6 +3,7 @@ import {invoke} from "@tauri-apps/api/core";
 import {Play,Square,Plus,Pencil,Trash2,KeyRound,RotateCcw} from "lucide-react";
 import {parseRunProfile,profileForm} from "./runProfileModel.js";
 import {readStored,writeStored} from "./workspace";
+import CompoundProfiles from "./CompoundProfiles";
 import "./run-profiles.css";
 
 const STORAGE="branchdesk.runProfiles.v1";
@@ -82,6 +83,7 @@ export default function RunProfiles({repo,visible,onClose,onRunningChange,packag
       setNow(startedAt);
       setRuns(list=>[...list,{id,path,project,name:p.name,profileId:p.id,command:[executable,...args].join(" "),
         status:"running",output:"",startedAt}]);
+      return id;
     }catch(e){if(propagate)throw e;setError(String(e));}
   }
   const inScope=run=>allWorktrees||run.path===repo.path;
@@ -151,6 +153,7 @@ export default function RunProfiles({repo,visible,onClose,onRunningChange,packag
         <button className="icon-btn" aria-label={"Delete "+p.name} onClick={()=>persist(profiles.filter(x=>x.id!==p.id))}><Trash2 size={15}/></button>
       </article>)}</div>
       {!profiles.length&&!form&&<p>No configurations for this worktree.</p>}
+      <CompoundProfiles repo={repo} profiles={profiles} runs={runs} start={start} stop={stop}/>
     </>}
     <div className="run-heading"><h3>Processes</h3>
       <label><input type="checkbox" checked={allWorktrees} onChange={e=>setAllWorktrees(e.target.checked)}/> All worktrees</label></div>
