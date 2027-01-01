@@ -24,6 +24,7 @@ mod revisions;
 mod stashes;
 mod media_review;
 mod external_tools;
+mod hosting;
 mod shelves;
 mod terminal;
 mod run_profiles;
@@ -720,6 +721,9 @@ fn main() {
             run_profiles::run_port_probe,
             external_tools::open_external_editor,
             external_tools::open_external_browser,
+            hosting::hosting_account_set,
+            hosting::hosting_account_delete,
+            hosting::hosting_request,
             run_profiles::run_snapshot,
             run_profiles::run_stop,
             run_profiles::run_release,

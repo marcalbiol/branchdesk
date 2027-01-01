@@ -170,3 +170,9 @@
 .history-console-content:not([hidden]){display:flex;flex:1;min-height:0;overflow:hidden}
 .git-console{min-width:0;min-height:0}
 .git-console textarea{white-space:pre;overflow:auto;tab-size:4}
+.hosting-connections { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border, #555); border-radius: 6px; }
+.hosting-connections summary { cursor: pointer; }
+.hosting-connections label { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.hosting-connections input, .hosting-connections select { min-width: 0; max-width: 100%; }
+.hosting-connections button { margin: 4px; }
+.hosting-connections pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
