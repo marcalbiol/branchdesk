@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { addLog } from "./operationLog.js";
 export const isDesktop = () => Boolean(window.__TAURI_INTERNALS__);
 const readActions = new Set(["open", "open_worktree", "open_light", "open_worktree_light", "status", "status_metadata", "worktree_status", "content", "log", "log_page", "history_search",
-  "tag_list","remote_list","branch_log","tag_log","remote_log","project_files","project_file_search","project_file_preview","worktree_list","reflog","stash_list","stash_show","blame","branch_info",
+  "tag_list","remote_list","branch_log","tag_log","remote_log","project_files","project_file_search","project_file_preview","worktree_list","reflog","stash_list","stash_show","shelf_list","shelf_preview","shelf_read","shelf_restore_preview","blame","branch_info",
   "commit_info","commit_children","commit_tree","commit_file","commit_local_file","commit_compare",
   "file_history","file_history_content","find_in_files",
   "push_review_preview","push_review_files"]);

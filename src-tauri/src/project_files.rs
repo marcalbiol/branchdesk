@@ -108,7 +108,7 @@ fn hidden_path(relative: &str) -> bool {
     })
 }
 
-fn sensitive_path(relative: &str) -> bool {
+pub(crate) fn sensitive_path(relative: &str) -> bool {
     let parts: Vec<_> = relative.split(['/', '\\']).collect();
     if parts
         .iter()

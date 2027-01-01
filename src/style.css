@@ -85,6 +85,9 @@
 .stash-actions{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
 .stash-preview{overflow:auto;max-height:42vh;margin:0;padding:14px;background:var(--bg);font:12px/1.6 var(--mono);white-space:pre}
 .stash-check{display:flex;align-items:center;gap:7px;margin:12px 0;color:var(--muted)}
+.shelf-dialog{width:min(720px,90vw);max-height:85vh;overflow:auto}
+.shelf-scroll{max-height:38vh;overflow:auto}
+.shelf-manager{padding:10px;margin-bottom:12px}
 .confirm-dialog form>input{width:100%;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:inherit}
 .confirm-dialog form>div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 

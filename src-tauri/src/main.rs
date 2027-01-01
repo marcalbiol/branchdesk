@@ -22,6 +22,7 @@ mod rebase;
 mod repo_tools;
 mod revisions;
 mod stashes;
+mod shelves;
 mod terminal;
 mod run_profiles;
 use std::{
@@ -298,6 +299,9 @@ fn execute(
             history_actions::run(&repo, action, a)
         }
         "stash_list" => stashes::list(&repo),
+        "shelf_list" | "shelf_preview" | "shelf_save" | "shelf_read" | "shelf_restore_preview" | "shelf_restore" => {
+            shelves::action(&repo, action, if v.is_empty() { json!({}) } else { serde_json::from_str(v).map_err(|e| e.to_string())? })
+        }
         "stash_create" | "stash_show" | "stash_apply" | "stash_pop" | "stash_drop" => {
             stashes::action(
                 &repo,
@@ -631,7 +635,7 @@ async fn git_request(
     let id = request_id.filter(|id| id.len() <= 100 &&
         matches!(action.as_str(), "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "status_metadata" | "worktree_status" | "content" | "log" | "log_page" | "history_search" |
             "tag_list" | "remote_list" | "branch_log" | "tag_log" | "remote_log" | "project_files" | "project_file_search" | "project_file_preview" |
-            "worktree_list" | "reflog" | "stash_list" | "stash_show" | "blame" | "branch_info" |
+            "worktree_list" | "reflog" | "stash_list" | "stash_show" | "shelf_list" | "shelf_preview" | "shelf_read" | "shelf_restore_preview" | "blame" | "branch_info" |
             "commit_info" | "commit_children" | "commit_tree" | "commit_file" | "commit_local_file" | "commit_compare" |
             "file_history" | "file_history_content" | "find_in_files"));
     let token = id.as_deref().map(read_cancel::register);
@@ -1817,6 +1821,33 @@ mod tests {
             fs::read_to_string(f.repo.join("file.txt")).unwrap(),
             changed
         );
+    }
+    #[test]
+    fn shelf_selected_changes_preserves_index_and_recovers_without_dropping_copy() {
+        let f = Fixture::new();
+        f.write("file.txt", "base\n");
+        f.commit("base");
+        f.write("file.txt", "changed\n");
+        git(&f.repo, &["add", "file.txt"]).unwrap();
+        f.write("extra.txt", "untracked\n");
+        let input = json!({"files":[{"path":"file.txt"},{"path":"extra.txt"}]});
+        let preview = shelves::action(&f.repo, "shelf_preview", input).unwrap();
+        let files = preview["files"].as_array().unwrap().iter().map(|p|
+            json!({"path":p["path"],"expected":p["patch"]})).collect::<Vec<_>>();
+        let saved = shelves::action(&f.repo, "shelf_save", json!({"name":"work","files":files})).unwrap();
+        assert_eq!(git(&f.repo, &["show", ":file.txt"]).unwrap(), "changed\n");
+        assert!(f.repo.join("extra.txt").exists());
+        assert!(shelves::action(&f.repo, "shelf_save", json!({"name":"stale","files":[{"path":"file.txt","expected":"old"}]})).is_err());
+        git(&f.repo, &["reset", "--hard", "HEAD"]).unwrap();
+        fs::remove_file(f.repo.join("extra.txt")).unwrap();
+        let restore = json!({"id":saved["id"],"files":[{"path":"extra.txt"}],"confirmed":true});
+        let check = shelves::action(&f.repo, "shelf_restore_preview", restore.clone()).unwrap();
+        assert!(check["error"].is_null(), "{check}");
+        shelves::action(&f.repo, "shelf_restore", restore.clone()).unwrap();
+        assert_eq!(fs::read_to_string(f.repo.join("extra.txt")).unwrap(), "untracked\n");
+        assert!(shelves::action(&f.repo, "shelf_restore", restore).is_err());
+        assert_eq!(shelves::action(&f.repo, "shelf_list", json!({})).unwrap().as_array().unwrap().len(), 1);
+        assert!(shelves::action(&f.repo, "shelf_preview", json!({"files":[{"path":".env"}]})).is_err());
     }
     #[test]
     fn stash_inspect_apply_pop_and_reject_stale_reference() {
