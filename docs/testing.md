@@ -427,3 +427,5 @@ uses a disposable local bare remote and verifies normal and force pushes in WebV
 # Conflict coverage
 
 The native test `multiple_add_add_conflicts_preserve_external_edits_and_abort` uses a disposable Git repository to verify multiple add/add conflicts, stale editor rejection, staged resolution and abort recovery. Desktop UI and external-editor validation remain pending.
+
+Interactive rebase recovery is also covered by `interrupted_interactive_rebase_can_continue_after_resolution` in a disposable repository. Desktop UI and IPC validation remain pending.
