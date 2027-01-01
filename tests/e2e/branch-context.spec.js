@@ -17,9 +17,10 @@ test("a branch checked out elsewhere opens its worktree without switching",async
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("source");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("source");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await expect(page.getByRole("menuitem",{name:"Open existing worktree"})).toBeVisible();
   if(process.env.BRANCHDESK_REVIEW_CHECKOUT==="1"){
@@ -41,7 +42,7 @@ test("a branch checked out elsewhere opens its worktree without switching",async
     await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   }
   await page.getByRole("menuitem",{name:"Open existing worktree"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("main");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("main");
   const calls=await page.evaluate(()=>window.branchCalls);
   expect(calls.find(c=>c.action==="open_worktree_light")).toMatchObject({path:"/repos/source",arg:"/repos/main"});
   expect(calls.some(c=>c.action==="switch")).toBe(false);
@@ -49,6 +50,7 @@ test("a branch checked out elsewhere opens its worktree without switching",async
 
 test("branch context menu supports pointer and keyboard navigation",async({page})=>{
   await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const branch=page.locator(".branch-browser").getByRole("button",{name:"main",exact:true});
   await branch.click({button:"right"});
   const menu=page.getByRole("menu",{name:"Branch actions for main"});
@@ -91,9 +93,10 @@ test("branch dialogs target the selected branch and retain errors",async({page})
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("test");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("test");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const topic=page.locator(".branch-browser").getByRole("button",{name:"topic",exact:true});
   await topic.click({button:"right"});
   let menu=page.getByRole("menu",{name:"Branch actions for topic"});

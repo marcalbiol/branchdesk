@@ -62,7 +62,7 @@ await fixture(async ({repo, local}) => {
       activeGroup:"local", activePath:path
     })), repo);
     await page.reload();
-    await expect(page.locator(".context-project")).toHaveText("sample");
+    await expect(page.locator(".project-switcher .project-select-trigger")).toHaveText("sample");
     const editor = page.getByRole("dialog", {name:"Resolve merge conflict"});
     async function openConflict(file) {
       await page.locator(".file-row").filter({has:page.getByText(file,{exact:true})})

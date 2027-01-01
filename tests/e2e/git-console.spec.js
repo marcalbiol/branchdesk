@@ -39,8 +39,8 @@ test("Git console preserves history filters and isolates repository output", asy
   expect(await page.evaluate(()=>window.consoleRows.length)).toBe(1);
   await page.getByRole("button", {name:"Log", exact:true}).click();
   await expect(page.getByLabel("Search commit history")).toHaveValue("Initial");
-  await page.locator(".repo-picker").click();
-  await page.locator(".repo-dropdown").getByRole("button", {name:"b", exact:true}).click();
+  await page.locator(".project-switcher .project-select-trigger").click();
+  await page.getByRole("region",{name:"Recent projects"}).getByRole("button", {name:"b", exact:true}).click();
   await page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Git log", exact:true}).click();
   await page.getByRole("button", {name:"Console", exact:true}).click();
   await expect(page.getByLabel("Git console output")).toHaveValue(/git push[\s\S]*Rejected/);

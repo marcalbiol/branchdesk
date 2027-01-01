@@ -17,7 +17,7 @@ test("first parent mode persists per repository and combines with filters",async
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();await page.getByRole("button",{name:"Open repository…"}).click();
+  await page.locator(".project-switcher .project-select-trigger").click();await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   const toggle=page.getByRole("button",{name:"First parent"});
   await toggle.click();await expect(toggle).toHaveAttribute("aria-pressed","true");

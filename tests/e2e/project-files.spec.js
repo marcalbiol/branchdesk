@@ -73,8 +73,8 @@ test("file tree loads on demand and handles binary and inaccessible files",async
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("repo");
+  await page.locator(".project-switcher .project-select-trigger").click();await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("repo");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   const tree=page.getByRole("tree",{name:"Project files"});
   await expect(tree.getByText("Directory limited to 2,000 entries.")).toBeVisible();
@@ -106,7 +106,7 @@ test("file tree selection is kept separate when switching projects",async({page}
     await page.getByRole("button",{name:/Search actions/}).click();
     await page.locator(".palette").getByRole("button",{name:"Open repository",exact:true}).click();
   }
-  const project=page.locator(".context-project");
+  const project=page.locator(".project-switcher .project-select-trigger");
   await openRepo();await expect(project).toHaveText("alpha");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await page.getByRole("treeitem",{name:"alpha.txt"}).click();
@@ -115,7 +115,7 @@ test("file tree selection is kept separate when switching projects",async({page}
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await expect(page.getByText("Select a file to preview it.")).toBeVisible();
   await page.locator(".project-select-trigger").click();
-  await page.locator(".project-menu").getByRole("button",{name:"alpha",exact:true}).click();
+  await page.getByRole("region",{name:"Recent projects"}).getByText("alpha",{exact:true}).click();
   await expect(project).toHaveText("alpha");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("alpha contents",{timeout:20000});
 });
@@ -139,8 +139,8 @@ test("editing supports undo, redo, explicit save and external-change errors",asy
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("editor");
+  await page.locator(".project-switcher .project-select-trigger").click();await page.getByRole("button",{name:"Open repository…"}).click();
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("editor");
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   await page.getByRole("treeitem",{name:"file.js"}).click();
   const editor=page.locator(".monaco-editor .inputarea");

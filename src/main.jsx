@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useState,useRef,useSyncExternalStore,lazy,Suspense} from "react";
 import {createRoot} from "react-dom/client";
-import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, ChevronsUpDown, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
+import { GitBranch, GitCommitHorizontal, GitMerge, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, RefreshCw, ArrowDownToLine, ArrowUpFromLine, CloudDownload, History, Layers3, LayoutGrid, ListFilter, Pencil, Plus, Minus, Check, Search, Command, PanelBottom, CircleAlert, X, GitFork, CircleDot, Terminal, ShieldCheck, Menu, Settings2, RotateCcw, ArrowRight, GitPullRequest, SquarePen,Tag,Cloud,House } from "lucide-react";
 import {open} from "@tauri-apps/plugin-dialog";
 import {invoke} from "@tauri-apps/api/core";
 import {createDemo,demoContents,demoLog} from "./demo";
@@ -411,7 +411,6 @@ function App() {
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
-  const [menu,setMenu]=useState("");
   const [merge,setMerge]=useState(null);
   const [pendingMerge,setPendingMerge]=useState("");
   const [historyAction,setHistoryAction]=useState(null);
@@ -440,10 +439,16 @@ function App() {
   const [historyTab,setHistoryTab]=useState("history");
   const [logFilter,setLogFilter]=useState(null);
   const logReference=logFilter?.repoPath===repo.path?logFilter.reference:"";
+  const logReferenceCommit=logFilter?.repoPath===repo.path?logFilter.hash||"":"";
   const referenceMatch=logReference.match(/^refs\/(heads|remotes|tags)\/(.+)$/);
   const selectedReference=referenceMatch?{kind:referenceKinds[referenceMatch[1]],name:referenceMatch[2]}:null;
   function changeLogReference(reference){
-    setLogFilter(reference?{repoPath:repo.path,reference}:null);
+    setLogFilter(current=>!reference?null:
+      current?.repoPath===repo.path&&current.reference===reference?current:{repoPath:repo.path,reference,hash:""});
+  }
+  function rememberReferenceCommit(hash){
+    setLogFilter(current=>current?.repoPath===repo.path&&current.reference===logReference&&current.hash!==hash?
+      {...current,hash}:current);
   }
   function selectReference(name,kind){
     changeLogReference(`refs/${referenceNamespaces[kind]}/${name}`);
@@ -534,7 +539,7 @@ function App() {
   const previewOverLineLimit=useMemo(()=>exceedsLineLimit(content.original)||exceedsLineLimit(content.modified),[content]);
   const [folderClosed,setFolderClosed]=useState({});
   const context=()=>({selected,scope,page,mode,message,logOpen,folderClosed,
-    historyHash:log[historySelected]?.hash||"",compareTarget});
+    historyHash:log[historySelected]?.hash||"",historyReference:logReference,historyReferenceCommit:logReferenceCommit,compareTarget});
   latest.current={repo,selected,scope,page,workspace,context,refreshAfterWrite,session};
   function selectPackage(info,path) {
     setPackageInfo({...info,worktree:path});
@@ -691,7 +696,7 @@ function App() {
     const saved=repo.demo?workspace:saveContext(workspace,repo.path,context());
     const timer=setTimeout(()=>writeStored("branchdesk.workspace",saved),250);
     return()=>clearTimeout(timer);
-  },[workspace,repo.path,repo.demo,selected,scope,page,mode,message,logOpen,folderClosed,historySelected,log,compareTarget]);
+  },[workspace,repo.path,repo.demo,selected,scope,page,mode,message,logOpen,folderClosed,historySelected,log,logReference,logReferenceCommit,compareTarget]);
   useEffect(()=>{
     if(isDesktop()&&settings.restoreWorkspace&&workspace.activePath)
       openRepo(workspace.activePath,workspace.activeGroup);
@@ -822,7 +827,7 @@ function App() {
     return refresh();
   }
   async function openRepo(path,groupId,worktreeSource="") {
-    setMenu(""); if(!path)return;
+    if(!path)return;
     const pending=openTask.current;
     if(pending?.path===path&&pending.groupId===groupId&&pending.worktreeSource===worktreeSource)return pending.promise;
     const sequence=++openSequence.current;
@@ -851,6 +856,11 @@ function App() {
       selectedRestore.current=ctx.selected||"";
       setHistorySelected(0);setCompareTarget(ctx.compareTarget||"");setHistoryAction(null);setRebaseOpen(false);
       setHistoryTab("history");
+      const savedReference=ctx.historyReference;
+      const localReference=typeof savedReference==="string"&&savedReference.startsWith("refs/heads/");
+      const validReference=savedReference==="HEAD"||typeof savedReference==="string"&&
+        (/^refs\/(remotes|tags)\/.+/.test(savedReference)||localReference&&state.branches.includes(savedReference.slice("refs/heads/".length)));
+      setLogFilter(validReference?{repoPath:state.path,reference:savedReference,hash:ctx.historyReferenceCommit||""}:null);
       setContent({original:"",modified:""});setLog([]);setFetchStatus(null);
       setPartial(null);setMerge(null);setOpening(null);
       setFileSearchOpen(false);
@@ -892,7 +902,6 @@ function App() {
     setDialog("workspaces");
   }
   function openWorkspace(group,project=workspaceProject(workspace,group.id)) {
-    if(busy)return;
     if(!project){manageWorkspaces(group.id);return;}
     if(dialog==="workspaces")setDialog("");
     if(!opening&&!home&&!repo.demo&&repo.path===project.path){
@@ -903,7 +912,7 @@ function App() {
   }
   function showHome() {
     cancelReads();
-    setHome(true);setMenu("");setFileSearchOpen(false);
+    setHome(true);setFileSearchOpen(false);
     ++openSequence.current;
     ++historySequence.current;historyPageTask.current=null;setHistoryMore(false);setHistoryLoading(false);
     openTask.current=null;
@@ -919,7 +928,6 @@ function App() {
     if(isCurrent())await openRepo(repo.path);
   }
   async function chooseRepo() {
-    setMenu("");
     if(!isDesktop()){flash("Open the desktop app to select a local repository.");return;}
     const path=await open({directory:true,multiple:false});if(path) await openRepo(path);
   }
@@ -930,7 +938,7 @@ function App() {
     if(action==="fetch"&&!repo.demo)return fetchRepository(false);
     if(busy||autoFetchInFlight.current.has(repo.path))return;
     if(!repo.demo)forgetSummary(repo.path);
-    setBusy(true);setMenu("");
+    setBusy(true);
     try {
       if(repo.demo) {
         if(action==="stage_all" || action==="unstage_all") {
@@ -996,7 +1004,7 @@ function App() {
     const key=e=>{
       if(dialog==="workspaces")return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setPalette(p=>!p);setQuery("");}
-      if(e.key==="Escape"){setMenu("");setPalette(false);}
+      if(e.key==="Escape")setPalette(false);
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r"){e.preventDefault();refresh(repo,"full",true).catch(e=>flash(String(e)));}
     };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
   },[repo,selected,dialog]);
@@ -1090,12 +1098,11 @@ function App() {
       setPartial(null);flash("Selected lines updated");
     }catch(e){flash(String(e));}finally{setBusy(false);}
   }
-  function toggleMenu(n){setMenu(m=>m===n?"":n)}
   function openBranchMenu(e,branch,keyboard=false,kind="branch") {
     e.preventDefault();e.stopPropagation();
     const el=e.currentTarget,rect=el.getBoundingClientRect();
     branchTrigger.current=el;
-    setMenu("");setBranchMenu({branch,kind,x:keyboard?rect.left+12:e.clientX,y:keyboard?rect.bottom:e.clientY});
+    setBranchMenu({branch,kind,x:keyboard?rect.left+12:e.clientX,y:keyboard?rect.bottom:e.clientY});
   }
   function branchKeys(e,branch,kind="branch") {
     if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))openBranchMenu(e,branch,true,kind);
@@ -1161,6 +1168,7 @@ function App() {
     else if(id==="history")openGitLog();
     else if(id==="commit"){
       setPage("changes");
+      setLayout(l=>l.changesVisible?l:{...l,changesVisible:true});
       if(stagedCount)selectScope("staged");
       requestAnimationFrame(()=>document.getElementById("commit-msg")?.focus());
     } else if(["changes","stashes","tools","pullRequests","operationLogs","runs"].includes(id)){
@@ -1192,13 +1200,23 @@ function App() {
     ["Fetch all remotes",()=>operation("fetch")],["Push",()=>workspaceAction("push")],["Pull",()=>operation("pull")]
   ];
   const activeGroup=workspace.groups.find(g=>g.id===workspace.activeGroup);
-  const filesActive=page==="files";
-  return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
+  const referencesActive=page==="history"||page==="compare";
+  function showReferences(visible){
+    setCollapsed(!visible);
+    requestAnimationFrame(()=>document.querySelector(visible?
+      '.references-sidebar button[aria-label="Collapse sidebar"]':
+      '.workspace-navigation button[aria-label="Expand sidebar"]')?.focus());
+  }
+  return <div className={"app-shell density-"+settings.density} data-theme={settings.theme}>
     <header className="titlebar">
       <button className="brand" title="Workspace home" onClick={showHome}><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></button>
       <ProjectSwitcher workspace={workspace} recentPaths={repos} activePath={home||repo.demo?"":repo.path}
-        name={home||repo.demo?"":repo.name} disabled={busy||dialog==="workspaces"}
-        onSelect={(id,project)=>openWorkspace(workspace.groups.find(group=>group.id===id),project)}
+        name={home?"":repo.name} groupLabel={activeGroup&&!home&&!repo.demo?workspaceName(activeGroup):undefined}
+        disabled={dialog==="workspaces"} busy={busy}
+        onSelect={(id,project)=>{
+          const group=workspace.groups.find(group=>group.id===id);
+          if(group)openWorkspace(group,project);else openRepo(project.path);
+        }}
         onOpen={chooseRepo} onConnect={()=>setDialog("connect")} onManage={()=>manageWorkspaces()} onRemove={setProjectToRemove}/>
       <div className="title-center">
         {home ? <span>Workspace home</span> : opening?<span className="opening-summary" role="status">Opening {opening.name}…
@@ -1228,31 +1246,22 @@ function App() {
     {home&&<WorkspaceHome workspace={workspace} opening={opening} onOpen={chooseRepo} onClone={()=>setDialog("connect")}
       onProject={(p,g)=>openRepo(p.path,g)} onRemove={setProjectToRemove}/>}
     {(!home||terminalOpened)&&<div style={{display:home?"none":"contents"}}>
-    <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
+    <WorkspaceToolbar repo={repo} page={page} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}
       onAddRemote={()=>workspaceAction("add_remote")} onManageRemotes={()=>workspaceAction("manage_remotes")}/>
     {!repo.demo&&activeGroup&&settings.projectNavigation==="tabs"&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||dialog==="workspaces"} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     <div className="body-layout" data-sidebar-side={layout.sidebarSide}>
       <WorkspaceNavigation order={layout.navOrder} onReorder={navOrder=>setLayout(l=>({...l,navOrder}))} page={page} onNavigate={workspaceAction} changes={repo.changes.length}
-        conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed&&!filesActive} onExpand={()=>setCollapsed(false)}/>
-      <aside style={{"--sidebar-width":layout.sidebarWidth+"px"}} className={"sidebar "+(collapsed||filesActive?"collapsed":"")}>
-        <div className="side-heading"><div className="workspace-identity"><span>WORKSPACE</span>
-          <strong title={repo.demo?"Example workspace":activeGroup?.label}>{workspaceName(repo.demo?null:activeGroup)}</strong></div>
-          <div className="workspace-heading-actions"><button className="icon-btn" title="Connect repository" onClick={()=>setDialog("connect")}><Plus size={16}/></button>
-          <button className="icon-btn" title="Collapse sidebar" onClick={()=>setCollapsed(!collapsed)}><PanelLeftClose size={16}/></button></div></div>
-        <div className="repo-wrap" onClick={e=>e.stopPropagation()}>
-          <button className="repo-picker" onClick={()=>toggleMenu("repo")}><div className="repo-icon"><Folder size={19}/></div><span className="repo-text"><b>{repo.name}</b><small>{repo.demo?"Example repository":"Local repository"}</small></span><ChevronsUpDown size={15}/></button>
-          {menu==="repo"&&<div className="dropdown repo-dropdown"><button onClick={chooseRepo}><FolderOpen size={15}/> Open repository…</button>
-            {repos.map(p=><button key={p} onClick={()=>openRepo(p)}><Folder size={15}/> {p.split(/[\\/]/).pop()}</button>)}
-            <button onClick={showHome}><FolderOpen size={15}/> Workspace home</button></div>}
-        </div>
-        <BranchSidebar key={repo.path} repo={repo} selection={page==="history"?selectedReference:null} onSelect={selectReference}
-          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={openCreateBranch}/>
-        <div className="side-bottom"><div className="side-status"><span className="online-dot"/> {repo.demo?"Demo workspace":"Git connected"}</div><button className="icon-btn" title="Open repository" onClick={chooseRepo}><FolderOpen size={17}/></button></div>
+        conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed&&referencesActive} onExpand={()=>showReferences(true)}/>
+      <aside style={{"--sidebar-width":layout.sidebarWidth+"px"}} className={"sidebar references-sidebar "+(collapsed||!referencesActive?"collapsed":"")}>
+        <BranchSidebar key={repo.path} repo={repo} selection={selectedReference} onSelect={selectReference}
+          onMenu={openBranchMenu} onKeys={branchKeys} onCreate={openCreateBranch} onCollapse={()=>showReferences(false)}/>
       </aside>
-      {!collapsed&&!filesActive&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
+      {!collapsed&&referencesActive&&<ResizeHandle label="Resize sidebar" value={layout.sidebarWidth} min={160} max={480} direction={layout.sidebarSide==="left"?1:-1} onChange={sidebarWidth=>setLayout(l=>({...l,sidebarWidth}))}/>}
       <main className="main-area">
-        <div className="workspace-bar"><div className="breadcrumb"><Folder size={15}/><span>{repo.name}</span><ChevronRight size={14}/><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",runs:"Run configurations"}[page]||"Local changes"}</h1></div>
+        <div className="workspace-bar"><div className="breadcrumb"><h1 className="workspace-title">{{changes:"Local changes",files:"Project files",history:"Git log",compare:"Compare branches",operationLogs:"Operation logs",tools:"Repository tools",pullRequests:"Pull requests",stashes:"Stashes",runs:"Run configurations"}[page]||"Local changes"}</h1></div>
+          {page==="changes"&&<button className="icon-btn" title="Changed files panel" aria-label="Changed files panel" aria-expanded={layout.changesVisible}
+            onClick={()=>setLayout(l=>({...l,changesVisible:!l.changesVisible}))}><PanelLeftClose size={16}/></button>}
           <LayoutControls layout={layout} setLayout={setLayout} theme={settings.theme} labels={{files:"Project files",changes:"Local changes",history:"Git log",branches:"Branches",stashes:"Stashes",tools:"Repository tools",pullRequests:"Pull requests",operationLogs:"Operation logs"}}/>
           {page==="changes"&&conflictCount>0&&<button className="stat conflict-stat" onClick={()=>openMerge(repo.changes.find(c=>c.conflict).path)}><CircleAlert size={14}/> {conflictCount} conflict{conflictCount!==1?"s":""}</button>}
         </div>
@@ -1261,7 +1270,7 @@ function App() {
           <button className="secondary" onClick={()=>confirmHistory("abort")}>Abort</button></div>}
         {page==="changes"?<>
           <div className="changes-workspace" data-files-side={layout.filesSide} style={{"--files-width":layout.filesWidth+"px"}}>
-            <PanelWindow id="changes-files" title="Changed files" className="files-panel">
+            <PanelWindow id="changes-files" title="Changed files" className="files-panel" visible={layout.changesVisible}>
               <div className="panel-title"><span>Changes</span><span className="count">{repo.loadingStatus?"…":filteredChanges.length}</span></div>
               <ChangeLists key={worktreeKey} groups={changelist.groups} active={activeChangelist} onActive={filterChangelist}
                 onSave={renameChangelist} onRemove={deleteChangelist}/>
@@ -1290,7 +1299,7 @@ function App() {
                 {(repo.demo||repo.branches.length>0||(!repo.branch&&!repo.loadingStatus))&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
               </div>
             </PanelWindow>
-            <ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>
+            {layout.changesVisible&&<ResizeHandle label="Resize changes panel" value={layout.filesWidth} min={155} max={520} direction={layout.filesSide==="left"?1:-1} onChange={filesWidth=>setLayout(l=>({...l,filesWidth}))}/>}
             <PanelWindow id="changes-diff" title="Working tree diff" className="diff-panel">
               <div className="diff-head"><div className="diff-file"><FileTypeIcon path={selected} size={19}/><b>{shortName(selected)||"Diff viewer"}</b></div>
                 <ReviewSteps label="File" index={reviewFileIndex} count={reviewFiles.length} shortcut={reviewShortcuts.file}
@@ -1340,6 +1349,7 @@ function App() {
           </>}>
           <CommitHistoryLayout repo={repo} entries={log} selected={historySelected}
             reference={logReference} selectedReference={selectedReference} onReferenceChange={changeLogReference}
+            referenceCommit={logReferenceCommit} onReferenceCommitSelect={rememberReferenceCommit}
             onSelect={setHistorySelected} more={historyMore&&!repo.demo} busy={historyLoading} onLoadMore={loadHistoryPage}
             renderLog={renderHistoryLog} renderDiff={renderHistoryDiff} onAction={confirmHistory}/></HistoryConsoleTabs>:
         page==="compare"?<section className="full-page"><p className="revision-context">{repo.branch} → {compareTarget}</p>

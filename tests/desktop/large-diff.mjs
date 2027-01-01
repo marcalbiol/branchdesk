@@ -63,12 +63,12 @@ try {
   const context=browser.contexts()[0];
   const page=context.pages()[0];
   assert(page,"WebView page missing");
-  await page.locator(".repo-picker").waitFor();
+  await page.locator(".project-switcher .project-select-trigger").waitFor();
   await page.evaluate(path=>{
     localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[],activeGroup:"",activePath:path}));
   },repo);
   await page.reload();
-  await page.locator(".repo-picker").filter({hasText:"repo"}).waitFor({timeout:30000});
+  await page.locator(".project-switcher .project-select-trigger").filter({hasText:"repo"}).waitFor({timeout:30000});
   const selectFile=async name=>page.locator(".file-row").filter({hasText:name}).click();
   const dialog=page.getByRole("dialog",{name:"Select changed lines"});
   const openDialog=async()=>{await page.getByRole("button",{name:"Select lines"}).click();await dialog.waitFor();};

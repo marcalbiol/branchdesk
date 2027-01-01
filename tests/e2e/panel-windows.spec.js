@@ -23,6 +23,7 @@ async function drag(page,locator,dx,dy){
 test("the workspace sidebar stays docked and can be resized",async({page})=>{
   await page.setViewportSize({width:1280,height:800});
   await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const sidebar=page.locator(".sidebar");
   await expect(sidebar).toBeVisible();
   await expect(sidebar.locator(".panel-window-bar")).toHaveCount(0);

@@ -22,6 +22,7 @@ test("large change and reference lists are loaded in pages",async({page})=>{
   await expect(page.locator(".file-row")).toHaveCount(50);
   await page.locator(".file-row").last().click();
   await expect(page.locator(".diff-file")).toContainText("file-549.txt");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await page.getByRole("button",{name:/Show more local branches/}).click();
   await page.getByLabel("Search branches or tags").fill("branch-449");
   await expect(page.getByRole("button",{name:"branch-449",exact:true})).toBeVisible();

@@ -39,7 +39,7 @@ test("worktree navigation distinguishes paths and rejects stale opens",async({pa
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText("main");
   await page.getByRole("button",{name:"Repository tools"}).click();
@@ -105,9 +105,9 @@ test("repository tools navigate and guard mutations",async({page})=>{
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-text b")).toHaveText("repo");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveText("repo");
   const toolbar=page.getByRole("navigation",{name:"Git actions"});
   await toolbar.getByRole("button",{name:"Add remote",exact:true}).click();
   const connect=page.getByRole("dialog",{name:"Connect repository"});
@@ -145,9 +145,9 @@ test("Git remotes are managed from repository tools",async({page})=>{
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-text b")).toHaveText("repo");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveText("repo");
   const toolbar=page.getByRole("navigation",{name:"Git actions"});
   await expect(toolbar.getByRole("button",{name:"Remotes",exact:true})).toBeVisible();
   await toolbar.getByRole("button",{name:"Remotes",exact:true}).click();
@@ -157,7 +157,7 @@ test("Git remotes are managed from repository tools",async({page})=>{
   await page.getByLabel("New fetch URL").fill("https://gitlab.com/team/repo.git");
   await page.getByRole("button",{name:"Save URL"}).click();
   await expect(page.getByRole("dialog",{name:"Edit fetch URL"})).toHaveCount(0);
-  await expect(page.locator(".workspace-identity strong")).toHaveText("team");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: team");
   await page.getByRole("button",{name:"Remove",exact:true}).click();
   await page.getByRole("dialog",{name:"Remove remote"}).getByRole("button",{name:"Cancel"}).click();
   expect(await page.evaluate(()=>window.calls.includes("remote_remove"))).toBe(false);
@@ -165,7 +165,7 @@ test("Git remotes are managed from repository tools",async({page})=>{
   await page.getByRole("dialog",{name:"Remove remote"}).getByRole("button",{name:"Remove remote"}).click();
   await expect(page.getByText("No Git remotes configured for this repository.")).toBeVisible();
   await expect(toolbar.getByRole("button",{name:"Add remote",exact:true})).toBeVisible();
-  await expect(page.locator(".workspace-identity strong")).toHaveText("Local repositories");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: Local repositories");
   await toolbar.getByRole("button",{name:"Add remote",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Connect repository"}).getByRole("button",{name:"Add remote",exact:true}).last()).toBeVisible();
 });

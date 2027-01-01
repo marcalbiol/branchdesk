@@ -20,9 +20,9 @@ The header project selector lists recently opened projects first, followed by wo
 
 ## Review workflow
 
-1. Use **Connect repository** to open each local repository or clone it with system Git.
-2. Select a workspace and project in the top navigation. Choose a dropdown or project tabs under **Settings → Project navigation**.
-3. Open **Local changes** for staged and unstaged diffs, or **Git log** to browse the commit graph and manage branches. Select a reference on the left to filter the log and use its context menu to compare or manage the reference. Git log also provides **Create branch**, **Interactive rebase** and **Console**. Select a commit to see its changed files and details, then open a file diff with **Show Diff**, Ctrl+D or a double-click.
+1. Use the project selector in the header to open a local repository or clone one with system Git. The selector lists recent projects first, followed by workspace groups. Enable optional tabs under **Settings → Project navigation**.
+2. Open **Project files** or **Local changes** to work with a file or diff. Fold the tree or changes panel to make more room while keeping the selection and any draft.
+3. Open **Git log** to browse commits and manage branches. Select a reference on the left to filter the log and use its context menu to compare or manage it. **Create branch**, **Interactive rebase** and the lower **Console** are in the same view. Open a commit file diff with **Show Diff**, Ctrl+D or a double-click.
 4. Open **Repository tools → Worktrees** to see each checkout's full path, branch and availability. Open an existing checkout from that list to add it to the workspace. Branchdesk checks whether the checkout still belongs to the repository before switching.
 
 File previews and text diffs have size and binary limits. Hosted review queues and pull-request comments are not yet integrated.

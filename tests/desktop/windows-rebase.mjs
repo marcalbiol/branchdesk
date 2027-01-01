@@ -41,7 +41,7 @@ await fixture(async ({repo, local, write}) => {
       activeGroup:"local", activePath:path
     })), repo);
     await page.reload();
-    await expect(page.locator(".context-project")).toHaveText("sample");
+    await expect(page.locator(".project-switcher .project-select-trigger")).toHaveText("sample");
 
     const navigation = page.getByRole("navigation", {name:"Workspace navigation"});
     const confirm = page.getByRole("dialog", {name:"Confirm history operation"});

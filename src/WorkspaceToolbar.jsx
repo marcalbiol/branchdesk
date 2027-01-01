@@ -18,7 +18,7 @@ function useToolbarWidth() {
   return width;
 }
 
-export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount, conflictCount, onAction, onAddRemote, onManageRemotes}) {
+export default function WorkspaceToolbar({repo, page, busy, stagedCount, changedCount, conflictCount, onAction, onAddRemote, onManageRemotes}) {
   const more = useRef(null);
   const width = useToolbarWidth();
   const sync=getSyncStatus(repo);
@@ -53,12 +53,17 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
     ]
   ];
   const level = toolbarLevel(width);
-  const visible = groups.map(group => group.filter(item => item[5] <= level));
-  const overflow = groups.flat().filter(item => item[5] > level);
+  const logView=page==="history";
+  const changesView=page==="changes";
+  const eligible=groups.map(group=>group.filter(([id])=>!logView||id!=="new_branch"));
+  const contextual=new Set(["stage_all","unstage_all","create_stash","new_branch"]);
+  const show=([id,,,,,atLevel])=>atLevel<=level&&(changesView||!contextual.has(id));
+  const visible = eligible.map(group => group.filter(show));
+  const overflow = eligible.flat().filter(item => !show(item));
   const extra = [
     ["refresh", "Refresh", RefreshCw, busy, "Refresh repository status"],
     ["compare", "Compare branch", GitCompare, busy || !repo.branches.some(b => b !== repo.branch), "Compare another branch with the current branch"],
-    ["rebase", "Interactive rebase", RotateCcw, repo.demo || busy || !!repo.inProgress, "Preview and edit a rebase plan"],
+    ...(!logView?[["rebase", "Interactive rebase", RotateCcw, repo.demo || busy || !!repo.inProgress, "Preview and edit a rebase plan"]]:[]),
     ["resolve", "Resolve conflict", GitMerge, busy || !conflictCount, "Open the next conflicted file"]
   ];
   const button = ([id, label, Icon, disabled, description]) => {

@@ -44,6 +44,7 @@ test("branch creation, checkout, history and action search",async({page})=>{
   await expect(page.locator(".branch-browser").getByRole("button",{name:"feature/test",exact:true})).toHaveClass(/active-branch/);
   await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"Checkout",exact:true}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await expect(page.locator(".branch-browser").getByRole("button",{name:"main",exact:true})).toHaveClass(/active-branch/);
   await page.keyboard.press("Control+k");
   await page.getByPlaceholder("Search actions…").fill("View history");
@@ -67,9 +68,10 @@ test("cancel merge and collapse panels without changing state",async({page})=>{
   await page.getByTitle("Edit and resolve conflict").click();
   await page.getByRole("button",{name:"Cancel",exact:true}).click();
   await expect(page.getByTitle("Edit and resolve conflict")).toBeVisible();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await page.getByTitle("Collapse sidebar").click();
   await page.getByRole("button",{name:"Expand sidebar"}).click();
-  await expect(page.getByText("WORKSPACE",{exact:true})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Branches and tags"})).toBeVisible();
 });
 
 test("local changes uses the available workspace and keeps history accessible",async({page})=>{

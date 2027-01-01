@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
-import {GitBranch,Tag,Search,Plus,ChevronDown,ChevronRight,Cloud,Check,House,Folder,FolderOpen,FolderTree,History} from "lucide-react";
+import {GitBranch,Tag,Search,Plus,ChevronDown,ChevronRight,Cloud,Check,House,Folder,FolderOpen,FolderTree,History,PanelLeftClose} from "lucide-react";
 import {request} from "./api";
 import {readStored,writeStored} from "./workspace";
 import {referenceTree} from "./referenceTree";
@@ -37,7 +37,7 @@ function ReferenceTree({tree,kind,closed,onDirectory,renderItem,root=false}) {
   </>;
 }
 
-export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onCreate}) {
+export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onCreate,onCollapse}) {
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
   const [collapsed,setCollapsed]=useState(()=>repo.demo?{}:{remote:true,tag:true});
   const [directories,setDirectories]=useState(()=>readStored("branchdesk.groupBranches",true));
@@ -95,6 +95,7 @@ export default function BranchSidebar({repo,selection,onSelect,onMenu,onKeys,onC
       <button className="icon-btn" title="Show recent branches" aria-label="Show recent branches" aria-pressed={showRecent} onClick={toggleRecent}><History size={15}/></button>
       <button className="icon-btn" title="Group by directory" aria-label="Group by directory" aria-pressed={directories} onClick={toggleDirectories}><FolderTree size={15}/></button>
       <button className="icon-btn" title="Create branch" aria-label="Create branch from sidebar" onClick={onCreate}><Plus size={15}/></button>
+      <button className="icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar" onClick={onCollapse}><PanelLeftClose size={15}/></button>
     </span></div>
     <label className="branch-search"><Search size={15}/><input aria-label="Search branches or tags" placeholder="Search branches or tags" value={query} onChange={e=>{
       setQuery(e.target.value);setCollapsed({});setClosedDirectories({});

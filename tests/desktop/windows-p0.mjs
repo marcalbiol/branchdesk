@@ -74,9 +74,10 @@ try{
     localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[{id:"local",label:"Local repositories",projects}],activeGroup:"local",activePath:A}));
   },{A,B,C});
   await page.reload();
-  const repoName=name=>expect(page.locator(".repo-text b")).toHaveText(name,{timeout:20000});
+  const repoName=name=>expect(page.locator(".project-switcher .project-select-trigger")).toHaveText(name,{timeout:20000});
   const select=async name=>{
-    await page.locator(".project-tab-select").getByText(name,{exact:true}).click();
+    await page.locator(".project-switcher .project-select-trigger").click();
+    await page.getByRole("region",{name:"Local repositories",exact:true}).getByText(name,{exact:true}).click();
     await repoName(name);
   };
   const diff=async text=>expect(page.locator(".diff-scroll")).toContainText(text,{timeout:15000});

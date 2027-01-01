@@ -11,7 +11,7 @@ import CommitCompareDialog from "./CommitCompareDialog";
 import "./branch-history.css";
 
 export default function CommitHistoryLayout({repo,entries,selected,onSelect,renderLog,renderDiff,
-  onAction,more,busy,onLoadMore,reference,selectedReference,onReferenceChange}) {
+  onAction,more,busy,onLoadMore,reference,selectedReference,onReferenceChange,referenceCommit,onReferenceCommitSelect}) {
   const [inspectorWidth,setInspectorWidth]=useState(()=>readStored("branchdesk.commitInspectorWidth",300));
   const [query,setQuery]=useState(""),[author,setAuthor]=useState(""),[age,setAge]=useState("all");
   const [path,setPath]=useState("");
@@ -42,7 +42,8 @@ export default function CommitHistoryLayout({repo,entries,selected,onSelect,rend
     const timer=setTimeout(()=>{
       request(repo.path,"history_search",JSON.stringify(filters),"0").then(rows=>{
         if(id===generation.current){
-          const index=rows.findIndex(row=>row.hash===restoreHash.current);
+          const hash=restoreHash.current||referenceCommit;
+          const index=rows.findIndex(row=>row.hash===hash);
           if(index>=0)setResultSelected(index);
           restoreHash.current=null;setResults(rows);setResultKey(key);setResultMore(rows.length===100);
         }
@@ -94,7 +95,10 @@ export default function CommitHistoryLayout({repo,entries,selected,onSelect,rend
     }
     setSecondary(null);
     setDetached(null);
-    if(remote)setResultSelected(index);else onSelect(matches[index].index);
+    if(remote){
+      setResultSelected(index);
+      if(reference)onReferenceCommitSelect(matches[index].commit.hash);
+    }else onSelect(matches[index].index);
   };
   const commit=detached||visibleEntries[visibleIndex];
   const pair=secondary!==null&&visibleEntries[secondary]&&commit&&!detached?

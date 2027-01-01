@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import {Copy, Trash2, ArrowDownToLine} from "lucide-react";
 import {isDesktop} from "./api";
+import PanelWindow from "./PanelWindow";
 
 function normalizedPath(path) {
   return String(path || "").replace(/^\\\\\?\\/, "").replace(/\\/g, "/").replace(/\/$/, "").toLowerCase();
@@ -59,16 +60,19 @@ export default function GitConsole({path, all = false}) {
 }
 
 export function HistoryConsoleTabs({repo, tab, onTabChange, actions, children}) {
+  const [consoleOpened,setConsoleOpened]=useState(false);
   return <div className="history-console-tabs">
     <div className="history-console-switch">
       <div className="history-view-buttons" role="group" aria-label="Git views">
         <button className={tab==="history"?"active":"secondary"} aria-pressed={tab==="history"} onClick={()=>onTabChange("history")}>Log</button>
-        <button className={tab==="console"?"active":"secondary"} aria-pressed={tab==="console"} onClick={()=>onTabChange("console")}>Console</button>
+        <button className={tab==="console"?"active":"secondary"} aria-pressed={tab==="console"}
+          onClick={()=>{setConsoleOpened(true);onTabChange(tab==="console"?"history":"console");}}>Console</button>
       </div>
       <div className="history-branch-actions" role="group" aria-label="Branch actions">{actions}</div>
     </div>
-    <div className="history-console-content" hidden={tab!=="history"}>{children}</div>
-    {tab==="console"&&<GitConsole key={repo.path} path={repo.path}/>}
+    <div className="history-console-content">{children}</div>
+    {consoleOpened&&<PanelWindow id="git-console" title="Git console" className="history-console-dock" dockAxis="y" dockEdge="start"
+      visible={tab==="console"}><GitConsole key={repo.path} path={repo.path}/></PanelWindow>}
   </div>;
 }
 

@@ -15,3 +15,8 @@ test("legacy branch pages restore into Git log",()=>{
   assert.equal(restoreWorkspacePage("files"),"files");
   assert.equal(restoreWorkspacePage(undefined),"changes");
 });
+
+test("saved layouts preserve the changes panel visibility with an open default",()=>{
+  assert.equal(normalizeLayout({}).changesVisible,true);
+  assert.equal(normalizeLayout({changesVisible:false}).changesVisible,false);
+});

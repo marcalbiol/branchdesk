@@ -39,16 +39,16 @@ test("header selector shows recent projects and groups and restores per-project 
   });
   await page.goto("/");
   async function openNext(){
-    await page.locator(".repo-picker").click();
+    await page.locator(".project-switcher .project-select-trigger").click();
     await page.getByRole("button",{name:"Open repository…"}).click();
   }
   await openNext();
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await page.getByLabel("Commit message").fill("alpha draft");
   await openNext();
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
-  await expect(page.locator(".workspace-identity strong")).toHaveText("team");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: team");
   await page.locator(".project-select-trigger").click();
   const selector=page.getByRole("region",{name:"Project selector"});
   const recent=selector.getByRole("region",{name:"Recent projects"});
@@ -56,7 +56,7 @@ test("header selector shows recent projects and groups and restores per-project 
   await recent.getByRole("button",{name:/alpha/}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
   await openNext();
-  await expect(page.locator(".repo-picker")).toContainText("gamma");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("gamma");
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
   const trigger=page.getByRole("button",{name:/Switch project/});
   await trigger.focus();
@@ -92,12 +92,14 @@ test("clone and add a remote through the connection dialog",async({page})=>{
     }};
   });
   await page.goto("/");
-  await page.getByTitle("Connect repository").click();
+  await page.getByRole("button",{name:/Switch project/}).click();
+  await page.getByRole("button",{name:"Connect project…",exact:true}).click();
   await page.getByLabel("Repository URL").fill("https://github.com/team/new.git");
   await expect(page.getByLabel("Folder name")).toHaveValue("new");
   await page.getByRole("button",{name:"Choose folder and clone"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("new");
-  await page.getByTitle("Connect repository").click();
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("new");
+  await page.getByRole("button",{name:/Switch project/}).click();
+  await page.getByRole("button",{name:"Connect project…",exact:true}).click();
   await page.getByRole("button",{name:"Add remote",exact:true}).click();
   await page.getByLabel("Repository URL").fill("https://gitlab.com/team/new.git");
   await page.getByLabel("Remote name").fill("upstream");
@@ -116,7 +118,8 @@ test("failed clone exposes a redacted error and copyable operation logs",async({
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copiedLogs=text;}}});
   });
   await page.goto("/");
-  await page.getByTitle("Connect repository").click();
+  await page.getByRole("button",{name:/Switch project/}).click();
+  await page.getByRole("button",{name:"Connect project…",exact:true}).click();
   await page.getByLabel("Repository URL").fill("https://github.com/team/new.git");
   await page.getByRole("button",{name:"Choose folder and clone"}).click();
   await expect(page.getByRole("alert")).toContainText("not found");
@@ -152,13 +155,13 @@ test("disconnect projects without deleting repositories and restore their regist
   });
   await page.goto("/");
   async function connect(){
-    await page.locator(".repo-picker").click();
+    await page.locator(".project-switcher .project-select-trigger").click();
     await page.getByRole("button",{name:"Open repository…"}).click();
   }
   await connect();
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await connect();
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
   await page.locator(".project-select-trigger").click();
   await page.getByRole("button",{name:"Remove project alpha"}).click();
   await page.getByRole("button",{name:"Cancel"}).click();
@@ -167,7 +170,7 @@ test("disconnect projects without deleting repositories and restore their regist
   await page.getByRole("button",{name:"Remove project alpha"}).click();
   await page.getByRole("dialog",{name:"Remove project"}).getByRole("button",{name:"Remove project"}).click();
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toHaveCount(0);
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/alpha");
   await page.locator(".project-select-trigger").click();
   await page.getByRole("button",{name:"Remove project beta"}).click();
@@ -177,7 +180,7 @@ test("disconnect projects without deleting repositories and restore their regist
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("branchdesk.workspace"))).not.toContain("/repos/beta");
   expect(await page.evaluate(()=>window.gitActions.every(a=>["open","open_light","status","status_metadata","worktree_status","log","content","tag_list","remote_list"].includes(a)))).toBe(true);
   await page.getByRole("button",{name:"Open repository"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await page.locator(".project-select-trigger").click();
   await expect(page.getByRole("button",{name:"Remove project alpha"})).toBeVisible();
 });

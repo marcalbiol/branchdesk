@@ -20,7 +20,7 @@ test("heavy folders are opt-in and sensitive previews require confirmation",asyn
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("button",{name:"Project files",exact:true}).click();
   const tree=page.getByRole("tree",{name:"Project files"});

@@ -15,7 +15,7 @@ test("select two revisions, swap comparison and return to history",async({page})
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   const first=page.getByRole("button",{name:/New change/});

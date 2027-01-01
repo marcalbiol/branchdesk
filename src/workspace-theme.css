@@ -75,7 +75,7 @@
   color: var(--text);
   border-color: var(--border);
 }
-.app-shell :is(.panel-window-bar,.workspace-identity strong,.repo-text b,.settings-body label,.diff-file b,.history-toggle) {
+.app-shell :is(.panel-window-bar,.settings-body label,.diff-file b,.history-toggle) {
   color: var(--text);
 }
 .app-shell .panel-window-bar { font-size: 11px; letter-spacing: 0; }
@@ -85,6 +85,7 @@
 
 .app-shell :is(.navigation-icons button,.workspace-action,.action-more summary,.log-author,.log-date) { color: var(--muted); }
 .app-shell .navigation-icons button { border-radius: 5px; }
+.app-shell :is(.workspace-bar,.references-sidebar) .icon-btn { color: var(--muted); }
 .app-shell .navigation-icons button[aria-current=page] {
   color: var(--accent);
   background: var(--accent-bg);
@@ -97,13 +98,20 @@
   background: var(--accent-bg);
   color: var(--text);
 }
+.app-shell .branch-filters button[aria-pressed=true] { background: var(--accent-bg); color: var(--accent); }
 .app-shell :is(.file-row:not(.conflicted),.log-row,.scope-tabs button,.commit-box label) { color: var(--text); }
 .app-shell :is(.scope-tabs button.chosen,.context-branch,.history-console-switch button.active) { color: var(--accent); }
 .app-shell :is(.scope-tabs button.chosen,.project-tab-wrap.active) { border-color: var(--accent); }
-.app-shell :is(.diff-stage,.repo-icon) { color: var(--accent); }
-.app-shell :is(.repo-icon,.action-count-push) { background: var(--accent-bg); }
+.app-shell .diff-stage { color: var(--accent); }
+.app-shell .action-count-push { background: var(--accent-bg); }
 .app-shell .action-count-push { color: var(--text); }
 .app-shell .history-filter-search { flex-basis: 130px; }
+.app-shell .workspace-actions { min-height: 36px; padding-block: 3px; }
+.app-shell .workspace-actions :is(.workspace-action,.action-more summary) { padding-block: 4px; }
+.app-shell .references-sidebar { padding: 5px 8px 0; }
+.app-shell .references-sidebar .branch-browser { margin-top: 0; }
+.app-shell .history-console-dock { height: min(230px,38%); min-height: 112px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.app-shell .history-console-dock .git-console { margin: 0; padding: 4px 8px; }
 .app-shell .log-row { border-color: var(--border); }
 .app-shell .log-row code { background: var(--panel); color: var(--accent); }
 
@@ -143,4 +151,7 @@
 @media (max-width: 600px) {
   .app-shell .titlebar { height: auto; }
   .app-shell .titlebar .brand strong { display: none; }
+  .app-shell .diff-path { flex-wrap: wrap; height: auto; min-height: 33px; padding: 4px 8px; }
+  .app-shell .diff-path > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .app-shell .diff-path .diff-stage { margin-left: 0; }
 }

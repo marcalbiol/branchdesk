@@ -22,9 +22,9 @@ test("project dropdown overlays the navbar and dismisses outside",async({page})=
   });
   await page.goto("/");
   for(let i=0;i<4;i++){
-    await page.locator(".repo-picker").click();
+    await page.locator(".project-switcher .project-select-trigger").click();
     await page.getByRole("button",{name:"Open repository…"}).click();
-    await expect(page.locator(".repo-picker")).toContainText(["nt-be","nt-fe","branchdesk","a-very-long-project-name"][i]);
+    await expect(page.locator(".project-switcher .project-select-trigger")).toContainText(["nt-be","nt-fe","branchdesk","a-very-long-project-name"][i]);
   }
   const navbar=page.getByRole("navigation",{name:"Projects"});
   const header=page.locator(".titlebar");
@@ -88,9 +88,9 @@ test("project tabs switch by keyboard and restore each worktree draft and diff p
   });
   await page.goto("/");
   for(let i=0;i<2;i++){
-    await page.locator(".repo-picker").click();
+    await page.locator(".project-switcher .project-select-trigger").click();
     await page.getByRole("button",{name:"Open repository…"}).click();
-    await expect(page.locator(".repo-picker")).toContainText("project");
+    await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("project");
   }
   await expect(page.locator(".project-tab-wrap")).toHaveCount(2);
   await expect(page.locator(".project-tab-branch")).toHaveText(["main","topic"]);

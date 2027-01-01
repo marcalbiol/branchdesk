@@ -33,7 +33,7 @@ test("capture the example workspace for visual review", async ({page}) => {
     await capture("log-"+theme);
     await rail.getByRole("button",{name:"Local changes",exact:true}).click();
   }
-  const switcher=page.getByRole("button",{name:"Switch project",exact:true});
+  const switcher=page.getByRole("button",{name:/Switch project/});
   await page.setViewportSize({width:1440, height:900});
   await page.goto("/");
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");

@@ -27,7 +27,7 @@ await fixture(async({repo,local})=>{
   const path="/session/"+sessionId;
   const js=(script,...args)=>request(path+"/execute/sync",{script,args});
   try {
-    await until(()=>js("return !!document.querySelector('.repo-picker')"));
+    await until(()=>js("return !!document.querySelector('.project-switcher .project-select-trigger')"));
     await js(`
       if(localStorage.getItem('branchdesk.workspace') &&
           JSON.parse(localStorage.getItem('branchdesk.workspace')).activePath)
@@ -36,7 +36,7 @@ await fixture(async({repo,local})=>{
         groups:[],activeGroup:'',activePath:arguments[0]}));
     `,repo);
     await request(path+"/refresh",{});
-    await until(()=>js(`return document.querySelector('.repo-picker')?.textContent.includes('sample')
+    await until(()=>js(`return document.querySelector('.project-switcher .project-select-trigger')?.textContent.includes('sample')
       && document.querySelector('.file-row')?.textContent.includes('fixture.txt')`));
     await js("document.querySelector('.workspace-actions summary').click()");
     await until(()=>js(`const button=document.querySelector('[title="Stage all working tree changes"]');

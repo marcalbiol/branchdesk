@@ -15,7 +15,7 @@ test("pull request view discovers and searches public provider requests",async({
     {number:13,title:"Old merged work",user:{login:"marc"},head:{ref:"old"},base:{ref:"main"},state:"closed",merged_at:"2025-01-01T10:00:00Z",html_url:"https://github.com/acme/demo/pull/13",updated_at:"2025-01-01T10:00:00Z"}
   ]}));
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Pull requests"}).click();
   await expect(page.getByRole("link",{name:/Improve branch selector/})).toBeVisible();

@@ -3,12 +3,12 @@ import {Check,ChevronDown,Folder,FolderOpen,LayoutGrid,Plus,X} from "lucide-reac
 import {orderedWorkspaces,workspaceProjects} from "./workspace.js";
 import "./project-switcher.css";
 
-export default function ProjectSwitcher({workspace,recentPaths,activePath,name,disabled,onSelect,onOpen,onConnect,onManage,onRemove}){
+export default function ProjectSwitcher({workspace,recentPaths,activePath,name,groupLabel,disabled,busy,onSelect,onOpen,onConnect,onManage,onRemove}){
   const [open,setOpen]=useState(false);
   const root=useRef(null),trigger=useRef(null),panel=useRef(null);
   const id=useId();
   const projects=new Map(workspaceProjects(workspace).map(project=>[project.path,project]));
-  const recent=[...new Set(recentPaths)].map(path=>projects.get(path)).filter(Boolean);
+  const recent=[...new Set(recentPaths)].map(path=>projects.get(path)||{path,name:path.split(/[\\/]/).filter(Boolean).at(-1)||path});
   function close(){
     setOpen(false);
     trigger.current?.focus();
@@ -48,13 +48,14 @@ export default function ProjectSwitcher({workspace,recentPaths,activePath,name,d
       aria-current={active?"true":undefined} title={[project.path,project.branch].filter(Boolean).join(" · ")}
       onClick={()=>select(project,group)}>
       <Folder size={15}/><span>{project.name}</span><small>{project.branch}</small>{active&&<Check size={14}/>}
-    </button>{removable&&<button className="project-switcher-remove" disabled={disabled}
+    </button>{removable&&<button className="project-switcher-remove" disabled={disabled||busy}
       aria-label={"Remove project "+project.name} title={"Remove project "+project.name}
       onClick={()=>{close();onRemove(project);}}><X size={14}/></button>}</div>;
   }
   return <div className="project-switcher" ref={root} onKeyDown={keyboard}
     onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
     <button className="project-select-trigger" ref={trigger} aria-expanded={open} aria-controls={open?id:undefined}
+      aria-description={groupLabel?`Workspace: ${groupLabel}`:undefined}
       aria-label={name?"Switch project, current project "+name:"Switch project"} title={activePath||"Switch project"}
       onClick={()=>setOpen(!open)}><Folder size={16}/><span>{name||"Projects"}</span><ChevronDown size={14}/></button>
     {open&&<div id={id} ref={panel} className="project-switcher-panel" role="region" aria-label="Project selector">
@@ -68,8 +69,8 @@ export default function ProjectSwitcher({workspace,recentPaths,activePath,name,d
       </section>)}
       <div className="project-switcher-actions">
         <button disabled={disabled} onClick={()=>{close();onOpen();}}><FolderOpen size={15}/> Open repository…</button>
-        <button disabled={disabled} onClick={()=>{close();onConnect();}}><Plus size={15}/> Connect project…</button>
-        <button disabled={disabled} onClick={()=>{close();onManage();}}><LayoutGrid size={15}/> Manage workspaces</button>
+        <button disabled={disabled||busy} onClick={()=>{close();onConnect();}}><Plus size={15}/> Connect project…</button>
+        <button disabled={disabled||busy} onClick={()=>{close();onManage();}}><LayoutGrid size={15}/> Manage workspaces</button>
       </div>
     </div>}
   </div>;

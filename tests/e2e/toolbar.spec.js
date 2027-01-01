@@ -12,7 +12,8 @@ test("toolbar offers operations while navigation stays in the sidebar", async ({
   const actions=page.getByRole("group",{name:"Branch actions"});
   await expect(actions.getByRole("button",{name:"Create branch"})).toBeEnabled();
   await expect(actions.getByRole("button",{name:"Interactive rebase"})).toBeVisible();
-  await bar.getByRole("button", {name:"New branch"}).click();
+  await expect(bar.getByRole("button", {name:"New branch"})).toHaveCount(0);
+  await actions.getByRole("button",{name:"Create branch"}).click();
   const createBranch=page.getByRole("dialog",{name:"Create branch"});
   await expect(createBranch.getByLabel("Branch name")).toBeFocused();
   await createBranch.getByRole("button",{name:"Cancel"}).click();
@@ -43,7 +44,8 @@ test("stash and comparison open the requested workflow", async ({page}) => {
   await bar.getByRole("button", {name:/Resolve conflict/}).click();
   await page.getByRole("button", {name:"Accept yours"}).click();
   await page.getByRole("button", {name:"Apply and mark resolved"}).click();
-  await bar.getByRole("button", {name:"Stash changes"}).click();
+  await bar.getByLabel("More Git actions").click();
+  await bar.getByRole("button", {name:/^Stash changes/}).click();
   await expect(page.getByRole("dialog")).toContainText("Create stash");
   await page.getByRole("button", {name:"Cancel"}).click();
 });
@@ -60,6 +62,7 @@ test("narrow toolbar keeps actions available in More", async ({page}) => {
 
 test("More stays above project navigation and panels at different widths",async({page})=>{
   await page.addInitScript(()=>{
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"tabs"}));
     const repo={path:"/repos/test",name:"test",branch:"main",branches:["main","feature"],
       remotes:["origin"],remoteDetails:[{name:"origin",url:"https://github.com/team/test.git"}],
       changes:[],aheadBehind:"2\t3"};
@@ -75,7 +78,7 @@ test("More stays above project navigation and panels at different widths",async(
   });
   await page.setViewportSize({width:1280,height:800});
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   const bar=page.getByRole("navigation",{name:"Git actions"});
   await expect(bar.getByRole("button",{name:"Push, 2 commits pending"})).toBeVisible();
@@ -113,7 +116,7 @@ test("sync status distinguishes a missing upstream from a failed comparison",asy
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.getByRole("navigation",{name:"Git actions"})).toContainText("No upstream");
   await page.evaluate(()=>{window.syncError=true;});

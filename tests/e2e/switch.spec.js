@@ -51,8 +51,8 @@ test("switching cancels obsolete native reads and keeps the new diff",async({pag
   await expect(page.locator(".diff-scroll")).toContainText("beta content");
 });
 async function choose(page,name){
-  await page.locator(".repo-picker").click();
-  await page.locator(".repo-dropdown").getByRole("button",{name,exact:true}).click();
+  await page.locator(".project-switcher .project-select-trigger").click();
+  await page.getByRole("region",{name:"Recent projects"}).getByText(name,{exact:true}).click();
 }
 async function waitForRequest(page,key){
   await page.waitForFunction(k=>window.pending(k),key);
@@ -71,14 +71,14 @@ test("latest repository selection wins over a late open",async({page})=>{
   await choose(page,"beta");
   await expect(page.locator(".diff-scroll")).toContainText("beta content");
   await release(page,"alpha-open");
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
 });
 
 for(const action of ["status","log","content"])test("A → B → A ignores old "+action,async({page})=>{
   const key="alpha-"+action;
   await page.evaluate(k=>window.hold(k),key);
   await choose(page,"alpha");
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await page.getByLabel("Commit message").fill("draft A");
   if(action==="status")await page.keyboard.press("Control+r");
   if(action==="log")await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
@@ -92,7 +92,7 @@ for(const action of ["status","log","content"])test("A → B → A ignores old "
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
   await release(page,key);
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await expect(page.locator(".log-subject").first()).toHaveText("alpha history");
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:/Local changes/}).click();
   await expect(page.locator(".diff-scroll")).toContainText("alpha content");
@@ -116,7 +116,7 @@ test("A → B → A ignores content from an earlier refresh of the same file",as
 test("a new refresh supersedes pending opening history",async({page})=>{
   await page.evaluate(()=>window.hold("alpha-log"));
   await choose(page,"alpha");
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   expect(await page.evaluate(()=>window.calls["alpha-log"]||0)).toBe(0);
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await waitForRequest(page,"alpha-log");
@@ -137,7 +137,7 @@ test("pending summary is worktree-specific, replaced on success and evicted on f
   await waitForRequest(page,"alpha-open");
   const pending=page.locator(".opening-summary");
   await expect(pending).toContainText("feature-A");
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
   await expect(page.locator(".diff-scroll")).toContainText("beta content");
   await release(page,"alpha-open");
   await expect(pending).toHaveCount(0);
@@ -150,7 +150,7 @@ test("pending summary is worktree-specific, replaced on success and evicted on f
   await expect(pending).toContainText("new-A");
   await release(page,"alpha-open");
   await expect(pending).toHaveCount(0);
-  await expect(page.locator(".repo-picker")).toContainText("beta");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("beta");
   await page.evaluate(()=>window.hold("alpha-open"));
   await choose(page,"alpha");
   await waitForRequest(page,"alpha-open");
@@ -191,7 +191,7 @@ test("staging supersedes an earlier status read",async({page})=>{
   await expect(staged).toContainText("1");
   await release(page,"alpha-status");
   await expect(staged).toContainText("1");
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
 });
 
 test("reopening a staged scope ignores a file now only in the worktree",async({page})=>{
@@ -205,7 +205,7 @@ test("reopening a staged scope ignores a file now only in the worktree",async({p
   await expect(page.locator(".diff-scroll")).toContainText("beta content");
   await page.evaluate(()=>window.staged=null);
   await choose(page,"alpha");
-  await expect(page.locator(".repo-picker")).toContainText("alpha");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("alpha");
   await expect(page.locator(".scope-tabs .chosen")).toContainText("Staged");
   await expect(page.locator(".file-list")).toContainText("No staged changes");
   await expect(page.locator(".diff-stage")).toHaveCount(0);

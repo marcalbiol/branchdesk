@@ -102,7 +102,7 @@ try {
   result.startupToHomeMs = performance.now() - start;
   const visible = async name => {
     await page.waitForFunction(name =>
-      document.querySelector(".repo-text b")?.textContent === name &&
+      document.querySelector(".project-switcher .project-select-trigger")?.textContent === name &&
       document.querySelector(".diff-scroll")?.textContent.includes("only " + name),
       name, { timeout: 30000 });
   };

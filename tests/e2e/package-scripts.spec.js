@@ -29,7 +29,7 @@ test(`package scripts appear in the header and editor gutter and run only on req
     }};
   },theme);
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.getByLabel("Package script",{exact:true})).toHaveValue("dev");
   await expect(page.getByRole("button",{name:"Run dev"})).toHaveCSS("color",theme==="light"?"rgb(39, 131, 78)":"rgb(87, 185, 129)");

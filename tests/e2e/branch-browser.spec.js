@@ -2,6 +2,7 @@ import {test,expect} from "@playwright/test";
 
 test("recent branches track checkout, not history selection, and can be hidden",async({page})=>{
   await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   const group=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Recent branches/})});
   await expect(group.getByRole("button",{name:"Recent branch feature/auth-refresh"})).toBeVisible();
@@ -9,6 +10,7 @@ test("recent branches track checkout, not history selection, and can be hidden",
   await expect(group.getByRole("button",{name:"Recent branch develop"})).toHaveCount(0);
   await browser.getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"Checkout",exact:true}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await expect(group.getByRole("button").nth(1)).toHaveAccessibleName("Recent branch main");
   await expect(group.getByRole("button",{name:"Recent branch feature/auth-refresh"})).toBeVisible();
   await group.getByRole("button",{name:/^Recent branches/}).click();
@@ -17,11 +19,13 @@ test("recent branches track checkout, not history selection, and can be hidden",
   await toggle.click();
   await expect(group).toHaveCount(0);
   await page.reload();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await expect(toggle).toHaveAttribute("aria-pressed","false");
 });
 
 test("the checked-out branch icon has an accent in both themes",async({page})=>{
   await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   const local=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})});
   const current=local.locator(".branch-item.active-branch");
@@ -36,6 +40,7 @@ test("the checked-out branch icon has an accent in both themes",async({page})=>{
 
 test("directory grouping can be folded, searched and switched to a flat list",async({page})=>{
   await page.goto("/");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   const grouping=browser.getByRole("button",{name:"Group by directory"});
   await expect(grouping).toHaveAttribute("aria-pressed","true");
@@ -50,6 +55,7 @@ test("directory grouping can be folded, searched and switched to a flat list",as
   await grouping.click();
   await expect(browser.getByRole("button",{name:"origin/main",exact:true})).toBeVisible();
   await page.reload();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   await expect(grouping).toHaveAttribute("aria-pressed","false");
   await expect(browser.getByRole("button",{name:"feature/auth-refresh",exact:true})).toBeVisible();
 });
@@ -65,8 +71,9 @@ test("changing grouping or search returns the reference list to the top",async({
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   const list=browser.locator(".branch-browser-list");
   await browser.getByRole("button",{name:"feature/branch-99",exact:true}).scrollIntoViewIfNeeded();
@@ -87,6 +94,7 @@ test("compact navigation exposes optional labels and keeps branch browsing separ
   await expect(nav.locator(".navigation-labels")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(nav.locator(".navigation-labels")).toHaveCount(0);
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   const firstLocal=browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})})
     .locator(".reference-tree-items").getByRole("button").first();
@@ -134,8 +142,9 @@ test("branch and tag selections request the corresponding history without switch
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const browser=page.getByRole("region",{name:"Branches and tags"});
   await expect(browser.locator(".reference-tree-group").filter({has:page.getByRole("button",{name:/^Local branches/})})
     .locator(".reference-tree-items").getByRole("button").first()).toHaveAccessibleName("main");

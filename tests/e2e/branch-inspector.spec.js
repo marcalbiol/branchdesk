@@ -28,8 +28,9 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true}).click();
   const branches=page.getByRole("region",{name:"Branches and tags"});
   const pane=page.getByRole("region",{name:"Reference history"});
   const history=pane.locator(".log-table");
@@ -103,7 +104,7 @@ test("right-clicking an old commit opens revision actions",async({page})=>{
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
   await page.getByRole("button",{name:/Older commit/}).click({button:"right"});

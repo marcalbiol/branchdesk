@@ -22,7 +22,7 @@ test(`execution profiles require an explicit start and show output (${theme})`,a
     }};
   },theme);
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Run configurations"}).click();
   await page.getByRole("button",{name:"New configuration"}).click();

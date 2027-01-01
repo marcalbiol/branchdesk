@@ -15,7 +15,7 @@ test("navigate changes, files and commits and restore revision selection",async(
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
   await expect(page.getByLabel("Change navigation")).toBeVisible();
   await page.getByRole("button",{name:"Next change"}).click();
@@ -40,4 +40,50 @@ test("navigate changes, files and commits and restore revision selection",async(
   const box=await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x+box.width).toBeLessThanOrEqual(520);
+});
+
+test("Git Log restores the picked reference and commit for each worktree",async({page})=>{
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem("branchdesk.workspace")){
+      const projects=["main","review"].map(name=>({name,path:"/trees/"+name}));
+      localStorage.setItem("branchdesk.workspace",JSON.stringify({groups:[{id:"local",label:"Local repositories",projects}],activeGroup:"local",activePath:projects[0].path}));
+    }
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd!=="git_request")throw Error(cmd);
+      const name=args.path.split("/").at(-1);
+      if(args.action==="log"||args.action==="history_search")return [1,2].map(n=>({hash:`${name}-${n}`,
+        subject:`${args.action==="history_search"?"Scoped":"Global"} ${name} ${n}`,author:"Fixture",date:"today"}));
+      if(args.action==="tag_list"||args.action==="remote_list")return [];
+      if(args.action==="revision_files")return {target:args.arg,files:[]};
+      return {path:args.path,name,branch:name,branches:["main","review"],changes:[],remotes:[]};
+    }};
+  });
+  await page.goto("/");
+  const project=page.locator(".project-switcher .project-select-trigger");
+  const log=page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log",exact:true});
+  const filter=page.getByLabel("Filter commits by branch");
+  async function switchTo(name){
+    await project.click();
+    await page.getByRole("region",{name:"Local repositories",exact:true}).locator(".project-switcher-row > span")
+      .filter({hasText:new RegExp(`^${name}$`)}).click();
+    await expect(project).toHaveText(name);
+  }
+  await expect(project).toHaveText("main");
+  await log.click();
+  await filter.selectOption("refs/heads/main");
+  const commit=page.getByRole("button",{name:/Scoped main 2/});
+  await commit.click();
+  await switchTo("review");
+  await log.click();
+  await filter.selectOption("refs/heads/review");
+  await switchTo("main");
+  await expect(filter).toHaveValue("refs/heads/main");
+  await expect(commit).toHaveAttribute("aria-pressed","true");
+  await expect.poll(()=>page.evaluate(()=>{
+    const workspace=JSON.parse(localStorage.getItem("branchdesk.workspace"));
+    return workspace.groups.flatMap(group=>group.projects).find(project=>project.path===workspace.activePath)?.context;
+  })).toMatchObject({historyReference:"refs/heads/main",historyReferenceCommit:"main-2"});
+  await page.reload();
+  await expect(filter).toHaveValue("refs/heads/main");
+  await expect(commit).toHaveAttribute("aria-pressed","true");
 });

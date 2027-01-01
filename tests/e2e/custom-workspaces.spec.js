@@ -39,7 +39,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   },paths);
   await page.goto("/");
   for(const [index,branch] of ["main","topic","release"].entries()){
-    await page.locator(".repo-picker").click();
+    await page.locator(".project-switcher .project-select-trigger").click();
     await page.getByRole("button",{name:"Open repository…"}).click();
     await expect(page.getByRole("button",{name:"Browse current branch"})).toHaveText(branch);
     if(index<2)await page.getByLabel("Commit message").fill(`${branch} draft`);
@@ -69,7 +69,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   await create("Client",paths.slice(0,2));
   expect(await page.evaluate(()=>window.gitActions.length)).toBe(actionCount);
   await dialog.getByRole("button",{name:"Open workspace"}).click();
-  await expect(page.locator(".workspace-identity strong")).toHaveText("Client");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: Client");
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
   const projectTabs=page.getByRole("navigation",{name:"Projects"});
   await projectTabs.getByRole("button",{name:/topic/}).click();
@@ -77,7 +77,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
   const openCount=await page.evaluate(()=>window.gitActions.filter(action=>action==="open").length);
   await switchProject("Work","topic");
-  await expect(page.locator(".workspace-identity strong")).toHaveText("Work");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: Work");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   expect(await page.evaluate(()=>window.gitActions.filter(action=>action==="open").length)).toBe(openCount);
   await projectTabs.getByRole("button",{name:/main/}).click();
@@ -86,7 +86,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("branchdesk.workspace")).activePath)).toBe(paths[1]);
   await page.reload();
-  await expect(page.locator(".workspace-identity strong")).toHaveText("Client");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: Client");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   await switchProject("Work","main");
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
@@ -96,7 +96,7 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   await dialog.getByRole("checkbox",{name:paths[0],exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Save workspace"}).click();
   await dialog.getByRole("button",{name:"Done"}).click();
-  await expect(page.locator(".workspace-identity strong")).toHaveText("team");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toHaveAttribute("aria-description","Workspace: team");
   await switchProject("Client","topic");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
 });

@@ -18,9 +18,9 @@ test("home offers open and clone and returns from a project",async({page})=>{
   await expect(page.getByRole("dialog",{name:"Connect repository"})).toBeVisible();
   await page.getByRole("button",{name:"Cancel"}).click();
   await page.getByRole("button",{name:/Open repository/}).click();
-  await expect(page.locator(".repo-picker")).toContainText("home-test");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("home-test");
   await page.getByTitle("Workspace home").click();
   await expect(page.locator(".home-project-open")).toContainText("home-test");
   await page.locator(".home-project-open").click();
-  await expect(page.locator(".repo-picker")).toContainText("home-test");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("home-test");
 });

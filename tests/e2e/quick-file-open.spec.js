@@ -19,9 +19,9 @@ test("quick open searches paths, protects secrets and opens the selected file",a
     }};
   });
   await page.goto("/");
-  await page.locator(".repo-picker").click();
+  await page.locator(".project-switcher .project-select-trigger").click();
   await page.getByRole("button",{name:"Open repository…"}).click();
-  await expect(page.locator(".repo-picker")).toContainText("fixture");
+  await expect(page.locator(".project-switcher .project-select-trigger")).toContainText("fixture");
   await page.keyboard.press("Control+p");
   const dialog=page.getByRole("dialog",{name:"Quick open file"}),input=dialog.getByLabel("Search file name or path");
   await expect(input).toBeFocused();

@@ -68,6 +68,7 @@ Native clone coverage uses a disposable local repository to check missing parent
 | Changes | Untracked, staged + unstaged, initial commit, unstage, rename, delete, Unicode | Submodules, ignored files, rename with edits, external index changes |
 | Commit | Valid/empty message, conflict prevents commit in UI | Hooks failing, signing failures, amend, identity missing |
 | Git log and branches | One sidebar entry, branch and tag filters that preserve other search fields, creation and rebase entry points, context menu keyboard and pointer access, switching and comparing branches | Additional concurrent worktree changes and platform clipboard behavior |
+| Workspace navigation | Header selector with recent projects and workspace groups, per-worktree drafts and selection, no reference sidebar in Files or Local changes, folding panels without losing the open content, and Git console below the log | Visual review in both themes and Windows checks with linked worktrees |
 | Merge | Real conflict, base/ours/theirs, stale edit rejection, stage resolution, pencil UI | Multiple hunks, add/add, modify/delete, binary, rename conflicts, abort/rebase |
 | Remotes | Local bare push/fetch/pull, missing remote, remote add and URL validation | Divergence, rejected push, authentication failure, network interruption, clone cancellation |
 | Workspaces | HTTPS/SSH grouping, multiple projects/remotes, draft restoration, mocked IPC switching | Deleted/moved clones, duplicate names, concurrent switching, restart in native app |

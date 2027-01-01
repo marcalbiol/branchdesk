@@ -62,7 +62,7 @@ async function observeSwitch(page, project, marker) {
             summaryKind = "lastSeen";
           }
           const active = document.querySelector(".project-tab-select[aria-current='page']");
-          const projectName = document.querySelector(".context-project");
+          const projectName = document.querySelector(".project-switcher .project-select-trigger");
           const branch = document.querySelector(".context-branch span");
           const confirmed = active?.title === tab.title && projectName?.title === project.name &&
             branch?.textContent === project.branch && branch.getClientRects().length &&
