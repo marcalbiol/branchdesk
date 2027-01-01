@@ -7,8 +7,11 @@ test("toolbar offers operations while navigation stays in the sidebar", async ({
   const sidebar = page.getByRole("navigation", {name:"Workspace navigation"});
   await expect(bar.getByRole("button", {name:"Manage branches"})).toHaveCount(0);
   await expect(bar.getByRole("button", {name:"Browse history"})).toHaveCount(0);
-  await sidebar.getByRole("button", {name:"Branches", exact:true}).click();
-  await expect(page.getByRole("heading", {name:"Branches"})).toBeVisible();
+  await sidebar.getByRole("button", {name:"Git log", exact:true}).click();
+  await expect(page.getByRole("heading", {name:"Git log"})).toBeVisible();
+  const actions=page.getByRole("group",{name:"Branch actions"});
+  await expect(actions.getByRole("button",{name:"Create branch"})).toBeEnabled();
+  await expect(actions.getByRole("button",{name:"Interactive rebase"})).toBeVisible();
   await bar.getByRole("button", {name:"New branch"}).click();
   const createBranch=page.getByRole("dialog",{name:"Create branch"});
   await expect(createBranch.getByLabel("Branch name")).toBeFocused();

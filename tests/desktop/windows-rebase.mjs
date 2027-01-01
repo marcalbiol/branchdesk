@@ -51,7 +51,7 @@ await fixture(async ({repo, local, write}) => {
       await confirm.getByRole("button", {name:"Confirm"}).click();
     }
     async function interruptRebase() {
-      await navigation.getByRole("button", {name:"Branches"}).click();
+      await navigation.getByRole("button", {name:"Git log"}).click();
       await operation("Interactive rebase").click();
       const dialog = page.getByRole("dialog", {name:"Interactive rebase"});
       await dialog.getByLabel("Rebase base").fill("HEAD~2");

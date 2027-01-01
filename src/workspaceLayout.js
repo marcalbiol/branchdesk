@@ -1,5 +1,8 @@
-export const NAV_IDS=["files","changes","history","branches","stashes","tools","pullRequests","operationLogs"];
+export const NAV_IDS=["files","changes","history","stashes","tools","pullRequests","operationLogs"];
 export const DEFAULT_LAYOUT={sidebarSide:"left",sidebarWidth:235,filesSide:"left",filesWidth:260,navOrder:NAV_IDS};
+export function restoreWorkspacePage(page){
+  return page==="branches"||page==="branchHistory"?"history":page||"changes";
+}
 export function moveItem(items,from,to){
   if(from===to||!items.includes(from)||!items.includes(to))return items;
   const result=[...items],index=result.indexOf(from),target=result.indexOf(to);

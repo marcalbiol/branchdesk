@@ -10,11 +10,11 @@ import CommitRevisionView from "./CommitRevisionView";
 import CommitCompareDialog from "./CommitCompareDialog";
 import "./branch-history.css";
 
-export default function CommitHistoryLayout({repo,title,entries,selected,onSelect,renderLog,renderDiff,
-  onAction,onShowAll,onBack,more,busy,error,onLoadMore,initialReference=""}) {
+export default function CommitHistoryLayout({repo,entries,selected,onSelect,renderLog,renderDiff,
+  onAction,more,busy,onLoadMore,reference,selectedReference,onReferenceChange}) {
   const [inspectorWidth,setInspectorWidth]=useState(()=>readStored("branchdesk.commitInspectorWidth",300));
   const [query,setQuery]=useState(""),[author,setAuthor]=useState(""),[age,setAge]=useState("all");
-  const [reference,setReference]=useState(initialReference),[path,setPath]=useState("");
+  const [path,setPath]=useState("");
   const [firstParent,setFirstParent]=useState(()=>readStored("branchdesk.firstParent:"+repo.path,false));
   const restoreHash=useRef(null);
   const [context,setContext]=useState(null),[results,setResults]=useState(null);
@@ -24,12 +24,14 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const [secondary,setSecondary]=useState(null),[comparison,setComparison]=useState(null);
   const generation=useRef(0),search=useRef(null);
   const filters={text:query.trim(),author:author.trim(),age,reference:reference||(firstParent?"HEAD":""),path:path.trim(),firstParent};
-  const filtered=!!(filters.text||filters.author||age!=="all"||reference!==initialReference||filters.path||firstParent);
-  const key=JSON.stringify([repo.path,filters]);
+  const filtered=!!(filters.text||filters.author||age!=="all"||reference||filters.path||firstParent);
+  const key=JSON.stringify([repo.path,repo.historyKey,filters]);
   const remote=filtered&&!repo.demo;
+  const title=selectedReference?`${{branch:"Branch",remote:"Remote branch",tag:"Tag"}[selectedReference.kind]} · ${selectedReference.name}`:
+    reference==="HEAD"?"HEAD":"All branches";
   const references=useMemo(()=>[...new Set([
-    ...(repo.branches||[]).map(name=>"refs/heads/"+name),...(initialReference?[initialReference]:[])
-  ])].sort(),[repo.branches,initialReference]);
+    ...(repo.branches||[]).map(name=>"refs/heads/"+name),...(reference&&reference!=="HEAD"?[reference]:[])
+  ])].sort(),[repo.branches,reference]);
   const authors=useMemo(()=>[...new Set(entries.map(c=>c.author).filter(Boolean))].sort(),[entries]);
 
   useEffect(()=>{
@@ -64,14 +66,15 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
   const localMatches=useMemo(()=>{
     const days=age==="7d"?7:age==="30d"?30:age==="1y"?365:Infinity;
     const cutoff=Date.now()-days*86400000;
+    const start=repo.demo&&reference&&reference!=="HEAD"&&reference!=="refs/heads/"+repo.branch?1:0;
     const chain=new Set();
     if(firstParent&&repo.demo){
-      let row=entries[0];
+      let row=entries[start];
       while(row&&!chain.has(row.hash)){
         chain.add(row.hash);row=entries.find(c=>c.hash===(row.parents||"").split(" ")[0]);
       }
     }
-    return entries.map((commit,index)=>({commit,index})).filter(({commit})=>{
+    return entries.map((commit,index)=>({commit,index})).slice(start).filter(({commit})=>{
       const textMatches=!term||[commit.subject,commit.hash,commit.author].some(v=>v?.toLowerCase().includes(term));
       const authorMatches=!author||commit.author?.toLowerCase().includes(author.toLowerCase());
       const time=Date.parse(commit.date||"");
@@ -79,7 +82,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
       const pathMatches=!path||!repo.demo||(commit.paths||[]).some(p=>p.startsWith(path));
       return textMatches&&authorMatches&&ageMatches&&pathMatches&&(!firstParent||!repo.demo||chain.has(commit.hash));
     });
-  },[entries,term,author,age,path,repo.demo,firstParent]);
+  },[entries,term,author,age,path,repo.demo,repo.branch,reference,firstParent]);
   const matches=remote?(resultKey===key&&results?results.map((commit,index)=>({commit,index})):[]):localMatches;
   const visibleEntries=matches.map(({commit})=>commit);
   const selectedMatch=remote?resultSelected:matches.findIndex(({index})=>index===selected);
@@ -101,7 +104,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     const hash=commit?.hash;
     const next=!firstParent;
     restoreHash.current=hash||null;
-    if(!next&&!query&&!author&&age==="all"&&reference===initialReference&&!path){
+    if(!next&&!query&&!author&&age==="all"&&!reference&&!path){
       const index=entries.findIndex(row=>row.hash===hash);
       if(index>=0)onSelect(index);
       restoreHash.current=null;
@@ -116,11 +119,11 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     ...(query?[["Text",query,()=>setQuery("")]]:[]),
     ...(author?[["Author",author,()=>setAuthor("")]]:[]),
     ...(age!=="all"?[["Date",age,()=>setAge("all")]]:[]),
-    ...(reference!==initialReference?[["Branch",reference.replace(/^refs\/(heads|remotes|tags)\//,"")||"All",()=>setReference(initialReference)]]:[]),
+    ...(reference?[["Reference",reference.replace(/^refs\/(heads|remotes|tags)\//,""),()=>onReferenceChange("")]]:[]),
     ...(path?[["Path",path,()=>setPath("")]]:[])
   ];
-  function clear(){setQuery("");setAuthor("");setAge("all");setReference(initialReference);setPath("");}
-  function applyFilters(f){setQuery(f.text||"");setAuthor(f.author||"");setAge(f.age||"all");setReference(f.reference||"");setPath(f.path||"");}
+  function clear(){setQuery("");setAuthor("");setAge("all");onReferenceChange("");setPath("");}
+  function applyFilters(f){setQuery(f.text||"");setAuthor(f.author||"");setAge(f.age||"all");onReferenceChange(f.reference||"");setPath(f.path||"");}
   useEffect(()=>{
     function focusSearch(event) {
       if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="l"&&
@@ -135,8 +138,7 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
     <div className="branch-commits">
       <header className="branch-history-header">
         <h2 title={title}>{title}</h2>
-        {onBack&&<button className="secondary" onClick={onBack}>Back to branches</button>}
-        {onShowAll&&<button className="secondary" onClick={onShowAll}>All branches</button>}
+        {reference&&<button className="secondary" onClick={()=>onReferenceChange("")}>All branches</button>}
         {pair&&<button className="secondary" onClick={compare}>Compare versions</button>}
         <button className="secondary" aria-pressed={firstParent} onClick={toggleFirstParent}>First parent</button>
         <SavedHistoryFilters key={repo.path} repo={repo} filters={filters} references={references} onApply={applyFilters}/>
@@ -145,9 +147,8 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
         <div className="history-filter-bar" role="group" aria-label="Filter commit history">
           <label className="history-filter-search"><Search size={15}/><input ref={search} type="search" aria-label="Search commit history" placeholder="Text or hash"
             value={query} onChange={event=>setQuery(event.target.value)}/></label>
-          <label className="history-filter-select"><GitBranch size={14}/><select aria-label="Filter commits by branch" value={reference} onChange={e=>setReference(e.target.value)}>
+          <label className="history-filter-select"><GitBranch size={14}/><select aria-label="Filter commits by branch" value={reference} onChange={e=>onReferenceChange(e.target.value)}>
             <option value="">All branches</option><option value="HEAD">HEAD</option>
-            {reference&&reference!=="HEAD"&&!references.includes(reference)&&<option value={reference}>Missing · {reference}</option>}
             {references.filter(r=>r!=="HEAD").map(r=><option key={r} value={r}>{r.replace(/^refs\/(heads|remotes|tags)\//,"")}</option>)}
           </select></label>
           <label className="history-filter-search"><UserRound size={14}/><input aria-label="Filter commits by author" placeholder="Author" list="history-authors"
@@ -171,7 +172,6 @@ export default function CommitHistoryLayout({repo,title,entries,selected,onSelec
           if(!pair||index!==visibleIndex&&index!==secondary)selectVisible(index);
           setContext({x:Math.min(event.clientX,window.innerWidth-220),y:Math.min(event.clientY,window.innerHeight-145),commit:visibleEntries[index]});
         },secondary)}
-      {error&&<p className="empty-list" role="alert">{error}</p>}
       {detached&&<button className="secondary" onClick={()=>setDetached(null)}>Return to history</button>}
       {context&&<CommitContextMenu repo={repo} commit={context.commit} position={context}
         onClose={()=>setContext(null)} onAction={onAction} onNavigate={navigateCommit}

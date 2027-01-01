@@ -62,8 +62,8 @@ test("branch context menu supports pointer and keyboard navigation",async({page}
   await page.keyboard.press("Shift+F10");
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem",{name:"View branch history"}).click();
-  await expect(page.getByRole("heading",{name:"Branch history"})).toBeVisible();
-  await page.getByRole("button",{name:"Back to branches"}).click();
+  await expect(page.getByRole("heading",{name:"Git log"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Branch · main"})).toBeVisible();
   await page.locator(".branch-browser").getByRole("button",{name:"main",exact:true}).click({button:"right"});
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem",{name:"Compare with current"}).click();

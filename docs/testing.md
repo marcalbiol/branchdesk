@@ -67,7 +67,7 @@ Native clone coverage uses a disposable local repository to check missing parent
 | Diff | Changed lines, empty input, diff3 markers, split/inline UI | CRLF, missing final newline, very large files, binary and encoding detection |
 | Changes | Untracked, staged + unstaged, initial commit, unstage, rename, delete, Unicode | Submodules, ignored files, rename with edits, external index changes |
 | Commit | Valid/empty message, conflict prevents commit in UI | Hooks failing, signing failures, amend, identity missing |
-| Branches | Create, switch, rename, delete, tracking, remote operations, integration and rewrite guards, context menu keyboard and pointer access | Additional concurrent worktree changes and platform clipboard behavior |
+| Git log and branches | One sidebar entry, branch and tag filters that preserve other search fields, creation and rebase entry points, context menu keyboard and pointer access, switching and comparing branches | Additional concurrent worktree changes and platform clipboard behavior |
 | Merge | Real conflict, base/ours/theirs, stale edit rejection, stage resolution, pencil UI | Multiple hunks, add/add, modify/delete, binary, rename conflicts, abort/rebase |
 | Remotes | Local bare push/fetch/pull, missing remote, remote add and URL validation | Divergence, rejected push, authentication failure, network interruption, clone cancellation |
 | Workspaces | HTTPS/SSH grouping, multiple projects/remotes, draft restoration, mocked IPC switching | Deleted/moved clones, duplicate names, concurrent switching, restart in native app |

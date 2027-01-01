@@ -10,12 +10,13 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
       const {action,arg}=args;
       if(action==="history_search"){
         const f=JSON.parse(arg);
-        return [{hash:"topic-82",parents:"",subject:"topic commit 82",author:"Test Author",date:"Today"}];
+        if(f.text)return [{hash:"topic-82",parents:"",subject:"topic commit 82",author:"Test Author",date:"Today"}];
+        const branch=f.reference.replace("refs/heads/","");
+        return Array.from({length:100},(_,i)=>({
+          hash:branch+"-"+i,parents:"",subject:branch+" commit "+i,author:"Test Author",date:"Today"
+        }));
       }
       if(["tag_list","remote_list","log","log_page"].includes(action))return [];
-      if(action==="branch_log")return Array.from({length:100},(_,i)=>({
-        hash:arg+"-"+i,parents:"",subject:arg+" commit "+i,author:"Test Author",date:"Today"
-      }));
       if(action==="revision_files")return {
         base:"",target:arg,files:Array.from({length:35},(_,i)=>({path:arg+"/file-"+i+".js",status:"M"}))
       };
@@ -76,11 +77,12 @@ test("branch browsing keeps commits and their inspector side by side", async ({p
   await pane.getByRole("searchbox",{name:"Search commit history"}).fill("topic commit 82");
   await expect(details).toContainText("topic commit 82");
   await expect(history.getByRole("button")).toHaveCount(1);
-  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Git log"}).click();
-  await expect(pane.getByRole("heading",{name:"All branches"})).toBeVisible();
-  await branches.getByRole("button",{name:"topic",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Git log",exact:true})).toBeVisible();
-  await expect(pane.getByRole("heading",{name:"Branch · topic"})).toBeVisible();
+  await page.getByRole("button",{name:"Console",exact:true}).click();
+  await branches.getByRole("button",{name:"main",exact:true}).click();
+  await expect(pane.getByRole("heading",{name:"Branch · main"})).toBeVisible();
+  await expect(pane.getByRole("searchbox",{name:"Search commit history"})).toHaveValue("topic commit 82");
+  await expect(pane.getByLabel("Filter commits by branch")).toHaveValue("refs/heads/main");
   await pane.getByRole("button",{name:"All branches"}).click();
   await expect(pane.getByRole("heading",{name:"All branches"})).toBeVisible();
 });
