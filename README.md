@@ -1,5 +1,7 @@
 # Branchdesk
 
+The experimental [workspace and agent CLI](docs/agent-cli.md) supports explicit interactive launches and Git review.
+
 A lightweight desktop Git workspace for reading projects and reviewing changes across repositories. Built with Tauri 2, Rust and React.
 
 ## Product intent
