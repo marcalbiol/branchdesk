@@ -11,6 +11,31 @@ fn name(repo: &Path, value: &str, tag: bool) -> Result<(), String> {
     Ok(())
 }
 
+pub fn create_worktree(repo:&Path, path:&str, payload:&str) -> Result<Value,String> {
+    let data:Value=serde_json::from_str(payload).map_err(|e|e.to_string())?;
+    let branch=data["branch"].as_str().ok_or("Missing branch name")?;
+    let hash=data["commit"].as_str().ok_or("Resolve the base revision first")?;
+    let checkout=data["checkout"].as_bool().ok_or("Choose whether to check out files")?;
+    if !matches!(hash.len(),40|64)||!hash.bytes().all(|c|c.is_ascii_hexdigit()) {
+        return Err("Expected an exact commit hash".into());
+    }
+    let commit=revisions::commit(repo,hash)?;
+    name(repo,branch,false)?;
+    let target=Path::new(path);
+    if !target.is_absolute()||target.exists()||path.contains('\0') {
+        return Err("Choose an absolute path that does not exist".into());
+    }
+    if !target.parent().is_some_and(|p|p.is_dir()) {return Err("Parent directory must exist".into());}
+    let mut args=vec!["worktree","add","-b",branch];
+    if !checkout {args.push("--no-checkout");}
+    args.extend(["--",path,&commit]);
+    if let Err(error)=git(repo,&args) {
+        let branch_created=git(repo,&["show-ref","--verify",&format!("refs/heads/{branch}")]).is_ok();
+        return Err(format!("{error}. Branch present: {branch_created}; path present: {}. Inspect worktrees before retrying.",target.exists()));
+    }
+    worktrees(repo)
+}
+
 pub fn worktrees(repo: &Path) -> Result<Value, String> {
     let raw = git(repo, &["worktree", "list", "--porcelain", "-z"])?;
     let entries: Vec<Value> = raw

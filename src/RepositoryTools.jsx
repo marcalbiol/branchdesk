@@ -9,6 +9,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
   const [tab,setTab]=useState(initialTab),[entries,setEntries]=useState([]),[error,setError]=useState("");
   const [dialog,setDialog]=useState(null),[path,setPath]=useState(""),[name,setName]=useState("");
   const [branch,setBranch]=useState(""),[reference,setReference]=useState("HEAD"),[busy,setBusy]=useState(false);
+  const [newBranch,setNewBranch]=useState(false),[baseCommit,setBaseCommit]=useState(""),[checkout,setCheckout]=useState(false);
   const [file,setFile]=useState(""),[blameFile,setBlameFile]=useState("");
   const [worktreeRefresh,setWorktreeRefresh]=useState(0);
   async function load(kind=tab) {
@@ -26,6 +27,7 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     return()=>{live=false;};
   },[repo.path,repo.demo,tab,blameFile,worktreeRefresh]);
   function start(action,entry=null) {
+    setNewBranch(false);setBaseCommit("");setCheckout(false);
     setName("");setPath("");setBranch(repo.branches.find(b=>b!==repo.branch)||"");
     setReference(entry?.hash||"HEAD");setError("");setDialog({action,entry});
   }
@@ -33,7 +35,11 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     e.preventDefault();if(!dialog||repo.demo)return;
     const {action,entry}=dialog;setBusy(true);setError("");
     try {
-      if(action==="worktree_add")await request(repo.path,action,path,branch);
+      if(action==="worktree_add"&&newBranch) {
+        if(!baseCommit)throw Error("Resolve the base revision first.");
+        await request(repo.path,"worktree_create_from",path,JSON.stringify({branch:name,commit:baseCommit,checkout}));
+      }
+      else if(action==="worktree_add")await request(repo.path,action,path,branch);
       else if(action.startsWith("worktree_"))await request(repo.path,action,entry.path);
       else if(action==="recover_branch")await request(repo.path,action,name,entry.hash);
       else if(action==="tag_create")await request(repo.path,action,name,reference);
@@ -101,14 +107,24 @@ export default function RepositoryTools({repo,onOpen,onChanged,onAddRemote,onRem
     {dialog&&<div className="overlay"><section role="dialog" aria-modal="true" aria-label={titles[dialog.action]} className="confirm-dialog">
       <h2>{titles[dialog.action]}</h2><form onSubmit={submit}>
       {dialog.action==="worktree_add"?<><input aria-label="Absolute worktree path" placeholder="Absolute worktree path" value={path} onChange={e=>setPath(e.target.value)} required/>
+        <label><input type="checkbox" checked={newBranch} onChange={e=>setNewBranch(e.target.checked)}/> Create a new branch from a revision</label>
+        {newBranch?<><input placeholder="New branch name" value={name} onChange={e=>setName(e.target.value)} required/>
+          <input placeholder="Base revision" value={reference} onChange={e=>{setReference(e.target.value);setBaseCommit("");}} required/>
+          <button type="button" className="secondary" disabled={busy||!reference} onClick={async()=>{
+            setBusy(true);setError("");try{const r=await request(repo.path,"worktree_resolve_base",reference);setBaseCommit(r.commit);}
+            catch(e){setError(String(e));}finally{setBusy(false);}
+          }}>Resolve base</button>
+          {baseCommit&&<code>{baseCommit}</code>}
+          <label><input type="checkbox" checked={checkout} onChange={e=>setCheckout(e.target.checked)}/> Check out files in the new worktree</label>
+          {!checkout&&<p>Files will remain unpopulated until you explicitly check them out.</p>}</>:
         <label>Existing branch<select value={branch} onChange={e=>setBranch(e.target.value)} required><option value="">Select branch</option>
-          {repo.branches.filter(b=>b!==repo.branch).map(b=><option key={b}>{b}</option>)}</select></label></>:
+          {repo.branches.filter(b=>b!==repo.branch).map(b=><option key={b}>{b}</option>)}</select></label>}</>:
        dialog.action==="recover_branch"?<input aria-label="New branch name" placeholder="New branch name" value={name} onChange={e=>setName(e.target.value)} required/>:
        dialog.action==="tag_create"?<><input placeholder="Tag name" value={name} onChange={e=>setName(e.target.value)} required/>
          <input placeholder="Commit or reference" value={reference} onChange={e=>setReference(e.target.value)} required/></>:
        <p>{dialog.action==="worktree_remove"?"Remove this worktree? Git will refuse if it contains uncommitted changes.":dialog.action==="tag_delete"?"Delete this local tag?":"Confirm this worktree operation."} <b>{dialog.entry?.path||dialog.entry?.name}</b></p>}
       {error&&<p role="alert">{error}</p>}
       <div><button type="button" className="secondary" onClick={()=>setDialog(null)}>Cancel</button>
-        <button className="primary" disabled={busy}>Confirm</button></div></form></section></div>}
+        <button className="primary" disabled={busy||(dialog.action==="worktree_add"&&newBranch&&!baseCommit)}>Confirm</button></div></form></section></div>}
   </section>;
 }

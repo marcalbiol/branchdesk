@@ -288,6 +288,8 @@ fn execute(
         "rebase_preview" => rebase::preview(&repo, a),
         "rebase_start" => rebase::start(&repo, serde_json::from_str(v).map_err(|e| e.to_string())?),
         "worktree_list" => repo_tools::worktree_list(&repo),
+        "worktree_resolve_base" => Ok(json!({"commit":revisions::commit(&repo,a)?})),
+        "worktree_create_from" => repo_tools::create_worktree(&repo,a,v),
         "worktree_add" | "worktree_remove" | "worktree_lock" | "worktree_unlock" => {
             repo_tools::worktree_action(&repo, action, a, v)
         }
@@ -1825,6 +1827,23 @@ mod tests {
             fs::read_to_string(f.repo.join("file.txt")).unwrap(),
             changed
         );
+    }
+    #[test]
+    fn worktree_from_exact_revision_preserves_existing_work() {
+        let f=Fixture::new();
+        f.write("file.txt","base\n");f.commit("base");
+        let hash=revisions::commit(&f.repo,"HEAD").unwrap();
+        f.write("file.txt","local changes\n");
+        let target=f.dir.join("new worktree");
+        let payload=json!({"branch":"feature/new","commit":hash,"checkout":false}).to_string();
+        repo_tools::create_worktree(&f.repo,target.to_str().unwrap(),&payload).unwrap();
+        assert!(!target.join("file.txt").exists());
+        assert_eq!(fs::read_to_string(f.repo.join("file.txt")).unwrap(),"local changes\n");
+        assert!(repo_tools::create_worktree(&f.repo,target.to_str().unwrap(),&payload).is_err());
+        let second=f.dir.join("second worktree");
+        let duplicate=json!({"branch":"feature/new","commit":hash,"checkout":true}).to_string();
+        assert!(repo_tools::create_worktree(&f.repo,second.to_str().unwrap(),&duplicate).is_err());
+        assert!(!second.exists());
     }
     #[test]
     fn shelf_selected_changes_preserves_index_and_recovers_without_dropping_copy() {
