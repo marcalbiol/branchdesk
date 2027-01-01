@@ -62,6 +62,7 @@ import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.j
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
+import "./narrow-layout.css";
 import "./scrollbars.css";
 import "./diff-fold.css";
 import "./history-list.css";

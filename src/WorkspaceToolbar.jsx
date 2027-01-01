@@ -1,5 +1,6 @@
 import "./workspace-toolbar.css";
 import {getSyncStatus,syncLabel} from "./syncStatus";
+import {toolbarLevel} from "./toolbarWidth.js";
 import React, {useEffect, useRef, useState} from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, Archive, CloudDownload, GitBranchPlus,
@@ -51,7 +52,7 @@ export default function WorkspaceToolbar({repo, busy, stagedCount, changedCount,
       ["terminal", "Terminal", Terminal, repo.demo, "Open the project terminal", 2]
     ]
   ];
-  const level = width >= 1120 ? 2 : width >= 760 ? 1 : width >= 540 ? 0 : -1;
+  const level = toolbarLevel(width);
   const visible = groups.map(group => group.filter(item => item[5] <= level));
   const overflow = groups.flat().filter(item => item[5] > level);
   const extra = [

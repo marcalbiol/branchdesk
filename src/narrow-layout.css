@@ -1,0 +1,30 @@
+/* Keep the title, navigation rail and Git actions reachable in narrow windows. */
+@media (max-width: 600px) {
+  .app-shell .titlebar {height:auto;min-height:48px;padding:5px 8px;gap:6px;flex-wrap:wrap}
+  .app-shell .titlebar .brand {flex:0 0 auto;min-width:0;gap:5px;padding:0}
+  .app-shell .titlebar .brand-mark {width:27px;height:27px;border-radius:7px}
+  .app-shell .titlebar .brand strong {font-size:15px}
+  .app-shell .title-center {flex:1 1 0;min-width:0;overflow:hidden}
+  .app-shell .title-context {min-width:0;max-width:100%}
+  .app-shell .title-context .context-branch {min-width:0;padding:4px;max-width:100%}
+  .app-shell .title-context .context-branch span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .app-shell .titlebar .search-trigger {margin-left:0;flex:0 0 auto;padding:5px;min-width:0}
+  .app-shell .titlebar > .icon-btn {flex:0 0 27px;width:27px;height:30px}
+  .app-shell .titlebar .package-run-toolbar {order:5;flex:1 0 100%;max-width:100%;overflow-x:auto;padding:2px 0}
+  .app-shell .workspace-actions {width:100%;min-width:0;gap:4px;padding:4px 7px;flex-wrap:nowrap}
+  .app-shell .workspace-actions .action-group {min-width:0;flex-shrink:0}
+  .app-shell .workspace-actions .workspace-action {padding:5px 6px}
+  .app-shell .workspace-actions .action-spacer {flex:1 1 0;min-width:0}
+  .app-shell .workspace-actions .sync-status {display:none}
+  .app-shell .action-more {flex:0 0 auto}
+  .app-shell .action-menu {right:0;left:auto;width:min(245px,calc(100vw - 16px))}
+  .app-shell .body-layout,.app-shell .main-area {min-width:0}
+  .app-shell .workspace-navigation {flex-shrink:0}
+  .app-shell .statusbar {white-space:nowrap;overflow:hidden;gap:6px}
+  .app-shell .statusbar span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width: 390px) {
+  .app-shell .titlebar .brand strong {font-size:13px}
+  .app-shell .title-context .context-branch svg {display:none}
+  .app-shell .workspace-actions .remote-action span {display:none}
+}
