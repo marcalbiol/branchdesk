@@ -86,6 +86,8 @@ Use the bookmark button in a file preview, diff or file history to pin its curre
 
 Open Compare local text to compare two saved files, or use the clipboard button beside the file editor to compare a selection or file with clipboard text. The comparison is read-only and supports Split, Inline and swapping sides. Clipboard text is cleared when the dialog closes.
 
+Use Changelists in Local changes to group whole files by task. Assign the selected file from its diff header and filter the Staged or Unstaged view by group. Groups belong to a worktree and follow renames reported by Git. Removing a group returns its files to Unassigned.
+
 ## Requirements
 
 - Git available on PATH

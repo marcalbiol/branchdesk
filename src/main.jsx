@@ -54,8 +54,10 @@ import FileHistory from "./FileHistory.jsx";
 import FindInFiles from "./FindInFiles.jsx";
 import RecentLocations from "./RecentLocations.jsx";
 import LocalComparison from "./LocalComparison.jsx";
+import ChangeLists from "./ChangeLists.jsx";
 import {recentLocationsKey,worktreeLocations,visitLocation,moveLocation,updateLocationPosition} from "./recentLocations.js";
 import {bookmarkKey,bookmarksKey,editBookmark} from "./fileBookmarks.js";
+import {changelistsKey,worktreeChangelists,groupForFile,saveGroup,removeGroup,assignGroup,reconcileChangelists,unassignedGroup} from "./changelists.js";
 import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
@@ -277,6 +279,29 @@ function App() {
   const [bookmarks,setBookmarks]=useState(()=>readStored(bookmarksKey,{})),[bookmarkError,setBookmarkError]=useState("");
   const locationFocus=useRef(null),locationSequence=useRef(0);
   const worktreeKey=repo.demo?"example":repo.path;
+  const [changelists,setChangelists]=useState(()=>readStored(changelistsKey,{}));
+  const [groupFilter,setGroupFilter]=useState(null);
+  const changelist=worktreeChangelists(changelists,worktreeKey);
+  const activeChangelist=groupFilter?.path===worktreeKey?groupFilter.id:"";
+  useEffect(()=>writeStored(changelistsKey,changelists),[changelists]);
+  function updateChangelist(change) {
+    setChangelists(all=>{
+      const current=worktreeChangelists(all,worktreeKey),next=change(current);
+      return next===current?all:{...all,[worktreeKey]:next};
+    });
+  }
+  useEffect(()=>{
+    if(!repo.loadingStatus&&!opening&&!home)updateChangelist(current=>reconcileChangelists(current,repo.changes));
+  },[worktreeKey,repo.changes,repo.loadingStatus,opening,home]);
+  function filterChangelist(id){setGroupFilter(id?{path:worktreeKey,id}:null);}
+  function renameChangelist(id,name) {
+    const groups=saveGroup(changelist,id,name).groups;
+    updateChangelist(current=>({...current,groups}));
+  }
+  function deleteChangelist(id) {
+    updateChangelist(current=>removeGroup(current,id));
+    if(activeChangelist===id)filterChangelist("");
+  }
   const locationContext=worktreeLocations(locations,worktreeKey);
   const savedBookmarks=bookmarks[worktreeKey]||[];
   useEffect(()=>writeStored(recentLocationsKey,locations),[locations]);
@@ -462,6 +487,7 @@ function App() {
     if(location.kind==="revision")showFileHistory(location.historyPath||location.path,locationFocus.current,location);
     if(location.kind==="diff"){
       setDiffLocation(location);
+      filterChangelist("");
       setPage("changes");
       setScope(location.scope);
       setSelected(location.path);
@@ -1084,12 +1110,17 @@ function App() {
     if(action==="refresh_history"){refreshAfterWrite().catch(e=>flash(String(e)));return;}
     setAmendMessage("");setHistoryAction({action,arg});
   }
+  const filteredChanges=useMemo(()=>activeChangelist?
+    repo.changes.filter(change=>groupForFile(changelist,change.path)===activeChangelist):repo.changes,
+    [repo.changes,changelist,activeChangelist]);
   const groups=useMemo(()=>{
-    const out={};repo.changes.forEach(c=>{
+    const out=new Map();filteredChanges.forEach(c=>{
       if(!inScope(c,scope))return;
-      const dir=folderName(c.path)||"Root";(out[dir]??=[]).push(c);
-    });return Object.entries(out);
-  },[repo,scope]);
+      const dir=folderName(c.path)||"Root";
+      if(!out.has(dir))out.set(dir,[]);
+      out.get(dir).push(c);
+    });return [...out];
+  },[filteredChanges,scope]);
   const reviewFiles=groups.flatMap(([,files])=>files);
   const reviewFileIndex=reviewFiles.findIndex(c=>c.path===selected);
   const [changePage,setChangePage]=useState(0);
@@ -1101,7 +1132,7 @@ function App() {
     setChangePage(reviewFileIndex<0?0:Math.floor(reviewFileIndex/CHANGE_PAGE_SIZE));
   },[selected,reviewFileIndex,repo.path,scope]);
   React.useLayoutEffect(()=>{if(changeListRef.current)changeListRef.current.scrollTop=0;},[currentChangePage,repo.path,scope]);
-  function selectScope(s){setScope(s);setPage("changes");const c=repo.changes.find(c=>inScope(c,s));setSelected(c?.path||"");}
+  function selectScope(s){setScope(s);setPage("changes");const c=filteredChanges.find(c=>inScope(c,s));setSelected(c?.path||"");}
   function workspaceAction(id,arg) {
     if(id==="tools"){setToolsTab("worktrees");setPage("tools");}
     else if(id==="add_remote"){setDialog("remote");}
@@ -1223,8 +1254,10 @@ function App() {
         {page==="changes"?<>
           <div className="changes-workspace" data-files-side={layout.filesSide} style={{"--files-width":layout.filesWidth+"px"}}>
             <PanelWindow id="changes-files" title="Changed files" className="files-panel">
-              <div className="panel-title"><span>Changes</span><span className="count">{repo.loadingStatus?"…":repo.changes.length}</span></div>
-              <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{repo.loadingStatus?"…":changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{repo.loadingStatus?"…":stagedCount}</b></button></div>
+              <div className="panel-title"><span>Changes</span><span className="count">{repo.loadingStatus?"…":filteredChanges.length}</span></div>
+              <ChangeLists key={worktreeKey} groups={changelist.groups} active={activeChangelist} onActive={filterChangelist}
+                onSave={renameChangelist} onRemove={deleteChangelist}/>
+              <div className="scope-tabs"><button className={scope==="work"?"chosen":""} onClick={()=>selectScope("work")}>Unstaged <b>{repo.loadingStatus?"…":activeChangelist?filteredChanges.filter(c=>inScope(c,"work")).length:changedCount}</b></button><button className={scope==="staged"?"chosen":""} onClick={()=>selectScope("staged")}>Staged <b>{repo.loadingStatus?"…":activeChangelist?filteredChanges.filter(c=>inScope(c,"staged")).length:stagedCount}</b></button></div>
               <div className="file-list" ref={changeListRef}>{groups.length===0&&<div className="empty-list">{repo.loadingStatus?"Loading local changes…":`No ${scope} changes`}</div>}
                 {pageGroups.map(([dir,files])=><div key={dir}><button className="folder-row" onClick={()=>setFolderClosed(f=>({...f,[dir]:!f[dir]}))}>
                   {folderClosed[dir]?<ChevronRight size={14}/>:<ChevronDown size={14}/>}<Folder size={15}/><span>{dir}</span></button>
@@ -1243,7 +1276,9 @@ function App() {
               </div>
               <div className="commit-box"><label htmlFor="commit-msg"><GitCommitHorizontal size={15}/> Commit message</label>
                 <textarea id="commit-msg" placeholder="Describe your changes…" value={message} onChange={e=>setMessage(e.target.value)}/>
-                <button className="primary commit-btn" disabled={busy||!message.trim()||!stagedCount||conflictCount>0} onClick={()=>operation("commit",message)}><Check size={16}/> Commit {stagedCount?stagedCount+" file"+(stagedCount===1?"":"s"):""}</button>
+                <button className="primary commit-btn" disabled={busy||!message.trim()||!stagedCount||conflictCount>0} onClick={()=>operation("commit",message)}>
+                  <Check size={16}/> {activeChangelist?"Commit all staged":"Commit"} {stagedCount?stagedCount+" file"+(stagedCount===1?"":"s"):""}
+                </button>
                 {(repo.demo||repo.branches.length>0||(!repo.branch&&!repo.loadingStatus))&&<div className="commit-extras"><button onClick={()=>confirmHistory("undo")}>Undo last</button><button onClick={()=>confirmHistory("amend")}>Amend</button></div>}
               </div>
             </PanelWindow>
@@ -1254,6 +1289,14 @@ function App() {
                   onStep={index=>setSelected(reviewFiles[index].path)}/>
                 <div className="diff-controls"><button className={mode==="split"?"on":""} onClick={()=>setMode("split")}>Split</button><button className={mode==="inline"?"on":""} onClick={()=>setMode("inline")}>Inline</button></div></div>
               <div className="diff-path" onContextMenu={event=>showFileHistoryMenu(event,selected)}><span>{folderName(selected)||repo.name}</span><ChevronRight size={12}/><span>{shortName(selected)}</span>
+                {selectedChange&&changelist.groups.length>0&&<select className="diff-stage" aria-label="Selected file changelist"
+                  value={groupForFile(changelist,selected)} onChange={event=>{
+                    const id=event.target.value;
+                    updateChangelist(current=>assignGroup(current,selected,id));
+                  }}>
+                  <option value={unassignedGroup}>Unassigned</option>
+                  {changelist.groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+                </select>}
                 {!repo.demo&&selected&&<button className="diff-stage" onClick={()=>showFileHistory(selected)}>File history</button>}
                 {selected&&<button className="diff-stage" aria-label="Bookmark diff" aria-pressed={isBookmarked(diffReference)}
                   onClick={()=>toggleBookmark(diffReference)}><Bookmark size={14} fill={isBookmarked(diffReference)?"currentColor":"none"}/></button>}

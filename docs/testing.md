@@ -17,6 +17,7 @@ The Find in Files native test covers literal text, Unicode line and column coord
 The recent locations tests cover persistence of references and positions, worktree isolation, retention limits, and back and forward history.
 Bookmark tests verify identity across worktrees, branches, lines and commits, plus rename, removal and retention.
 Local comparison tests check exact selection and empty clipboard input, along with binary, byte and line limits. The file reader uses the existing native project preview tests for path and sensitive-file policy.
+Changelist tests cover worktree isolation, rename reconciliation and cleaned changes. A disposable Git fixture compares the real index tree and working tree status before and after creating, assigning, renaming and removing a group.
 
 Branch context actions are covered by `tests/e2e/branch-context.spec.js` for pointer and keyboard access, targeted dialogs and error handling. `tests/e2e/workspace.spec.js` covers creating a branch from the current branch both with and without checkout. Rust branch-context tests use disposable repositories and a local bare remote to verify ref validation, tracking, push/fetch/pull, deletion, integration and recovery references.
 

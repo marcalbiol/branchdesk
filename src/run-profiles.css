@@ -42,4 +42,9 @@
 .local-comparison textarea { resize:vertical; width:min(440px,65vw); min-height:54px; }
 .local-compare-controls { margin-top:12px; }
 .local-compare-view { max-height:52vh; overflow:auto; }
+.changelist-filter { display:flex; flex-wrap:wrap; gap:4px; padding:4px 8px; }
+.changelist-filter select,.diff-path select.diff-stage { min-width:0; max-width:100%; color:inherit; background:var(--panel); border:1px solid var(--border); }
+.changelist-manager ul { list-style:none; padding:0; max-height:35vh; overflow:auto; }
+.changelist-manager li,.changelist-manager form { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.changelist-manager li span { flex:1; overflow-wrap:anywhere; }
 @media(max-width:720px) { .file-history-grid { grid-template-columns:minmax(0,1fr); } .file-history-entries { max-height:28vh; } }
