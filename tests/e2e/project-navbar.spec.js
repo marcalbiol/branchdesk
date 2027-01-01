@@ -27,15 +27,24 @@ test("project dropdown overlays the navbar and dismisses outside",async({page})=
     await expect(page.locator(".repo-picker")).toContainText(["nt-be","nt-fe","branchdesk","a-very-long-project-name"][i]);
   }
   const navbar=page.getByRole("navigation",{name:"Projects"});
-  const before=await navbar.boundingBox();
-  await navbar.locator(".project-select-trigger").click();
-  const menu=navbar.locator(".project-menu");
-  await expect(menu.locator(".project-menu-row")).toHaveCount(4);
-  expect((await navbar.boundingBox()).height).toBe(before.height);
+  const header=page.locator(".titlebar");
+  const trigger=header.getByRole("button",{name:/Switch project/});
+  const before=await header.boundingBox();
+  await trigger.click();
+  const menu=header.getByRole("region",{name:"Project selector"});
+  await expect(menu.getByRole("region",{name:"Recent projects"}).getByRole("button")).toHaveText([
+    "a-very-long-project-namemain","branchdeskmain","nt-femain","nt-bemain"
+  ]);
+  const firstRecent=menu.getByRole("region",{name:"Recent projects"}).getByRole("button").first();
+  expect(await firstRecent.evaluate(button=>{
+    const rect=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+  })).toBe(true);
+  expect((await header.boundingBox()).height).toBe(before.height);
   expect(await menu.evaluate(el=>el.scrollWidth===el.clientWidth)).toBe(true);
   await page.locator(".workspace-bar").click();
   await expect(menu).toBeHidden();
-  await navbar.locator(".project-select-trigger").click();
+  await trigger.click();
   await page.getByRole("heading",{name:"Local changes"}).click();
   await expect(menu).toBeHidden();
   await page.getByTitle("Settings").click();
@@ -61,7 +70,7 @@ test("project dropdown overlays the navbar and dismisses outside",async({page})=
 
 test("project tabs switch by keyboard and restore each worktree draft and diff position",async({page})=>{
   await page.addInitScript(()=>{
-    localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"tabs",refreshSeconds:0}));
     const projects=["/trees/main","/trees/topic"];
     let next=0;
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
@@ -114,7 +123,7 @@ test("project tabs remain available while another project opens",async({page})=>
     localStorage.setItem("branchdesk.workspace",JSON.stringify({
       groups:[{id:"local",label:"Local",projects}],activeGroup:"local",activePath:"/trees/a"
     }));
-    localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"tabs",refreshSeconds:0}));
     window.cancelled=[];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
       if(cmd==="cancel_git_reads"){window.cancelled.push(...args.requestIds);return;}

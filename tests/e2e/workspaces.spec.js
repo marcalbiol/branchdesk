@@ -18,7 +18,7 @@ test("settings persist and affect the workspace",async({page})=>{
   await expect(page.getByLabel("Theme")).toHaveValue("dark");
 });
 
-test("workspace tabs appear for multiple groups and restore per-project drafts",async({page})=>{
+test("header selector shows recent projects and groups and restores per-project drafts",async({page})=>{
   await page.addInitScript(()=>{
     localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"dropdown",refreshSeconds:0}));
     const paths=["/repos/alpha","/repos/beta","/repos/gamma"];
@@ -50,16 +50,26 @@ test("workspace tabs appear for multiple groups and restore per-project drafts",
   await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
   await expect(page.locator(".workspace-identity strong")).toHaveText("team");
   await page.locator(".project-select-trigger").click();
-  await expect(page.locator(".project-menu-row")).toHaveCount(2);
-  await page.locator(".project-menu").getByRole("button",{name:"alpha",exact:true}).click();
+  const selector=page.getByRole("region",{name:"Project selector"});
+  const recent=selector.getByRole("region",{name:"Recent projects"});
+  await expect(recent.getByRole("button").first()).toContainText("beta");
+  await recent.getByRole("button",{name:/alpha/}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
   await openNext();
   await expect(page.locator(".repo-picker")).toContainText("gamma");
-  await expect(page.getByRole("navigation",{name:"Workspaces"})).toBeVisible();
-  await page.getByRole("button",{name:/github.com\/team/}).click();
-  await expect(page.locator(".repo-picker")).toContainText(/alpha|beta/);
-  await page.locator(".project-select-trigger").click();
-  await expect(page.locator(".project-menu-row")).toHaveCount(2);
+  await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
+  const trigger=page.getByRole("button",{name:/Switch project/});
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(recent.getByRole("button").first()).toContainText("gamma");
+  await expect(selector.getByRole("region").first()).toHaveAccessibleName("Recent projects");
+  await page.keyboard.press("ArrowDown");
+  await expect(recent.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await selector.getByRole("region",{name:"github.com/team"}).getByRole("button",{name:"alpha main",exact:true}).click();
+  await expect(page.getByLabel("Commit message")).toHaveValue("alpha draft");
 });
 
 test("clone and add a remote through the connection dialog",async({page})=>{
@@ -92,7 +102,8 @@ test("clone and add a remote through the connection dialog",async({page})=>{
   await page.getByLabel("Repository URL").fill("https://gitlab.com/team/new.git");
   await page.getByLabel("Remote name").fill("upstream");
   await page.locator(".settings-dialog").getByRole("button",{name:"Add remote",exact:true}).last().click();
-  await expect(page.getByRole("button",{name:/gitlab.com\/team/})).toBeVisible();
+  await page.getByRole("button",{name:/Switch project/}).click();
+  await expect(page.getByRole("region",{name:"gitlab.com/team"})).toBeVisible();
 });
 
 test("failed clone exposes a redacted error and copyable operation logs",async({page})=>{

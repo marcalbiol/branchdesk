@@ -16,7 +16,7 @@ Branchdesk brings the version-control and project navigation parts of an IDE int
 
 Git actions remain available when needed, with explicit confirmation for destructive operations. The conflict editor is a focused exception for resolving Git conflicts. The integrated terminal is optional and opens on demand.
 
-Projects are selected in the Projects bar. Use **Manage workspaces** to group connected projects by work, client or any other name alongside the automatic remote namespace groups. Each workspace remembers its selected project, and each checkout retains its own view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. See the [roadmap](docs/roadmap.md) for priorities.
+The header project selector lists recently opened projects first, followed by workspace groups. Enable the project tabs in Settings if you use the tab strip. Use **Manage workspaces** to group connected projects by work, client or any other name alongside the automatic remote namespace groups. Each workspace remembers its selected project, and each checkout retains its own view and commit draft. Local Git works with any supported remote through system Git and its configured credentials. See the [roadmap](docs/roadmap.md) for priorities.
 
 ## Review workflow
 

@@ -11,9 +11,9 @@ import {previewDiffRows,MAX_PREVIEW_LINES,exceedsLineLimit} from "./diff";
 import {foldDiffRows} from "./diffFold";
 import {layoutGraph} from "./graph";
 import {DEFAULT_SETTINGS,EMPTY_WORKSPACE,readStored,writeStored,registerProject,removeProject,saveContext,fetchIntervalMs,rememberSummary,loadSummaryCache,saveSummaryCache,workspaceName,
-  orderedWorkspaces,workspaceProject,selectWorkspace,saveCustomWorkspace,removeCustomWorkspace,updateProjectStatus} from "./workspace";
+  workspaceProject,selectWorkspace,saveCustomWorkspace,removeCustomWorkspace,updateProjectStatus} from "./workspace";
 import {SettingsDialog,ConnectDialog} from "./WorkspaceDialogs";
-import ManageWorkspaces,{WorkspaceIcon} from "./ManageWorkspaces";
+import ManageWorkspaces from "./ManageWorkspaces";
 import useWorkspaceSync from "./useWorkspaceSync";
 import RevisionInspector from "./RevisionInspector";
 import PartialStaging from "./PartialStaging";
@@ -35,6 +35,7 @@ import WorkspaceNavigation from "./WorkspaceNavigation";
 import LayoutControls,{ResizeHandle} from "./LayoutControls.jsx";
 import {normalizeLayout} from "./workspaceLayout.js";
 import ProjectNavbar from "./ProjectNavbar";
+import ProjectSwitcher from "./ProjectSwitcher";
 import PanelWindow from "./PanelWindow";
 import {formatCommitDate} from "./commitDate";
 import ProjectFiles from "./ProjectFiles";
@@ -1186,12 +1187,15 @@ function App() {
   return <div className={"app-shell density-"+settings.density} data-theme={settings.theme} onClick={()=>{if(menu)setMenu("")}}>
     <header className="titlebar">
       <button className="brand" title="Workspace home" onClick={showHome}><div className="brand-mark"><GitFork size={21}/></div><strong>Branchdesk</strong><span className="version">0.1</span></button>
+      <ProjectSwitcher workspace={workspace} recentPaths={repos} activePath={home||repo.demo?"":repo.path}
+        name={home||repo.demo?"":repo.name} disabled={busy||dialog==="workspaces"}
+        onSelect={(id,project)=>openWorkspace(workspace.groups.find(group=>group.id===id),project)}
+        onOpen={chooseRepo} onConnect={()=>setDialog("connect")} onManage={()=>manageWorkspaces()} onRemove={setProjectToRemove}/>
       <div className="title-center">
         {home ? <span>Workspace home</span> : opening?<span className="opening-summary" role="status">Opening {opening.name}…
           {opening.summary&&` Last seen: ${opening.summary.branch||"detached HEAD"} · ${opening.summary.count} changed`}
         </span>:<div className="title-context">
-          <span className="context-project" title={repo.name}><Folder size={15}/> {repo.name}</span>
-          <button className="context-branch" aria-label="Browse current branch" title="Browse branches" onClick={()=>workspaceAction("branches")}>
+          <button className="context-branch" aria-label="Browse current branch" title={`Branch: ${repo.branch||"Detached HEAD"} · ${repo.path||repo.name}`} onClick={()=>workspaceAction("branches")}>
             <GitBranch size={15}/> <span>{repo.branch||"Detached HEAD"}</span></button>
           <button className={"context-changes "+(conflictCount?"context-conflict":!repo.changes.length&&!repo.loadingStatus?"context-clean":"")}
             aria-label="Review changed files" title="Review local changes" onClick={()=>workspaceAction("changes")}>
@@ -1218,14 +1222,7 @@ function App() {
     <WorkspaceToolbar repo={repo} busy={busy||autoFetchInFlight.current.has(repo.path)} stagedCount={stagedCount} changedCount={changedCount}
       conflictCount={conflictCount} onAction={workspaceAction}
       onAddRemote={()=>workspaceAction("add_remote")} onManageRemotes={()=>workspaceAction("manage_remotes")}/>
-    {!repo.demo&&activeGroup&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||dialog==="workspaces"} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
-    {(workspace.groups.length>1||(repo.demo&&workspace.groups.length>0))&&<nav className="workspace-tabs" aria-label="Workspaces">
-      <span className="workspace-caption">WORKSPACES</span>
-      <button className="workspace-tab" onClick={showHome}><FolderOpen size={15}/> Home</button>
-      {orderedWorkspaces(workspace).map(g=><button key={g.id} className={!repo.demo&&workspace.activeGroup===g.id?"workspace-tab active":"workspace-tab"}
-        aria-current={!repo.demo&&workspace.activeGroup===g.id?"page":undefined} disabled={busy} onClick={()=>openWorkspace(g)}>
-        {g.custom?<WorkspaceIcon group={g}/>:<GitFork size={15}/>} {g.label}<span>{g.projects.length}</span></button>)}
-    </nav>}
+    {!repo.demo&&activeGroup&&settings.projectNavigation==="tabs"&&<ProjectNavbar projects={activeGroup.projects} activePath={repo.path} mode={settings.projectNavigation} disabled={busy||dialog==="workspaces"} pending={!!opening} onProject={p=>openRepo(p.path,activeGroup.id)} onRemove={setProjectToRemove} onConnect={()=>setDialog("connect")}/>}
     <div className="body-layout" data-sidebar-side={layout.sidebarSide}>
       <WorkspaceNavigation order={layout.navOrder} onReorder={navOrder=>setLayout(l=>({...l,navOrder}))} page={page} onNavigate={workspaceAction} changes={repo.changes.length}
         conflicts={conflictCount} drafts={projectDraftCount} collapsed={collapsed} onExpand={()=>setCollapsed(false)}/>

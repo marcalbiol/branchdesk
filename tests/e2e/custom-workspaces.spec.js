@@ -18,7 +18,7 @@ test("closing workspace management returns focus to its keyboard trigger",async(
 test("custom workspaces span hosts and restore worktree-specific drafts and selections",async({page})=>{
   const paths=["/trees/first/project","/trees/second/project","/trees/other/gamma"];
   await page.addInitScript(paths=>{
-    localStorage.setItem("branchdesk.settings",JSON.stringify({refreshSeconds:0}));
+    localStorage.setItem("branchdesk.settings",JSON.stringify({projectNavigation:"tabs",refreshSeconds:0}));
     const hosts=["github.com","bitbucket.org","forgejo.local"];
     const branches=["main","topic","release"];
     const queue=[...paths];
@@ -46,7 +46,12 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   }
   const manage=page.getByRole("button",{name:"Manage workspaces"});
   const dialog=page.getByRole("dialog",{name:"Manage workspaces"});
-  const tabs=page.getByRole("navigation",{name:"Workspaces"});
+  const switcher=page.getByRole("button",{name:/Switch project/});
+  const selector=page.getByRole("region",{name:"Project selector"});
+  async function switchProject(group,branch){
+    await switcher.click();
+    await selector.getByRole("region",{name:group,exact:true}).getByRole("button",{name:new RegExp(branch)}).click();
+  }
   async function create(name,members,favorite=false){
     await dialog.getByRole("button",{name:"New workspace"}).click();
     await dialog.getByLabel("Workspace name").fill(name);
@@ -69,21 +74,21 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   const projectTabs=page.getByRole("navigation",{name:"Projects"});
   await projectTabs.getByRole("button",{name:/topic/}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
-  await expect(tabs.getByRole("button").nth(1)).toContainText("Work");
+  await expect(page.getByRole("navigation",{name:"Workspaces"})).toHaveCount(0);
   const openCount=await page.evaluate(()=>window.gitActions.filter(action=>action==="open").length);
-  await tabs.getByRole("button",{name:/^Work\b/}).click();
+  await switchProject("Work","topic");
   await expect(page.locator(".workspace-identity strong")).toHaveText("Work");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   expect(await page.evaluate(()=>window.gitActions.filter(action=>action==="open").length)).toBe(openCount);
   await projectTabs.getByRole("button",{name:/main/}).click();
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
-  await tabs.getByRole("button",{name:/^Client\b/}).click();
+  await switchProject("Client","topic");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("branchdesk.workspace")).activePath)).toBe(paths[1]);
   await page.reload();
   await expect(page.locator(".workspace-identity strong")).toHaveText("Client");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
-  await tabs.getByRole("button",{name:/^Work\b/}).click();
+  await switchProject("Work","main");
   await expect(page.getByLabel("Commit message")).toHaveValue("main draft");
   await manage.click();
   await dialog.getByRole("button",{name:"Edit workspace"}).click();
@@ -92,6 +97,6 @@ test("custom workspaces span hosts and restore worktree-specific drafts and sele
   await dialog.getByRole("button",{name:"Save workspace"}).click();
   await dialog.getByRole("button",{name:"Done"}).click();
   await expect(page.locator(".workspace-identity strong")).toHaveText("team");
-  await tabs.getByRole("button",{name:/^Client\b/}).click();
+  await switchProject("Client","topic");
   await expect(page.getByLabel("Commit message")).toHaveValue("topic draft");
 });

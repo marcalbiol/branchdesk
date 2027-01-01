@@ -1,5 +1,5 @@
 export const DEFAULT_SETTINGS = {
-  projectNavigation: "tabs", theme: "dark", density: "comfortable", diffMode: "split",
+  projectNavigation: "dropdown", theme: "dark", density: "comfortable", diffMode: "split",
   refreshSeconds: 15, restoreWorkspace: true, autoFetch: false, autoFetchMinutes: 5,
   externalEditor:"",externalEditorArgs:'["--goto","{file}:{line}"]',externalBrowser:"",externalBrowserArgs:'["{url}"]'
 };
