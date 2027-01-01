@@ -55,7 +55,7 @@ function Directory({repo,path,expanded,onToggle,selected,onSelect,refresh,status
   </div>;
 }
 
-export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition,onBookmark,isBookmarked,onCompare}) {
+export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft,onSaved,onPackageOpen,onRunScript,runningPackageScripts,runningPackagePath,theme,searchOpen,onSearchOpen,onFileHistory,onFileHistoryMenu,fileJump,onLocation,onLocationPosition,onBookmark,isBookmarked,onCompare,settings}) {
   const [narrow,setNarrow]=useState(()=>window.matchMedia("(max-width:800px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:800px)"),change=()=>setNarrow(media.matches);
@@ -147,6 +147,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
           preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
+            settings={settings}
             onPackageOpen={onPackageOpen} onRunScript={onRunScript}
             location={location?.path===state.selected?location:null}
             onPosition={position=>onLocationPosition(fileReference,position)}

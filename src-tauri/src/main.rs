@@ -22,6 +22,7 @@ mod rebase;
 mod repo_tools;
 mod revisions;
 mod stashes;
+mod external_tools;
 mod shelves;
 mod terminal;
 mod run_profiles;
@@ -706,6 +707,8 @@ fn main() {
             terminal::terminal_close,
             run_profiles::run_start,
             run_profiles::run_port_probe,
+            external_tools::open_external_editor,
+            external_tools::open_external_browser,
             run_profiles::run_snapshot,
             run_profiles::run_stop,
             run_profiles::run_release,

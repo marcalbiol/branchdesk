@@ -27,6 +27,13 @@ export function SettingsDialog({settings,onChange,onClose}) {
         onBlur={()=>{if(!Number.isFinite(Number(settings.autoFetchMinutes))||Number(settings.autoFetchMinutes)<1||Number(settings.autoFetchMinutes)>1440)
           set("autoFetchMinutes",5);}}/></label>
       <p className="help-text">Fetches all configured remotes of the active repository while Branchdesk is open.</p>
+      <h3>External tools</h3>
+      <label>Editor executable <input placeholder="code" value={settings.externalEditor||""} onChange={e=>set("externalEditor",e.target.value)}/></label>
+      <label>Editor arguments (JSON) <input value={settings.externalEditorArgs||""} onChange={e=>set("externalEditorArgs",e.target.value)}/></label>
+      <p className="help-text">Use {"{file}"}, {"{line}"} and {"{root}"} as argument placeholders.</p>
+      <label>Browser executable <input placeholder="System default" value={settings.externalBrowser||""} onChange={e=>set("externalBrowser",e.target.value)}/></label>
+      <label>Browser arguments (JSON) <input value={settings.externalBrowserArgs||""} onChange={e=>set("externalBrowserArgs",e.target.value)}/></label>
+      <p className="help-text">Use {"{url}"} for the browser URL. Leave the executable empty to use the system browser.</p>
     </div>
     <footer className="merge-footer"><button className="secondary" onClick={()=>onChange(DEFAULT_SETTINGS)}>Restore defaults</button><button className="primary" onClick={onClose}>Done</button></footer>
   </section></div>;

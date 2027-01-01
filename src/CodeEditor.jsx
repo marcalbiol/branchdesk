@@ -26,6 +26,7 @@ export default function CodeEditor({value, onChange, onSave, onHistoryChange, ed
   const report=useRef(onPosition);report.current=onPosition;
   callback.current=onChange;
   useImperativeHandle(editorRef,()=>({
+    position:()=>editor.current?.getPosition(),
     undo:()=>{const e=editor.current;if(e){e.focus();e.pushUndoStop();e.getModel().undo();}},
     redo:()=>{const e=editor.current;if(e){e.focus();e.getModel().redo();}},
     find:()=>editor.current?.getAction("actions.find")?.run(),

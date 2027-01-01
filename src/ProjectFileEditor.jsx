@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {Save,Undo2,Redo2,RotateCcw,FileText,Search,Replace,Clipboard} from "lucide-react";
+import {Save,Undo2,Redo2,RotateCcw,FileText,Search,Replace,Clipboard,ExternalLink} from "lucide-react";
+import {openEditor} from "./externalTools";
 import CodeEditor from "./CodeEditor";
 import {request} from "./api";
 import {isPackageFile,scriptGutter} from "./packageScripts";
@@ -12,7 +13,7 @@ export function fileLanguage(path) {
     toml:"ini",ini:"ini"})[ext]||"plaintext";
 }
 
-export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location,onPosition,onCompare}) {
+export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft,onSaved,onReload,onPackageOpen,onRunScript,runningScripts,showHidden=false,sensitiveConfirmed=false,location,onPosition,onCompare,settings}) {
   const [original,setOriginal]=useState(draft?.original??initial);
   const [text,setText]=useState(draft?.text??initial);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -41,6 +42,9 @@ export default function ProjectFileEditor({repo,file,initial,draft,theme,onDraft
   return <>
     <header className="file-editor-header"><FileText size={15}/><span>{file}{dirty&&<b className="unsaved-dot" title="Unsaved changes"/>}</span>
       <div className="file-editor-actions">
+        {!repo.demo&&!sensitiveConfirmed&&<button className="icon-btn" title="Open in external editor" aria-label="Open in external editor"
+          onClick={async()=>{try{if(dirty&&!window.confirm("Open the saved file on disk? Unsaved edits stay here."))return;
+            await openEditor(repo.path,file,editor.current?.position()?.lineNumber,settings);}catch(e){setError(String(e.message||e));}}}><ExternalLink size={16}/></button>}
         {!sensitiveConfirmed&&<button className="icon-btn" title="Compare selection or file with clipboard"
           aria-label="Compare selection or file with clipboard" onClick={()=>{
             const selection=editor.current?.selectionText();
