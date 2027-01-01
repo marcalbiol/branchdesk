@@ -9,6 +9,9 @@ import {fileTreeStatus,statusLabel} from "./fileTreeStatus";
 import {isHiddenPath,isSensitivePath} from "./projectFilePolicy";
 import QuickFileOpen from "./QuickFileOpen";
 import FileTypeIcon from "./FileTypeIcon";
+import MediaReview from "./MediaReview.jsx";
+import {isMediaPath} from "./mediaReview.js";
+import {openEditor} from "./externalTools";
 const ProjectFileEditor=lazy(()=>import("./ProjectFileEditor"));
 
 function demoList(parent) {
@@ -78,7 +81,7 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
   useEffect(()=>{
     let live=true;setPreview(null);setError("");
     const draft=drafts.current.get(draftKey(repo,state.selected));
-    if(state.selected&&(!hidden||showHidden)&&(!sensitive||confirmed===state.selected))Promise.resolve(draft?{modified:draft.original}:repo.demo?{modified:demoContents[state.selected]?.modified||""}:
+    if(state.selected&&(!hidden||showHidden)&&(!sensitive||confirmed===state.selected))Promise.resolve(!repo.demo&&isMediaPath(state.selected)?{media:true}:draft?{modified:draft.original}:repo.demo?{modified:demoContents[state.selected]?.modified||""}:
       request(repo.path,"project_file_preview",state.selected,JSON.stringify({showHidden,sensitiveConfirmed:confirmed===state.selected})))
       .then(data=>{if(live)setPreview(data);}).catch(e=>{if(live)setError(String(e));});
     return()=>{live=false;};
@@ -144,8 +147,10 @@ export default function ProjectFiles({repo,onClose,drafts,draftCount,updateDraft
           sensitive&&confirmed!==state.selected?<div className="sensitive-warning" role="alert"><ShieldAlert size={18}/>
             <p>This file may contain credentials or private keys. Open it only if you intend to view sensitive content.</p>
             <button className="secondary" onClick={()=>setConfirmed(state.selected)}>Show sensitive file</button></div>:
-          error?<p role="alert">{error}</p>:preview?.tooLarge?<p>File exceeds the 2 MiB preview limit.</p>:
-          preview?.binary?<p>Binary files cannot be previewed as text.</p>:preview?
+          error?<p role="alert">{error}</p>:preview?.media?<MediaReview repo={repo} items={[{path:state.selected,label:"Working tree"}]}
+            showHidden={showHidden} sensitiveConfirmed={confirmed===state.selected}/>:
+          preview?.tooLarge||preview?.binary?<><p>{preview.tooLarge?"File exceeds the 2 MiB text preview limit.":"Binary file cannot be previewed as text."}</p>
+            {!repo.demo&&!sensitive&&<button className="secondary" onClick={async()=>{try{await openEditor(repo.path,state.selected,1,settings);}catch(e){setError(String(e.message||e));}}}>Open externally</button>}</>:preview?
           <Suspense fallback={<p>Loading editor…</p>}><ProjectFileEditor key={key} repo={repo} file={state.selected}
             settings={settings}
             onPackageOpen={onPackageOpen} onRunScript={onRunScript}

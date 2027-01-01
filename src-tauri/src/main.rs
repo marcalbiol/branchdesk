@@ -22,6 +22,7 @@ mod rebase;
 mod repo_tools;
 mod revisions;
 mod stashes;
+mod media_review;
 mod external_tools;
 mod shelves;
 mod terminal;
@@ -278,6 +279,7 @@ fn execute(
                 options["showHidden"].as_bool().unwrap_or(false),
                 options["sensitiveConfirmed"].as_bool().unwrap_or(false))
         }
+        "project_file_media" => media_review::preview(&repo,a,v),
         "project_file_save" => project_files::save(&repo, a, v),
         "branch_info" | "branch_create" | "branch_rename" | "branch_delete" | "branch_delete_force"
         | "branch_upstream" | "branch_push" | "branch_pull" | "branch_remote_delete"
@@ -1827,6 +1829,22 @@ mod tests {
             fs::read_to_string(f.repo.join("file.txt")).unwrap(),
             changed
         );
+    }
+    #[test]
+    fn media_review_reads_bounded_worktree_and_revision_files() {
+        let f=Fixture::new();
+        f.write("document.pdf","%PDF-1.7\noriginal\n%%EOF");
+        git(&f.repo,&["add","document.pdf"]).unwrap();
+        git(&f.repo,&["commit","-m","document"]).unwrap();
+        f.write("document.pdf","%PDF-1.7\nupdated\n%%EOF");
+        let local=media_review::preview(&f.repo,"document.pdf","{}").unwrap();
+        let old=media_review::preview(&f.repo,"document.pdf",r#"{"revision":"HEAD"}"#).unwrap();
+        assert_eq!(local["mime"],"application/pdf");
+        assert_ne!(local["data"],old["data"]);
+        f.write("broken.pdf","%PDF-1.7");
+        assert!(media_review::preview(&f.repo,"broken.pdf","{}").is_err());
+        assert!(media_review::preview(&f.repo,"../document.pdf","{}").is_err());
+        assert!(media_review::preview(&f.repo,".env","{}").is_err());
     }
     #[test]
     fn worktree_from_exact_revision_preserves_existing_work() {

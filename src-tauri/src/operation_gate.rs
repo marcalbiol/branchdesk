@@ -30,7 +30,7 @@ pub struct Permit {
 fn is_read(action: &str) -> bool {
     matches!(action,
         "open" | "open_worktree" | "open_light" | "open_worktree_light" | "status" | "status_metadata" | "worktree_status" | "project_files" | "project_file_search"
-        | "project_file_preview" | "branch_info" | "branch_log" | "tag_log" | "remote_log"
+        | "project_file_preview" | "project_file_media" | "branch_info" | "branch_log" | "tag_log" | "remote_log"
         | "remote_list" | "rebase_preview" | "worktree_list" | "worktree_resolve_base" | "reflog" | "blame"
         | "tag_list" | "stash_list" | "stash_show" | "shelf_list" | "shelf_preview" | "shelf_read" | "shelf_restore_preview" | "partial_diff" | "revision_files"
         | "revision_content" | "content" | "conflict" | "log" | "log_page" | "history_search"

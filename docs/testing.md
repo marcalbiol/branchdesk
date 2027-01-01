@@ -1,5 +1,7 @@
 # Testing strategy
 
+Media review tests cover supported formats, damaged input, path restrictions and working-tree versus Git revision previews in a disposable repository. Images and PDFs are limited to 8 MiB.
+
 Run configuration coverage includes `tests/run-profiles.test.js`, the mocked IPC flow in `tests/e2e/run-profiles.spec.js`, and the Rust `run_profiles` tests using disposable Git worktrees. Native tests exercise working directories and process termination. System credential-store availability requires platform validation.
 
 On Windows, build with `pnpm exec tauri build --debug --no-bundle` and run

@@ -1,6 +1,8 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {cancelReads,request} from "./api.js";
 import {Bookmark} from "lucide-react";
+import MediaReview from "./MediaReview.jsx";
+import {isMediaPath} from "./mediaReview.js";
 
 export default function FileHistory({repo,path,onClose,renderDiff,restore,onLocation,onLocationPosition,onBookmark,isBookmarked}) {
   const [page,setPage]=useState(null),[entries,setEntries]=useState([]),[error,setError]=useState("");
@@ -97,7 +99,12 @@ export default function FileHistory({repo,path,onClose,renderDiff,restore,onLoca
           {previewError?<p role="alert">{previewError}</p>:content?<>
             {content.selectedMissing&&<p>File absent from this revision.</p>}
             {content.otherMissing&&<p>File absent from the comparison.</p>}
-            {comparison==="view"&&!content.binary&&!content.tooLarge?
+            {isMediaPath(selected.path)&&!content.selectedMissing?<MediaReview repo={repo} items={[
+              {path:selected.path,revision:selected.hash,label:"Selected revision"},
+              ...(comparison==="local"?[{path,label:"Working tree"}]:
+                comparison.startsWith("parent:")?[{path:comparison==="parent:0"?selected.previousPath:selected.path,revision:selected.parents[Number(comparison.slice(7))],label:"Parent revision"}]:
+                comparison.startsWith("commit:")?entries.filter(e=>e.hash===comparison.slice(7)).map(e=>({path:e.path,revision:e.hash,label:"Comparison revision"})):[])
+            ]}/>:comparison==="view"&&!content.binary&&!content.tooLarge?
               <pre tabIndex={0}>{content.modified}</pre>:renderDiff(content)}
           </>:selected&&<p role="status">Loading revision…</p>}
         </div>

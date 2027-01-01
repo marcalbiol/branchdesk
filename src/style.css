@@ -88,6 +88,11 @@
 .shelf-dialog{width:min(720px,90vw);max-height:85vh;overflow:auto}
 .shelf-scroll{max-height:38vh;overflow:auto}
 .shelf-manager{padding:10px;margin-bottom:12px}
+.media-review{display:flex;gap:12px;min-height:180px;overflow:auto;padding:12px}
+.media-pane{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.media-pane header{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted)}
+.media-pane img{max-width:100%;max-height:65vh;object-fit:contain;align-self:center}
+.media-pane iframe{width:100%;height:60vh;border:1px solid var(--border)}
 .confirm-dialog form>input{width:100%;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:inherit}
 .confirm-dialog form>div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 
