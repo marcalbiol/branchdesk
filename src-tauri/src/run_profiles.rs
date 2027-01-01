@@ -63,6 +63,24 @@ fn validate(profile: &RunProfile) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub(crate) fn package_arguments(name: &str, manager: &str, args: Vec<String>,
+    env: &HashMap<String, String>) -> Result<Vec<String>, String> {
+    if args.len() > 128 || args.iter().any(|arg| arg.contains('\0') || arg.len() > 2048) ||
+        args.iter().map(String::len).sum::<usize>() > 8192 {
+        return Err("Invalid package script arguments".into());
+    }
+    if env.len() > 32 || env.iter().any(|(key,value)| {
+        !valid_key(key) || sensitive(key) || value.contains('\0') || value.len() > 2048 ||
+        key.to_ascii_uppercase().starts_with("BRANCHDESK_")
+    }) {
+        return Err("Invalid or sensitive package script environment".into());
+    }
+    let mut command = vec!["run".into(), name.into()];
+    if manager == "npm" && !args.is_empty() { command.push("--".into()); }
+    command.extend(args);
+    Ok(command)
+}
 // Windows package managers commonly install .cmd launchers on PATH.
 #[cfg(windows)]
 fn executable_path(name: &str) -> PathBuf {
@@ -326,6 +344,18 @@ mod tests {
         assert!(package_info(&dir, "nested/package.json").is_err());
         fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn package_options_keep_arguments_separate_and_reject_sensitive_environment() {
+        let args = vec!["a b".into(), "ñ".into(), "--flag".into()];
+        assert_eq!(package_arguments("test", "npm", args.clone(), &HashMap::new()).unwrap(),
+            ["run", "test", "--", "a b", "ñ", "--flag"]);
+        assert_eq!(package_arguments("test", "pnpm", args, &HashMap::new()).unwrap(),
+            ["run", "test", "a b", "ñ", "--flag"]);
+        for key in ["API_TOKEN", "branchdesk_args"] {
+            assert!(package_arguments("test", "npm", vec![], &HashMap::from([(key.into(), "value".into())])).is_err());
+        }
+    }
+
     #[test]
     fn runs_in_own_worktree_and_stops() {
         let base = std::env::temp_dir().join(format!("branchdesk run test {} {}", std::process::id(),

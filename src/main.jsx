@@ -48,6 +48,7 @@ import FileTypeIcon from "./FileTypeIcon";
 import {demoPatch,demoApply} from "./partial";
 import RunProfiles from "./RunProfiles.jsx";
 import PackageRunToolbar from "./PackageRunToolbar.jsx";
+import {packageRunHistoryKey,scriptRunKey,updateScriptRun} from "./packageRunHistory.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -251,6 +252,11 @@ function App() {
   const [fileSearchOpen,setFileSearchOpen]=useState(false);
   const fileDrafts=useFileDrafts();
   const [packageInfo,setPackageInfo]=useState(null),[packageScript,setPackageScript]=useState("");
+  const [runHistory,setRunHistory]=useState(()=>readStored(packageRunHistoryKey,{}));
+  const savedRuns=runHistory[repo.path]?.entries||[];
+  const savedScript=savedRuns.find(run=>run.id===scriptRunKey(packageInfo?.path,packageScript));
+  const runHistoryRef=useRef(runHistory);
+  runHistoryRef.current=runHistory;
   const [packageSessions,setPackageSessions]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
   const [profileRunning,setProfileRunning]=useState(0);
   const packageRuns=packageSessions.filter(run=>run.status==="running");
@@ -334,24 +340,54 @@ function App() {
       return null;
     }
   }
+  useEffect(()=>writeStored(packageRunHistoryKey,runHistory),[runHistory]);
+  function rememberScript(run,action) {
+    const {path=repo.path,packagePath,script,manager,args,env,label}=run;
+    setRunHistory(history=>updateScriptRun(history,path,{packagePath,script,manager,args:args||[],env:env||{},label:label||""},action));
+    if(action==="edit"&&packageInfo?.path===packagePath&&packageScript===script){
+      setPackageInfo(info=>({...info,manager:info.available.includes(manager)?manager:""}));
+    }
+  }
+  async function chooseRecent(run,path=repo.path) {
+    const sequence=++packageRequest.current;
+    try {
+      const info=await invoke("run_package_info",{path,packagePath:run.packagePath});
+      if(sequence!==packageRequest.current||latest.current.repo.path!==path)return;
+      if(!info.scripts.includes(run.script))throw Error(`Script ${run.script} is unavailable in ${run.packagePath}.`);
+      setPackageInfo({...info,worktree:path,manager:info.available.includes(run.manager)?run.manager:""});
+      setPackageScript(run.script);
+      setRunHistory(history=>updateScriptRun(history,path,run,"select"));
+    }catch(error){
+      if(sequence===packageRequest.current&&latest.current.repo.path===path){
+        flash(String(error));
+        if(!latest.current.repo.demo)await openPackage("package.json",path);
+      }
+    }
+  }
   useEffect(()=>{
     setPackageInfo(null);setPackageScript("");setScriptRequest(null);
     if(home||repo.demo||!isDesktop())return;
-    openPackage("package.json",repo.path);
+    const history=runHistoryRef.current[repo.path];
+    const recent=history?.entries.find(run=>run.id===history.selected);
+    if(recent)chooseRecent(recent,repo.path);
+    else openPackage("package.json",repo.path);
     return()=>{packageRequest.current++;};
   },[repo.path,repo.branch,repo.demo,home]);
-  async function runPackage(file,script,manager) {
+  async function runPackage(file,script,manager,config) {
     if(repo.demo)return;
     if(fileDrafts.drafts.current.has(draftKey(repo,file))){flash("Save or reload package.json before running.");return;}
     const path=repo.path;
+    const branch=repo.branch;
     if(!manager) {
       const info=await openPackage(file,path);
       manager=info?.manager;
       if(!manager){flash("Select an available package manager in the top bar.");return;}
     }
-    if(latest.current.repo.path!==path)return;
+    if(latest.current.repo.path!==path||latest.current.repo.branch!==branch)return;
+    const settings=config||savedRuns.find(run=>run.id===scriptRunKey(file,script));
     setPackageScript(script);
-    setScriptRequest({id:crypto.randomUUID(),path,project:repo.name,packagePath:file,script,manager});
+    setScriptRequest({id:crypto.randomUUID(),path,project:repo.name,packagePath:file,script,manager,
+      args:settings?.args||[],env:settings?.env||{},label:settings?.label||""});
     setTerminalOpened(true);setTerminalVisible(true);
   }
   function packageIsRunning(file,script,manager) {
@@ -894,10 +930,13 @@ function App() {
             {repo.loadingStatus?(["changes","files","tools"].includes(page)?"Checking changes…":"Changes not loaded"):conflictCount?`${conflictCount} conflict${conflictCount===1?"":"s"}`:repo.changes.length?`${repo.changes.length} changed`:"Clean"}</button>
         </div>}
       </div>
-      {!home&&!repo.demo&&packageInfo?.worktree===repo.path&&packageInfo.scripts.length>0&&
-        <PackageRunToolbar info={packageInfo} script={packageScript} manager={packageInfo.manager||""}
+      {!home&&!repo.demo&&(savedRuns.length>0||packageInfo?.worktree===repo.path&&packageInfo.scripts.length>0)&&
+        <PackageRunToolbar key={repo.path} info={packageInfo?.worktree===repo.path?packageInfo:null} script={packageScript} manager={packageInfo?.manager||""}
           onScript={setPackageScript} onManager={manager=>setPackageInfo(i=>({...i,manager}))}
-          onRun={runPackage} running={packageIsRunning(packageInfo.path,packageScript,packageInfo.manager)}
+          onRun={runPackage} savedRuns={savedRuns} savedScript={savedScript} onRecent={chooseRecent} onSave={rememberScript}
+          session={packageSessions.findLast(r=>r.path===repo.path&&r.packagePath===packageInfo?.path&&r.script===packageScript)}
+          onRestart={async()=>{await terminalController.current?.stopScript(packageInfo.path,packageScript,repo.path);
+            runPackage(packageInfo.path,packageScript,packageInfo.manager);}}
           onStop={()=>terminalController.current?.stopScript(packageInfo.path,packageScript,repo.path)}/>}
       <button className="search-trigger" onClick={()=>{setPalette(true);setQuery("")}}><Search size={16}/> <span>Search actions</span><kbd>Ctrl K</kbd></button>
       <button className="icon-btn" title="Manage workspaces" aria-label="Manage workspaces" disabled={busy||!!opening}
@@ -1019,7 +1058,8 @@ function App() {
             <p className="branch-empty">No local branches</p>}
         </section>}
         {terminalOpened&&<Suspense fallback={<div>Loading terminal…</div>}><TerminalPanel repo={repo} visible={!home&&terminalVisible} openRequest={terminalRequest} onHide={()=>setTerminalVisible(false)}
-          scriptRequest={scriptRequest} controller={terminalController} onSessionsChange={setPackageSessions}/></Suspense>}
+          scriptRequest={scriptRequest} controller={terminalController} onSessionsChange={setPackageSessions}
+          onScriptStarted={rememberScript}/></Suspense>}
       </main>
     </div>
     <footer className="statusbar"><span><GitBranch size={14}/> {repo.branch||"Detached HEAD"}</span><span className="status-sep"/>

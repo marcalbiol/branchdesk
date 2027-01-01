@@ -73,6 +73,8 @@ This is an early development release. Run configurations are available from the 
 
 The Processes section lists custom runs and package scripts, with an All worktrees filter and controls to stop, restart and open output. Hiding the terminal or switching projects leaves running processes active. Closing Branchdesk stops the sessions it owns. Text conflict resolution supports standard Git conflict markers. Review the result before applying it.
 
+The script toolbar remembers recent and pinned scripts per worktree. Its history menu can rename and configure a saved script, including its package manager, arguments and non-sensitive environment.
+
 ## Requirements
 
 - Git available on PATH

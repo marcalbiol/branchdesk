@@ -10,7 +10,7 @@ import {Plus, X, Terminal as TerminalIcon, ChevronDown} from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
 
-function TerminalView({tab,active,handlers,launches,onStatus}) {
+function TerminalView({tab,active,handlers,launches,onStatus,onScriptStarted}) {
   const host=useRef(null),term=useRef(null),fit=useRef(null),started=useRef(false),queue=useRef(Promise.resolve());
   const statusRef=useRef(tab.status);statusRef.current=tab.status;
   useEffect(()=>{
@@ -46,10 +46,11 @@ function TerminalView({tab,active,handlers,launches,onStatus}) {
       return()=>{live=false;handlers.current.delete(tab.id);observer.disconnect();input.dispose();resize.dispose();t.dispose();};
     }
     const launch=tab.script?"terminal_start_script":"terminal_start";
-    const args=tab.script?{packagePath:tab.packagePath,script:tab.script,manager:tab.manager}:{shell:tab.shell};
+    const args=tab.script?{packagePath:tab.packagePath,script:tab.script,manager:tab.manager,args:tab.args,env:tab.env}:{shell:tab.shell};
     const pending=invoke(launch,{id:tab.id,path:tab.path,...args,rows:t.rows,cols:t.cols}).then(async()=>{
       if(!live||statusRef.current==="stopped"){await invoke("terminal_close",{id:tab.id}).catch(()=>{});return;}
       started.current=true;
+      if(tab.script)onScriptStarted(tab,"run");
       invoke("terminal_resize",{id:tab.id,rows:t.rows,cols:t.cols}).catch(()=>{});
     }).catch(e=>{started.current=false;if(live){t.writeln("Unable to start terminal: "+String(e));onStatus(tab.id,"failed");}})
       .finally(()=>launches.current.delete(tab.id));
@@ -64,7 +65,7 @@ function TerminalView({tab,active,handlers,launches,onStatus}) {
   return <div className="terminal-view" style={{display:active?"block":"none"}} ref={host}/>;
 }
 
-export default function TerminalPanel({repo,visible,openRequest,onHide,scriptRequest,controller,onSessionsChange}) {
+export default function TerminalPanel({repo,visible,openRequest,onHide,scriptRequest,controller,onSessionsChange,onScriptStarted}) {
   const [profiles,setProfiles]=useState([]),[ready,setReady]=useState(false),[error,setError]=useState("");
   const [tabs,setTabs]=useState([]),[active,setActive]=useState(""),[shell,setShell]=useState("");
   const [closing,setClosing]=useState(""),[viewPath,setViewPath]=useState(""),height=280;
@@ -161,7 +162,7 @@ export default function TerminalPanel({repo,visible,openRequest,onHide,scriptReq
       <button className="secondary" onClick={()=>setClosing("")}>Cancel</button><button className="primary" onClick={()=>close(closing)}>Close terminal</button></div>}
     <div className="terminal-body">
       {ready&&tabs.map(t=><TerminalView key={t.id} tab={t} active={visible&&t.path===shownPath&&activeTab===t.id}
-        handlers={handlers} launches={launches} onStatus={status}/>)}
+        handlers={handlers} launches={launches} onStatus={status} onScriptStarted={onScriptStarted}/>)}
       {!projectTabs.length&&<p>{error|| (repo.demo?"Open a local repository to start a terminal.":profiles.length?"Select New terminal to start a session.":"No supported shell found.")}</p>}
       {projectTabs.filter(t=>t.id===activeTab&&t.status!=="running").map(t=>
         <div className="terminal-exit" key={t.id}>{t.status}{t.code==null?"":` · exit ${t.code}`}</div>)}

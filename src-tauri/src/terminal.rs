@@ -166,6 +166,14 @@ fn stop(session: Session) {
         let _ = child.kill();
     }
 }
+struct ScriptLaunch {
+    package_path: String,
+    name: String,
+    manager: String,
+    args: Vec<String>,
+    env: std::collections::HashMap<String, String>,
+}
+
 impl Terminals {
     pub fn close_all(&self) {
         let sessions = self
@@ -183,7 +191,7 @@ impl Terminals {
         id: String,
         path: String,
         shell: String,
-        script: Option<(String, String, String)>,
+        script: Option<ScriptLaunch>,
         rows: u16,
         cols: u16,
     ) -> Result<(), String> {
@@ -192,22 +200,24 @@ impl Terminals {
         }
         let repo = super::root(&path)?;
         let mut command;
-        if let Some((package_path, name, manager)) = script {
+        if let Some(ScriptLaunch {package_path, name, manager, args, env}) = script {
             let (cwd, executable) = super::run_profiles::package_command(&path, &package_path, &name, &manager)?;
+            let args = super::run_profiles::package_arguments(&name, &manager, args, &env)?;
             #[cfg(windows)]
             {
                 let powershell = profiles().into_iter().find(|(id, _, _)| id == "powershell").ok_or("PowerShell is unavailable")?;
                 command = CommandBuilder::new(powershell.2);
-                command.args(["-NoLogo", "-NoProfile", "-Command", "& $env:BRANCHDESK_PM run $env:BRANCHDESK_SCRIPT; exit $LASTEXITCODE"]);
+                command.args(["-NoLogo", "-NoProfile", "-Command", "$scriptArgs = @(ConvertFrom-Json -InputObject $env:BRANCHDESK_ARGS); & $env:BRANCHDESK_PM @scriptArgs; exit $LASTEXITCODE"]);
                 command.env("BRANCHDESK_PM", executable);
-                command.env("BRANCHDESK_SCRIPT", name);
+                command.env("BRANCHDESK_ARGS", serde_json::to_string(&args).map_err(|e| e.to_string())?);
             }
             #[cfg(not(windows))]
             {
                 command = CommandBuilder::new(executable);
-                command.args(["run", &name]);
+                command.args(args);
             }
             command.cwd(cwd);
+            for (key, value) in env { command.env(key, value); }
         } else {
             let profile = profiles().into_iter().find(|(name, _, _)| name == &shell).ok_or("Shell is unavailable")?;
             command = CommandBuilder::new(profile.2);
@@ -336,10 +346,12 @@ pub async fn terminal_start(
 pub async fn terminal_start_script(
     window: WebviewWindow, state: State<'_, Terminals>, id: String, path: String,
     package_path: String, script: String, manager: String, rows: u16, cols: u16,
+    args: Option<Vec<String>>, env: Option<std::collections::HashMap<String, String>>,
 ) -> Result<(), String> {
     let terminals = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || terminals.start(window, id, path, String::new(),
-        Some((package_path, script, manager)), rows, cols)).await.map_err(|e| e.to_string())?
+        Some(ScriptLaunch {package_path, name: script, manager, args: args.unwrap_or_default(), env: env.unwrap_or_default()}),
+        rows, cols)).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn terminal_write(

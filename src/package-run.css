@@ -6,6 +6,9 @@
 [data-theme=light] .package-run-toolbar .package-play { color:#27834e; }
 [data-theme=light] .package-run-toolbar .package-stop { color:#bf3646; }
 .package-run-label { color:var(--muted); font-size:11px; }
+.package-recent-dialog { max-height:80vh; overflow:auto; width:min(660px,94vw); }
+.package-recent-dialog ul { list-style:none; padding:0; }
+.package-recent-dialog li { display:flex; flex-wrap:wrap; gap:5px; margin-block:6px; }
 .run-output .run-stop { color:#e35b63; }
 [data-theme=light] .run-output .run-stop { color:#bf3646; }
 @media(max-width:1100px) {
