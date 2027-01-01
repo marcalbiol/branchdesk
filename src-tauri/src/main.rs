@@ -25,6 +25,7 @@ mod stashes;
 mod media_review;
 mod external_tools;
 mod hosting;
+mod development_checkout;
 mod shelves;
 mod terminal;
 mod run_profiles;
@@ -264,6 +265,9 @@ fn execute(
     } else {
         (root(path)?, None)
     };
+    if matches!(action,"switch"|"checkout_prepare"|"checkout_smart"|"checkout_force") {
+        development_checkout::protect(&repo)?;
+    }
     match action {
         "push_review_preview" => push_review::preview(&repo, a, v),
         "push_review_files" => push_review::files(&repo, a, v),
