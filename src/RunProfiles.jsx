@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useImperativeHandle,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import {Play,Square,Plus,Pencil,Trash2,KeyRound,RotateCcw} from "lucide-react";
 import {parseRunProfile,profileForm} from "./runProfileModel.js";
@@ -6,13 +6,21 @@ import {readStored,writeStored} from "./workspace";
 import "./run-profiles.css";
 
 const STORAGE="branchdesk.runProfiles.v1";
-export default function RunProfiles({repo,visible,onClose,onRunningChange,packageSessions,terminalController,onShowTerminal}) {
+export default function RunProfiles({repo,visible,onClose,onRunningChange,packageSessions,terminalController,onShowTerminal,controller}) {
   const [all,setAll]=useState(()=>readStored(STORAGE,{})),[runs,setRuns]=useState([]);
   const [form,setForm]=useState(null),[error,setError]=useState("");
   const [reference,setReference]=useState(""),[secret,setSecret]=useState(""),[secretMessage,setSecretMessage]=useState("");
   const [allWorktrees,setAllWorktrees]=useState(false),[now,setNow]=useState(Date.now);
   const current=useRef(runs);current.current=runs;
   const profiles=Array.isArray(all[repo.path])?all[repo.path]:[];
+  useImperativeHandle(controller,()=>({
+    profiles:()=>profiles,
+    start(id) {
+      const profile=profiles.find(item=>item.id===id);
+      if(!profile)throw Error("Run configuration is unavailable.");
+      return start(profile,repo.path,repo.name,true);
+    }
+  }));
   useEffect(()=>{setForm(null);setError("");setSecret("");},[repo.path]);
   function persist(list) {
     const next={...all,[repo.path]:list};setAll(next);writeStored(STORAGE,next);
@@ -65,7 +73,7 @@ export default function RunProfiles({repo,visible,onClose,onRunningChange,packag
       setSecret("");setSecretMessage(remove?"Secret deleted from system store.":"Secret saved to system store.");
     }catch(e){setSecretMessage(String(e));}
   }
-  async function start(p,path=repo.path,project=repo.name) {
+  async function start(p,path=repo.path,project=repo.name,propagate=false) {
     setError("");const id=crypto.randomUUID();
     try {
       const {executable,args,cwd,env,secrets}=p;
@@ -74,7 +82,7 @@ export default function RunProfiles({repo,visible,onClose,onRunningChange,packag
       setNow(startedAt);
       setRuns(list=>[...list,{id,path,project,name:p.name,profileId:p.id,command:[executable,...args].join(" "),
         status:"running",output:"",startedAt}]);
-    }catch(e){setError(String(e));}
+    }catch(e){if(propagate)throw e;setError(String(e));}
   }
   const inScope=run=>allWorktrees||run.path===repo.path;
   const activeRuns=runs.filter(inScope);

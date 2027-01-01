@@ -49,6 +49,8 @@ import {demoPatch,demoApply} from "./partial";
 import RunProfiles from "./RunProfiles.jsx";
 import PackageRunToolbar from "./PackageRunToolbar.jsx";
 import {packageRunHistoryKey,scriptRunKey,updateScriptRun} from "./packageRunHistory.js";
+import RunAnything from "./RunAnything.jsx";
+import {runCatalog,runPackageCatalogKey,registeredPackages} from "./runCatalog.js";
 const TerminalPanel=lazy(()=>import("./TerminalPanel"));
 const MergeEditor=lazy(()=>import("./MergeEditor"));
 import "./style.css";
@@ -259,6 +261,9 @@ function App() {
   runHistoryRef.current=runHistory;
   const [packageSessions,setPackageSessions]=useState([]),[scriptRequest,setScriptRequest]=useState(null);
   const [profileRunning,setProfileRunning]=useState(0);
+  const [runAnything,setRunAnything]=useState(null);
+  const runProfileController=useRef(null);
+  const runFocus=useRef(null);
   const packageRuns=packageSessions.filter(run=>run.status==="running");
   const terminalController=useRef(null),packageRequest=useRef(0);
   const filesPreviousPage=useRef("changes");
@@ -333,7 +338,13 @@ function App() {
     const sequence=++packageRequest.current;
     try {
       const info=await invoke("run_package_info",{path,packagePath:file});
-      if(sequence===packageRequest.current&&latest.current.repo.path===path)selectPackage(info,path);
+      if(sequence===packageRequest.current&&latest.current.repo.path===path){
+        selectPackage(info,path);
+        if(file!=="package.json"){
+          const registered=readStored(runPackageCatalogKey,{});
+          writeStored(runPackageCatalogKey,{...registered,[path]:registeredPackages(registered[path]||[],file)});
+        }
+      }
       return info;
     }catch{
       if(sequence===packageRequest.current&&latest.current.repo.path===path)setPackageInfo(null);
@@ -374,21 +385,61 @@ function App() {
     return()=>{packageRequest.current++;};
   },[repo.path,repo.branch,repo.demo,home]);
   async function runPackage(file,script,manager,config) {
-    if(repo.demo)return;
-    if(fileDrafts.drafts.current.has(draftKey(repo,file))){flash("Save or reload package.json before running.");return;}
+    if(repo.demo)return false;
+    if(fileDrafts.drafts.current.has(draftKey(repo,file))){flash("Save or reload package.json before running.");return false;}
     const path=repo.path;
     const branch=repo.branch;
     if(!manager) {
       const info=await openPackage(file,path);
       manager=info?.manager;
-      if(!manager){flash("Select an available package manager in the top bar.");return;}
+      if(!manager){flash("Select an available package manager in the top bar.");return false;}
     }
-    if(latest.current.repo.path!==path||latest.current.repo.branch!==branch)return;
+    if(latest.current.repo.path!==path||latest.current.repo.branch!==branch)return false;
     const settings=config||savedRuns.find(run=>run.id===scriptRunKey(file,script));
     setPackageScript(script);
     setScriptRequest({id:crypto.randomUUID(),path,project:repo.name,packagePath:file,script,manager,
       args:settings?.args||[],env:settings?.env||{},label:settings?.label||""});
     setTerminalOpened(true);setTerminalVisible(true);
+    return true;
+  }
+  function showRunAnything() {
+    runFocus.current=document.activeElement;
+    setRunAnything({path:repo.path,branch:repo.branch});
+  }
+  function closeRunAnything(restore=true) {
+    setRunAnything(null);
+    if(restore)requestAnimationFrame(()=>{
+      if(runFocus.current?.isConnected)runFocus.current.focus();
+      else document.querySelector(".search-trigger")?.focus();
+    });
+  }
+  useEffect(()=>{setRunAnything(null);},[repo.path,repo.branch,home]);
+  async function loadRunCatalog(signal) {
+    const registered=readStored(runPackageCatalogKey,{})[repo.path]||[];
+    const paths=[...new Set(["package.json",...registered,...savedRuns.map(run=>run.packagePath)])].slice(0,32);
+    const packages=[];
+    let unavailable=0;
+    for(let offset=0;offset<paths.length;offset+=4){
+      signal.throwIfAborted();
+      const results=await Promise.allSettled(paths.slice(offset,offset+4).map(packagePath=>
+        invoke("run_package_info",{path:repo.path,packagePath})));
+      results.forEach((result,index)=>{
+        if(result.status==="fulfilled")packages.push(result.value);
+        else if(paths[offset+index]!=="package.json")unavailable++;
+      });
+    }
+    signal.throwIfAborted();
+    return {entries:runCatalog(packages,savedRuns,runProfileController.current.profiles()),unavailable};
+  }
+  async function confirmRunSuggestion(entry) {
+    if(!runAnything||latest.current.repo.path!==runAnything.path||latest.current.repo.branch!==runAnything.branch)
+      throw Error("The active worktree changed.");
+    if(entry.profile){
+      await runProfileController.current.start(entry.profile.id);
+      setPage("runs");
+    }else if(!await runPackage(entry.packagePath,entry.script,entry.manager,entry.config)){
+      throw Error("Save or reload package.json before running.");
+    }
   }
   function packageIsRunning(file,script,manager) {
     return packageRuns.some(r=>r.path===repo.path&&r.packagePath===file&&r.script===script);
@@ -905,6 +956,7 @@ function App() {
     ["Open repository",chooseRepo],["Refresh repository",()=>refresh().catch(e=>flash(String(e)))],
     ["Commit changes",()=>workspaceAction("commit")],["Manage branches",()=>workspaceAction("branches")],
     ["Run configurations",()=>workspaceAction("runs")],
+    ...(!home&&!repo.demo?[["Run Anything",showRunAnything]]:[]),
     ["Manage stashes",()=>workspaceAction("stashes")],["Repository tools",()=>workspaceAction("tools")],
     ["Pull requests",()=>workspaceAction("pullRequests")],
     ["Operation logs",()=>workspaceAction("operationLogs")],
@@ -1075,7 +1127,7 @@ function App() {
       <TaskStatus/><span className="push-right"><ShieldCheck size={14}/> {repo.demo?"Demo mode":"Local Git"}</span></footer>
     </div>}
     <RunProfiles repo={repo} visible={!home&&page==="runs"} onClose={()=>setPage("changes")}
-      onRunningChange={setProfileRunning} packageSessions={packageSessions} terminalController={terminalController}
+      onRunningChange={setProfileRunning} packageSessions={packageSessions} terminalController={terminalController} controller={runProfileController}
       onShowTerminal={()=>{setPage("changes");setTerminalVisible(true);}}/>
     {projectToRemove&&<div className="overlay"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-label="Remove project">
       <h2>Remove project</h2><p>Remove <b>{projectToRemove.name}</b> from Branchdesk? Its files and Git repository will remain on disk.</p>
@@ -1114,6 +1166,8 @@ function App() {
     {(dialog==="connect"||dialog==="remote")&&<ConnectDialog repo={repo} initialTab={dialog==="remote"?"remote":"clone"} onClose={()=>setDialog("")} onOpen={p=>p?openRepo(p):chooseRepo()} onAddRemote={addRemote} onLogs={()=>{setDialog("");setPage("operationLogs");}}/>}
     {merge&&<Suspense fallback={<div className="overlay">Loading merge editor…</div>}><MergeEditor key={merge.path} file={merge.path} data={merge.data} busy={busy} conflictCount={conflictCount} onNext={()=>{const files=repo.changes.filter(c=>c.conflict);const i=files.findIndex(c=>c.path===merge.path);openMerge(files[(i+1)%files.length].path);}} onClose={()=>setMerge(null)} onSave={saveMerge}/></Suspense>}
     {partial&&<PartialStaging {...partial} busy={busy} onClose={()=>setPartial(null)} onApply={applyPartial}/>}
+    {runAnything?.path===repo.path&&runAnything.branch===repo.branch&&!home&&
+      <RunAnything repo={repo} load={loadRunCatalog} onRun={confirmRunSuggestion} onClose={closeRunAnything}/>}
     {palette&&<div className="palette-overlay" onMouseDown={()=>setPalette(false)}><div className="palette" onMouseDown={e=>e.stopPropagation()}>
       <div><Search size={18}/><input autoFocus placeholder="Search actions…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>Esc</kbd></div>
       {actions.filter(([n])=>n.toLowerCase().includes(query.toLowerCase())).map(([n,fn])=><button key={n} onClick={()=>{setPalette(false);fn()}}>{n}<ArrowRight size={14}/></button>)}</div></div>}
