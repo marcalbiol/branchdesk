@@ -426,4 +426,4 @@ uses a disposable local bare remote and verifies normal and force pushes in WebV
 
 # Conflict coverage
 
-The native test `multiple_add_add_conflicts_preserve_external_edits_and_abort` uses a disposable Git repository to verify multiple add/add conflicts, stale editor rejection, staged resolution and abort recovery. Desktop UI and external-editor validation remain pending.
+The native test `multiple_add_add_conflicts_preserve_external_edits_and_abort` uses a disposable Git repository to verify multiple add/add conflicts, stale editor rejection, staged resolution and abort recovery. On Windows, build with `pnpm exec tauri build --no-bundle` and run `node tests/desktop/windows-conflicts.mjs`. The WebView2 test also checks binary and rename/delete choices, rejects an edit from a separate process, verifies the Git index and checks that abort restores the original working tree.
